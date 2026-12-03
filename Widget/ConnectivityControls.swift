@@ -13,7 +13,7 @@ struct WiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.clearcontrol.app.wifi") {
             ControlWidgetButton(action: ConnectivityIntent(setting: "wifi")) {
-                Label("Wi-Fi", symbol: "cc_wifi")
+                Label("Wi-Fi", image: "cc_wifi")
             }
         }.displayName("Wi-Fi").description("Solicita alternar Wi-Fi mediante Atajos.")
     }
@@ -23,7 +23,7 @@ struct DataControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.clearcontrol.app.data") {
             ControlWidgetButton(action: ConnectivityIntent(setting: "datos")) {
-                Label("Datos móviles", symbol: "cc_data")
+                Label("Datos móviles", image: "cc_data")
             }
         }.displayName("Datos móviles").description("Solicita alternar datos móviles mediante Atajos.")
     }
