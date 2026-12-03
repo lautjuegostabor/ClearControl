@@ -86,7 +86,12 @@ struct PlumpyWiFiNativeControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind, provider: PlumpyWiFiProvider()) { enabled in
             ControlWidgetToggle("Wi-Fi Plumpy", isOn: enabled, action: PlumpyWiFiNativeIntent()) { isOn in
-                Label(isOn ? "Wi-Fi ON" : "Wi-Fi OFF", image: isOn ? "cc_wifi_plumpy_black" : "cc_wifi_plumpy_white")
+                Label {
+                    Text(isOn ? "Wi-Fi ON" : "Wi-Fi OFF")
+                } icon: {
+                    Image(isOn ? "cc_wifi_plumpy_black" : "cc_wifi_plumpy_white")
+                        .symbolRenderingMode(.hierarchical)
+                }
             }
             .tint(.black)
         }
