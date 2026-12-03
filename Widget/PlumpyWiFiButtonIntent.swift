@@ -2,16 +2,19 @@ import AppIntents
 import Foundation
 import WidgetKit
 import SwiftUI
-import UIKit
 
-// Same Bool provider + button + explicit reload pattern as Color C in 0.3.2.
-// The intent and provider are both exclusive to this widget extension.
 enum PlumpyWiFiState {
     static let kind = "com.clearcontrol.app.wifi.plumpy.v3"
     private static let key = "clearcontrol.wifi.plumpy.v3.enabled"
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: key) }
+    private static var store: PlumpyWiFiSnapshotStore {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        return PlumpyWiFiSnapshotStore(url: base.appendingPathComponent("ClearControl/plumpy-state-v1"),
+                                       defaults: .standard, key: key)
+    }
+    static var enabled: Bool { store.read() }
     @MainActor static func set(_ value: Bool) {
-        UserDefaults.standard.set(value, forKey: key)
+        store.write(value)
         ControlCenter.shared.reloadControls(ofKind: kind)
         ControlCenter.shared.reloadControls(ofKind: PlumpyWiFiNativeControl.kind)
     }
@@ -98,9 +101,8 @@ struct PlumpyWiFiNativeControl: ControlWidget {
 }
 
 
-// Preserve the SF Symbol representation rather than sending a bitmap/PDF.
-// Explicit UIKit palette configuration gives the two annotated layers
-// actual alpha components before the system receives the symbol.
+// Keep the symbol's catalog identity across the WidgetKit serialization boundary.
+// Intrinsic multicolor alpha and the separate native selected asset remain available.
 private enum PlumpyGlyph {
     case black, white, activeBlack
 
@@ -111,20 +113,13 @@ private enum PlumpyGlyph {
         case .activeBlack: return "cc_wifi_plumpy_active"
         }
     }
-    var color: UIColor { self == .white ? .white : .black }
-    var alpha: CGFloat { self == .activeBlack ? 0.75 : 1.0 }
+    var color: Color { self == .white ? .white : .black }
+    var alpha: Double { self == .activeBlack ? 0.75 : 1 }
 
-    @MainActor static func image(_ glyph: Self) -> Image {
-        let palette = UIImage.SymbolConfiguration(paletteColors: [
-            glyph.color.withAlphaComponent(glyph.alpha),
-            glyph.color.withAlphaComponent(0.34902)
-        ])
-        if let source = UIImage(named: glyph.name, in: .main, compatibleWith: nil),
-           source.isSymbolImage,
-           let configured = source.applyingSymbolConfiguration(palette) {
-            return Image(uiImage: configured.withRenderingMode(.alwaysOriginal))
-                .renderingMode(.original)
-        }
-        return Image(glyph.name)
+    @MainActor static func image(_ glyph: Self) -> some View {
+        Image(glyph.name)
+            .renderingMode(.original)
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(glyph.color.opacity(glyph.alpha), glyph.color.opacity(0.34902))
     }
 }

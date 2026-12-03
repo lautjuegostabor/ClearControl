@@ -18,6 +18,10 @@ jobs:
           xcodebuild -showsdks
           command -v xcodegen || brew install xcodegen
           command -v swiftdraw || brew install swiftdraw
+      - name: Verify persistent state
+        run: |
+          swiftc -O Widget/PlumpyWiFiSnapshotStore.swift Tests/PlumpyStateTests.swift -o /tmp/plumpy-state-tests
+          /tmp/plumpy-state-tests
       - name: Build
         run: |
           set -euo pipefail
