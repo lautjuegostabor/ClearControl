@@ -23,6 +23,7 @@ jobs:
           set -euo pipefail
           python3 Tools/prepare_color_probe.py
           python3 Tools/symbols.py
+          python3 Tools/plumpy_originals.py
           xcodegen generate
           xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Package
@@ -36,23 +37,24 @@ jobs:
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
           python3 -c 'import json; assert any(x.get("Name") == "cc_wifi_disk_full" for x in json.load(open("build/control-assets.json")))'
           python3 -c 'import json; names={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert {"cc_wifi_plumpy_black", "cc_wifi_plumpy_white"} <= names, names'
+          python3 -c 'import json; names={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert {"PlumpyOriginalBlack", "PlumpyOriginalWhite", "PlumpyOriginalActiveBlack"} <= names, names'
           test -s "$ext/RedWiFi.png"
           xcrun nm -u "$ext/ClearControlExtension" > build/red-wifi-imports.txt
           grep -F 'ControlWidgetTemplateP0D3KitE23rasterizedImagesAllowedQryF' build/red-wifi-imports.txt
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.12
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 16
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.14
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 18
           done
           /usr/libexec/PlistBuddy -c 'Print :NSAccentColorName' "$ext/Info.plist" | grep -Fx AccentColor
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.3.12.ipa Payload
-          unzip -t ClearControl-v0.3.12.ipa
+          zip -qry ClearControl-v0.3.14.ipa Payload
+          unzip -t ClearControl-v0.3.14.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.3.12
-          path: ClearControl-v0.3.12.ipa
+          name: ClearControl-v0.3.14
+          path: ClearControl-v0.3.14.ipa
           if-no-files-found: error

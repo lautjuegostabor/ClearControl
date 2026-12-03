@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 import WidgetKit
 import SwiftUI
+import UIKit
 
 // Same Bool provider + button + explicit reload pattern as Color C in 0.3.2.
 // The intent and provider are both exclusive to this widget extension.
@@ -49,12 +50,10 @@ struct PlumpyWiFiControl: ControlWidget {
                 Label {
                     Text(enabled ? "Wi-Fi ON" : "Wi-Fi OFF")
                 } icon: {
-                    Image(enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
-                        .renderingMode(.original)
-                        .symbolRenderingMode(.multicolor)
+                    PlumpyOriginalGlyph.image(enabled ? .white : .black)
                 }
             }
-            .tint(enabled ? Color.white : Color.black)
+            .rasterizedImagesAllowed()
         }
         .displayName("Wi-Fi Plumpy")
         .description("Símbolo blanco al activar, negro al desactivar. Estado local de la solicitud a Atajos.")
@@ -86,11 +85,43 @@ struct PlumpyWiFiNativeControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind, provider: PlumpyWiFiProvider()) { enabled in
             ControlWidgetToggle("Wi-Fi Plumpy", isOn: enabled, action: PlumpyWiFiNativeIntent()) { isOn in
-                Label(isOn ? "Wi-Fi ON" : "Wi-Fi OFF", image: isOn ? "cc_wifi_plumpy_black" : "cc_wifi_plumpy_white")
+                Label {
+                    Text(isOn ? "Wi-Fi ON" : "Wi-Fi OFF")
+                } icon: {
+                    PlumpyOriginalGlyph.image(isOn ? .activeBlack : .white)
+                }
             }
             .tint(.black)
+            .rasterizedImagesAllowed()
         }
         .displayName("Wi-Fi Plumpy · Fondo blanco")
         .description("Estado activo: fondo blanco nativo y símbolo negro. Inactivo: fondo translúcido y símbolo blanco.")
+    }
+}
+
+
+// Vector PDF originals in the extension's asset catalog. This bypasses
+// SF Symbol template recoloring at the image creation boundary. The system
+// may still apply its own contrast policy at the final control renderer.
+private enum PlumpyOriginalGlyph {
+    case black, white, activeBlack
+
+    var asset: String {
+        switch self {
+        case .black: return "PlumpyOriginalBlack"
+        case .white: return "PlumpyOriginalWhite"
+        case .activeBlack: return "PlumpyOriginalActiveBlack"
+        }
+    }
+    var fallback: String {
+        self == .white ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black"
+    }
+    @MainActor static func image(_ glyph: Self) -> Image {
+        if let image = UIImage(named: glyph.asset, in: .main, compatibleWith: nil) {
+            return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
+                .renderingMode(.original)
+        }
+        // Keep a valid symbol rather than a question-mark resource failure.
+        return Image(glyph.fallback)
     }
 }
