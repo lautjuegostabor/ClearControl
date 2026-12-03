@@ -1,0 +1,49 @@
+name: ClearControl
+options:
+  deploymentTarget:
+    iOS: '27.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MARKETING_VERSION: '0.1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    CODE_SIGNING_ALLOWED: 'NO'
+targets:
+  ClearControl:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app
+        TARGETED_DEVICE_FAMILY: '1'
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: ClearControl
+        UILaunchScreen: {}
+    dependencies:
+      - target: ClearControlExtension
+        embed: true
+        codeSign: false
+  ClearControlExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app.controls
+        APPLICATION_EXTENSION_API_ONLY: 'YES'
+        SKIP_INSTALL: 'YES'
+        TARGETED_DEVICE_FAMILY: '1'
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: ClearControl
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  ClearControl:
+    build:
+      targets:
+        ClearControl: all

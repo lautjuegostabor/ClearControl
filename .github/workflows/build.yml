@@ -1,0 +1,43 @@
+name: Build ClearControl
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          command -v xcodegen || brew install xcodegen
+          command -v swiftdraw || brew install swiftdraw
+      - name: Build
+        run: |
+          set -euo pipefail
+          python3 Tools/symbols.py
+          xcodegen generate
+          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package
+        run: |
+          set -euo pipefail
+          app=build/Build/Products/Release-iphoneos/ClearControl.app
+          ext="$app/PlugIns/ClearControlExtension.appex"
+          test -f "$app/ClearControl"
+          test -f "$ext/ClearControlExtension"
+          test -f "$ext/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry ClearControl-v0.1.0.ipa Payload
+          unzip -t ClearControl-v0.1.0.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClearControl-v0.1.0
+          path: ClearControl-v0.1.0.ipa
+          if-no-files-found: error
