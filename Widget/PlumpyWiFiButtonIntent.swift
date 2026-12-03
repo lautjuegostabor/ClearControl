@@ -12,6 +12,7 @@ enum PlumpyWiFiState {
     @MainActor static func set(_ value: Bool) {
         UserDefaults.standard.set(value, forKey: key)
         ControlCenter.shared.reloadControls(ofKind: kind)
+        ControlCenter.shared.reloadControls(ofKind: PlumpyWiFiNativeControl.kind)
     }
 }
 
@@ -57,5 +58,39 @@ struct PlumpyWiFiControl: ControlWidget {
         }
         .displayName("Wi-Fi Plumpy")
         .description("Símbolo blanco al activar, negro al desactivar. Estado local de la solicitud a Atajos.")
+    }
+}
+
+
+// Native selected platter: white when selected, translucent otherwise.
+// Both Wi-Fi controls share their local last-requested state.
+struct PlumpyWiFiNativeIntent: SetValueIntent {
+    static let title: LocalizedStringResource = "Alternar Wi-Fi Plumpy nativo"
+    static let isDiscoverable = false
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "Activado") var value: Bool
+    init() {}
+
+    @MainActor func perform() async throws -> some IntentResult {
+        let requested = value
+        try await ConnectivityBridge.send("wifi") {
+            PlumpyWiFiState.set(requested)
+        }
+        ControlCenter.shared.reloadControls(ofKind: PlumpyWiFiNativeControl.kind)
+        return .result()
+    }
+}
+
+struct PlumpyWiFiNativeControl: ControlWidget {
+    static let kind = "com.clearcontrol.app.wifi.plumpy.native.v1"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind, provider: PlumpyWiFiProvider()) { enabled in
+            ControlWidgetToggle("Wi-Fi Plumpy", isOn: enabled, action: PlumpyWiFiNativeIntent()) { isOn in
+                Label(isOn ? "Wi-Fi ON" : "Wi-Fi OFF", image: isOn ? "cc_wifi_plumpy_black" : "cc_wifi_plumpy_white")
+            }
+            .tint(.black)
+        }
+        .displayName("Wi-Fi Plumpy · Fondo blanco")
+        .description("Estado activo: fondo blanco nativo y símbolo negro. Inactivo: fondo translúcido y símbolo blanco.")
     }
 }

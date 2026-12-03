@@ -41,18 +41,18 @@ jobs:
           grep -F 'ControlWidgetTemplateP0D3KitE23rasterizedImagesAllowedQryF' build/red-wifi-imports.txt
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.11
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 15
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.12
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 16
           done
           /usr/libexec/PlistBuddy -c 'Print :NSAccentColorName' "$ext/Info.plist" | grep -Fx AccentColor
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.3.11.ipa Payload
-          unzip -t ClearControl-v0.3.11.ipa
+          zip -qry ClearControl-v0.3.12.ipa Payload
+          unzip -t ClearControl-v0.3.12.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.3.11
-          path: ClearControl-v0.3.11.ipa
+          name: ClearControl-v0.3.12
+          path: ClearControl-v0.3.12.ipa
           if-no-files-found: error

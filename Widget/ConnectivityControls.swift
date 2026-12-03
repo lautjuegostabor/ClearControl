@@ -7,6 +7,7 @@ import Foundation
     var body: some Widget {
         WiFiControl()
         PlumpyWiFiControl()
+        PlumpyWiFiNativeControl()
         DataControl()
         BluetoothControl()
         AirplaneControl()
