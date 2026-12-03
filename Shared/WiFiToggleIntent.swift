@@ -4,7 +4,7 @@ import WidgetKit
 import os
 
 enum WiFiToggleState {
-    static let kind = "com.clearcontrol.app.wifi.dynamic.v1"
+    static let kind = "com.clearcontrol.app.wifi.plumpy.v2"
     static let log = Logger(subsystem: "com.clearcontrol.app", category: "WiFiToggle")
     private static let enabledKey = "clearcontrol.wifi.dynamic.v1.enabled"
     private static let phaseKey = "clearcontrol.wifi.dynamic.v1.phase"
@@ -56,9 +56,11 @@ struct PlumpyWiFiButtonIntent: AppIntent {
         WiFiToggleState.mark("Intent iniciado")
         defer { ControlCenter.shared.reloadControls(ofKind: WiFiToggleState.kind) }
         do {
-            try await ConnectivityBridge.send("wifi")
-            WiFiToggleState.set(next)
-            WiFiToggleState.mark(next ? "Activado · enviado" : "Apagado · enviado")
+            try await ConnectivityBridge.send("wifi") {
+                WiFiToggleState.set(next)
+                WiFiToggleState.mark(next ? "Activado · enviado" : "Apagado · enviado")
+                ControlCenter.shared.reloadControls(ofKind: WiFiToggleState.kind)
+            }
         } catch {
             WiFiToggleState.mark("Error de envío")
             WiFiToggleState.log.error("Plumpy WiFi bridge error: \(error.localizedDescription, privacy: .public)")

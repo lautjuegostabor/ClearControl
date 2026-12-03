@@ -121,12 +121,16 @@ struct ExperimentalWiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: WiFiToggleState.kind, provider: ExperimentalWiFiProvider()) { snapshot in
             ControlWidgetButton(action: PlumpyWiFiButtonIntent()) {
-                Label(snapshot.enabled ? "Wi-Fi activado" : "Wi-Fi apagado",
-                      image: snapshot.enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
+                Label {
+                    Text(snapshot.enabled ? "Wi-Fi activado" : "Wi-Fi apagado")
+                } icon: {
+                    Image(snapshot.enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
+                        .renderingMode(.original)
+                        .symbolRenderingMode(.multicolor)
+                }
             }
-            .tint(snapshot.enabled ? Color.white : Color.black)
         }
         .displayName("Wi-Fi Plumpy")
-        .description("Botón sin estado visual seleccionado: cambia el símbolo y el tinte según el último envío a Atajos.")
+        .description("Botón translúcido; símbolos multicolor de color fijo, según la última solicitud enviada a Atajos.")
     }
 }

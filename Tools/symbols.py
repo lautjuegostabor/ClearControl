@@ -8,18 +8,22 @@ for source in sorted((root/'Artwork').glob('*.svg')):
     folder = assets/(source.stem+'.symbolset')
     folder.mkdir(exist_ok=True)
     dest = folder/source.name
-    input_path = source
-    if source.stem == 'cc_wifi_plumpy_white':
-        input_path = folder / 'template-input.svg'
-        input_path.write_text(source.read_text().replace('#ffffff', '#000000'))
-    args = ['swiftdraw', str(input_path), '--format', 'sfsymbol', '--output', str(dest)]
+    is_plumpy = source.stem.startswith('cc_wifi_plumpy_')
+    args = ['swiftdraw', str(source), '--format', 'sfsymbol', '--output', str(dest)]
     if source.stem == 'cc_wifi_disk_full':
         # A 56.82-unit alignment box lets the 100-unit disk extend beyond the guides.
         insets = '21.59,21.59,21.59,21.59'
         for option in ['--insets', '--ultralight-insets', '--black-insets']:
             args.extend([option, insets])
     subprocess.run(args, check=True)
-    if input_path != source:
-        input_path.unlink()
     assert dest.stat().st_size > 0
-    (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{'symbol-rendering-intent':'template'},'symbols':[{'filename':source.name,'idiom':'universal'}]}))
+    if is_plumpy:
+        svg = dest.read_text()
+        color = '#ffffff' if source.stem.endswith('_white') else '#000000'
+        assert 'multicolor-0:custom' in svg and 'multicolor-1:custom' in svg and 'multicolor-2:custom' in svg, 'SwiftDraw lost color annotations'
+        import re
+        for index in range(3):
+            match = re.search(r'\.multicolor-' + str(index) + r':custom\s*\{([^}]+)\}', svg, re.I)
+            assert match and color in match.group(1).lower(), 'Color not retained: ' + source.stem
+    properties = {} if is_plumpy else {'symbol-rendering-intent':'template'}
+    (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':properties,'symbols':[{'filename':source.name,'idiom':'universal'}]}))

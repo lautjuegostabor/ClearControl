@@ -77,7 +77,7 @@ enum ConnectivityBridge {
     static let staleAge: TimeInterval = 60
 
     @MainActor
-    static func send(_ setting: String) async throws {
+    static func send(_ setting: String, onScheduled: (() -> Void)? = nil) async throws {
         guard ConnectivitySetting(rawValue: setting) != nil else { throw BridgeError.invalidSetting }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -91,6 +91,7 @@ enum ConnectivityBridge {
         // Preserve the delivery mode already demonstrated on the user's device.
         content.interruptionLevel = .timeSensitive
         try await center.add(UNNotificationRequest(identifier: "clearcontrol." + token, content: content, trigger: nil))
+        onScheduled?()
         // The send path above is intentionally the same immediate scheduling path
         // as 0.1.0. Cleanup is a best-effort fallback independent of the Shortcut
         // returning an identifier. Keep the intent alive during this bounded grace
