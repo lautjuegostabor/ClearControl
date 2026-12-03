@@ -7,6 +7,8 @@ struct ColorLabBundle: WidgetBundle {
         AccentColorLabControl()
         OriginalColorLabControl()
         ButtonColorLabControl()
+        RedWiFiPlainControl()
+        RedWiFiRasterControl()
     }
 }
 

@@ -21,6 +21,7 @@ jobs:
       - name: Build
         run: |
           set -euo pipefail
+          python3 Tools/prepare_color_probe.py
           python3 Tools/symbols.py
           xcodegen generate
           xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
@@ -32,20 +33,23 @@ jobs:
           test -f "$app/ClearControl"
           test -f "$ext/ClearControlExtension"
           test -f "$ext/Assets.car"
+          test -s "$ext/RedWiFi.png"
+          xcrun nm -u "$ext/ClearControlExtension" > build/red-wifi-imports.txt
+          grep -F 'ControlWidgetTemplateP0D3KitE23rasterizedImagesAllowedQryF' build/red-wifi-imports.txt
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.2
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 6
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.3
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 7
           done
           /usr/libexec/PlistBuddy -c 'Print :NSAccentColorName' "$ext/Info.plist" | grep -Fx AccentColor
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.3.2.ipa Payload
-          unzip -t ClearControl-v0.3.2.ipa
+          zip -qry ClearControl-v0.3.3.ipa Payload
+          unzip -t ClearControl-v0.3.3.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.3.2
-          path: ClearControl-v0.3.2.ipa
+          name: ClearControl-v0.3.3
+          path: ClearControl-v0.3.3.ipa
           if-no-files-found: error
