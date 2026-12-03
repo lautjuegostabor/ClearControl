@@ -1,4 +1,4 @@
-# ClearControl 0.2.1
+# ClearControl 0.3.0
 ## Configuración
 Mantener las notificaciones autorizadas; solo Centro de notificaciones seleccionado y sin tiras, pantalla bloqueada ni sonidos. Desactivar avisar al ejecutar en Atajos.
 El título es ClearControl, el mensaje es un código de ajuste y el subtítulo es el UUID de cada pulsación. Se mantienen los filtros wifi/datos originales.
@@ -13,3 +13,6 @@ No se ofrece un archivo de automatización importable firmado: esta configuraci�
 - Los demás controles son botones sin estado ficticio; no se ha encontrado una lectura pública fiable del estado de radio Wi-Fi/datos en todos los escenarios.
 - Sin permisos privados, jailbreak ni nuevas dependencias.
 - Prueba requerida: callback de Atajos en dispositivo, ausencia de acumulación, latencia, pulsaciones rápidas, controles adicionales.
+
+## Estado visual experimental
+Wi-Fi, datos y Bluetooth son toggles con símbolos vectoriales independientes y tintes azul, verde y violeta. Estado local de la extensión, inicialmente apagado; las automatizaciones conservan Alternar y los filtros originales. No es una lectura real ni una confirmación de ejecución. El círculo lo renderiza iOS. El puente de notificaciones de 0.2.1 se conserva sin cambios.

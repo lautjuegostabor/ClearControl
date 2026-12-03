@@ -40,7 +40,7 @@ struct SetupView: View {
                     Button("Probar solicitud Wi-Fi") { send("wifi") }
                     Button("Probar solicitud datos móviles") { send("datos") }
                     Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
-                    Text("Solo ahorro de batería consulta actualmente el estado real. Los demás son botones sin indicador de encendido.")
+                    Text("Wi-Fi, datos y Bluetooth alternan dos símbolos y un estado visual local. Comienzan apagados; pueden desincronizarse si los cambiás fuera de ClearControl o falla Atajos. Ahorro de batería consulta iOS al actualizarse.")
                 }
             }.navigationTitle("ClearControl")
         }.onChange(of: scenePhase) { _, phase in

@@ -18,31 +18,34 @@ import Foundation
 
 struct WiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.wifi") {
-            ControlWidgetButton(action: ConnectivityIntent(setting: "wifi")) {
-                Label("Wi-Fi", image: "cc_wifi")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.wifi", provider: VisualStateProvider(setting: "wifi")) { enabled in
+            ControlWidgetToggle("Wi-Fi", isOn: enabled, action: VisualConnectivityIntent(setting: "wifi")) { isOn in
+                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_wifi" : "cc_wifi_off")
             }
-        }.displayName("Wi-Fi").description("Solicita alternar Wi-Fi mediante Atajos.")
+            .tint(.blue)
+        }.displayName("Wi-Fi").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
     }
 }
 
 struct DataControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.data") {
-            ControlWidgetButton(action: ConnectivityIntent(setting: "datos")) {
-                Label("Datos móviles", image: "cc_data")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.data", provider: VisualStateProvider(setting: "datos")) { enabled in
+            ControlWidgetToggle("Datos móviles", isOn: enabled, action: VisualConnectivityIntent(setting: "datos")) { isOn in
+                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_data" : "cc_data_off")
             }
-        }.displayName("Datos móviles").description("Solicita alternar datos móviles mediante Atajos.")
+            .tint(.green)
+        }.displayName("Datos móviles").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
     }
 }
 
 struct BluetoothControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.bluetooth") {
-            ControlWidgetButton(action: ConnectivityIntent(setting: "bluetooth")) {
-                Label("Bluetooth", systemImage: "bluetooth")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.bluetooth", provider: VisualStateProvider(setting: "bluetooth")) { enabled in
+            ControlWidgetToggle("Bluetooth", isOn: enabled, action: VisualConnectivityIntent(setting: "bluetooth")) { isOn in
+                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_bluetooth" : "cc_bluetooth_off")
             }
-        }.displayName("Bluetooth").description("Alterna el ajuste mediante su automatización.")
+            .tint(.purple)
+        }.displayName("Bluetooth").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
     }
 }
 
