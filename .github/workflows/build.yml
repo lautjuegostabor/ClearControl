@@ -33,12 +33,18 @@ jobs:
           test -f "$ext/ClearControlExtension"
           test -f "$ext/Assets.car"
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
+          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.1
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 5
+          done
+          test -s "$app/Metadata.appintents/extract.actionsdata"
+          test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.3.0.ipa Payload
-          unzip -t ClearControl-v0.3.0.ipa
+          zip -qry ClearControl-v0.3.1.ipa Payload
+          unzip -t ClearControl-v0.3.1.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.3.0
-          path: ClearControl-v0.3.0.ipa
+          name: ClearControl-v0.3.1
+          path: ClearControl-v0.3.1.ipa
           if-no-files-found: error

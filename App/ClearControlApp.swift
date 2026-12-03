@@ -40,7 +40,7 @@ struct SetupView: View {
                     Button("Probar solicitud Wi-Fi") { send("wifi") }
                     Button("Probar solicitud datos móviles") { send("datos") }
                     Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
-                    Text("Wi-Fi, datos y Bluetooth alternan dos símbolos y un estado visual local. Comienzan apagados; pueden desincronizarse si los cambiás fuera de ClearControl o falla Atajos. Ahorro de batería consulta iOS al actualizarse.")
+                    Text("Wi-Fi: botón original. Wi-Fi dinámico: prueba independiente con dos iconos. Al ensanchar el control se puede leer su última etapa: Sin ejecutar, Intent iniciado, Error de envío o Activado/Apagado · enviado. El estado es visual, no confirma el cambio real de iOS.")
                 }
             }.navigationTitle("ClearControl")
         }.onChange(of: scenePhase) { _, phase in

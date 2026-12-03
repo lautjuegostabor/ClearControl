@@ -6,6 +6,7 @@ import Foundation
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         WiFiControl()
+        ExperimentalWiFiControl()
         DataControl()
         BluetoothControl()
         AirplaneControl()
@@ -18,34 +19,31 @@ import Foundation
 
 struct WiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.wifi", provider: VisualStateProvider(setting: "wifi")) { enabled in
-            ControlWidgetToggle("Wi-Fi", isOn: enabled, action: VisualConnectivityIntent(setting: "wifi")) { isOn in
-                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_wifi" : "cc_wifi_off")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.wifi") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "wifi")) {
+                Label("Wi-Fi", image: "cc_wifi")
             }
-            .tint(.blue)
-        }.displayName("Wi-Fi").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
+        }.displayName("Wi-Fi").description("Botón original: solicita alternar Wi-Fi mediante Atajos.")
     }
 }
 
 struct DataControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.data", provider: VisualStateProvider(setting: "datos")) { enabled in
-            ControlWidgetToggle("Datos móviles", isOn: enabled, action: VisualConnectivityIntent(setting: "datos")) { isOn in
-                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_data" : "cc_data_off")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.data") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "datos")) {
+                Label("Datos móviles", image: "cc_data")
             }
-            .tint(.green)
-        }.displayName("Datos móviles").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
+        }.displayName("Datos móviles").description("Solicita alternar datos móviles mediante Atajos.")
     }
 }
 
 struct BluetoothControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.bluetooth", provider: VisualStateProvider(setting: "bluetooth")) { enabled in
-            ControlWidgetToggle("Bluetooth", isOn: enabled, action: VisualConnectivityIntent(setting: "bluetooth")) { isOn in
-                Label(isOn ? "Activado" : "Desactivado", image: isOn ? "cc_bluetooth" : "cc_bluetooth_off")
+        StaticControlConfiguration(kind: "com.clearcontrol.app.bluetooth") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "bluetooth")) {
+                Label("Bluetooth", systemImage: "bluetooth")
             }
-            .tint(.purple)
-        }.displayName("Bluetooth").description("Alterna mediante Atajos. El estado visual es local y puede diferir del sistema.")
+        }.displayName("Bluetooth").description("Alterna el ajuste mediante su automatización.")
     }
 }
 
@@ -103,5 +101,30 @@ struct LowPowerControl: ControlWidget {
                 Label(isOn ? "Activado" : "Desactivado", systemImage: "battery.50percent")
             }
         }.displayName("Ahorro de batería").description("Lee el estado real de ahorro de batería de iOS al actualizarse.")
+    }
+}
+
+struct ExperimentalWiFiValue {
+    let enabled: Bool
+    let phase: String
+}
+
+struct ExperimentalWiFiProvider: ControlValueProvider {
+    var previewValue: ExperimentalWiFiValue { .init(enabled: true, phase: "Vista previa") }
+    func currentValue() async throws -> ExperimentalWiFiValue {
+        .init(enabled: WiFiToggleState.enabled, phase: WiFiToggleState.phase)
+    }
+}
+
+struct ExperimentalWiFiControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: WiFiToggleState.kind, provider: ExperimentalWiFiProvider()) { snapshot in
+            ControlWidgetToggle("Wi-Fi dinámico", isOn: snapshot.enabled, action: WiFiToggleIntent()) { isOn in
+                Label(snapshot.phase, image: isOn ? "cc_wifi" : "cc_wifi_off")
+            }
+            .tint(.blue)
+        }
+        .displayName("Wi-Fi dinámico")
+        .description("Prueba independiente. El texto del control ancho muestra la última etapa de ejecución.")
     }
 }
