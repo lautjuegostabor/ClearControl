@@ -42,34 +42,7 @@ jobs:
                   dest=output/(name+'.txt')
                   with dest.open('w') as out:
                       for f in root.rglob('*.swiftinterface'):
-                          if not re.match(r'arm64e?-apple-ios(?:\.private|\.package)?\.swiftinterface
-                          lines=f.read_text(errors='replace').splitlines()
-                          out.write('\n=== '+str(f.relative_to(root))+' ===\n')
-                          for i,line in enumerate(lines):
-                              if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|Control.*Tint|Control.*Background|rasterizedImagesAllowed',line,re.I):
-                                  out.write(f'{i+1}: {line}\n')
-                      for f in root.glob('*.tbd'):
-                          out.write('\n=== exported names ===\n')
-                          data=f.read_text(errors='replace')
-                          names=re.findall(r'\$s[A-Za-z0-9_]+',data)
-                          candidates=sorted(set(n for n in names if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|rasterizedImagesAllowed',n)))
-                          if candidates:
-                              p=subprocess.run(['xcrun','swift-demangle','--compact'],input='\n'.join(candidates),text=True,capture_output=True,check=True)
-                              out.write(p.stdout)
-                          for line in data.splitlines():
-                              if re.search(r'CHS.*Control|CCUI.*Control|CCUI.*Module',line): out.write(line+'\n')
-                  print(name, dest.stat().st_size, 'bytes')
-          PY
-          for f in report/*.txt; do
-            echo "=== $f ==="
-            grep -Ei 'background|platter|tint|glyph|rasterized|symbolScale|ControlWidgetTemplate.*func' "$f" | head -100 || true
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: control-sdk27-appearance-audit
-          path: report/
-          if-no-files-found: error
-,f.name): continue
+                          if not f.name.startswith(('arm64-apple-ios', 'arm64e-apple-ios')) or 'simulator' in f.name: continue
                           lines=f.read_text(errors='replace').splitlines()
                           out.write('\n=== '+str(f.relative_to(root))+' ===\n')
                           for i,line in enumerate(lines):
