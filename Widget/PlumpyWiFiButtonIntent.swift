@@ -50,10 +50,9 @@ struct PlumpyWiFiControl: ControlWidget {
                 Label {
                     Text(enabled ? "Wi-Fi ON" : "Wi-Fi OFF")
                 } icon: {
-                    PlumpyOriginalGlyph.image(enabled ? .white : .black)
+                    PlumpyGlyph.image(enabled ? .white : .black)
                 }
             }
-            .rasterizedImagesAllowed()
         }
         .displayName("Wi-Fi Plumpy")
         .description("Símbolo blanco al activar, negro al desactivar. Estado local de la solicitud a Atajos.")
@@ -88,11 +87,10 @@ struct PlumpyWiFiNativeControl: ControlWidget {
                 Label {
                     Text(isOn ? "Wi-Fi ON" : "Wi-Fi OFF")
                 } icon: {
-                    PlumpyOriginalGlyph.image(isOn ? .activeBlack : .white)
+                    PlumpyGlyph.image(isOn ? .activeBlack : .white)
                 }
             }
             .tint(.black)
-            .rasterizedImagesAllowed()
         }
         .displayName("Wi-Fi Plumpy · Fondo blanco")
         .description("Estado activo: fondo blanco nativo y símbolo negro. Inactivo: fondo translúcido y símbolo blanco.")
@@ -100,28 +98,33 @@ struct PlumpyWiFiNativeControl: ControlWidget {
 }
 
 
-// Vector PDF originals in the extension's asset catalog. This bypasses
-// SF Symbol template recoloring at the image creation boundary. The system
-// may still apply its own contrast policy at the final control renderer.
-private enum PlumpyOriginalGlyph {
+// Preserve the SF Symbol representation rather than sending a bitmap/PDF.
+// Explicit UIKit palette configuration gives the two annotated layers
+// actual alpha components before the system receives the symbol.
+private enum PlumpyGlyph {
     case black, white, activeBlack
 
-    var asset: String {
+    var name: String {
         switch self {
-        case .black: return "PlumpyOriginalBlack"
-        case .white: return "PlumpyOriginalWhite"
-        case .activeBlack: return "PlumpyOriginalActiveBlack"
+        case .black: return "cc_wifi_plumpy_black"
+        case .white: return "cc_wifi_plumpy_white"
+        case .activeBlack: return "cc_wifi_plumpy_active"
         }
     }
-    var fallback: String {
-        self == .white ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black"
-    }
+    var color: UIColor { self == .white ? .white : .black }
+    var alpha: CGFloat { self == .activeBlack ? 0.75 : 1.0 }
+
     @MainActor static func image(_ glyph: Self) -> Image {
-        if let image = UIImage(named: glyph.asset, in: .main, compatibleWith: nil) {
-            return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
+        let palette = UIImage.SymbolConfiguration(paletteColors: [
+            glyph.color.withAlphaComponent(glyph.alpha),
+            glyph.color.withAlphaComponent(0.34902)
+        ])
+        if let source = UIImage(named: glyph.name, in: .main, compatibleWith: nil),
+           source.isSymbolImage,
+           let configured = source.applyingSymbolConfiguration(palette) {
+            return Image(uiImage: configured.withRenderingMode(.alwaysOriginal))
                 .renderingMode(.original)
         }
-        // Keep a valid symbol rather than a question-mark resource failure.
-        return Image(glyph.fallback)
+        return Image(glyph.name)
     }
 }
