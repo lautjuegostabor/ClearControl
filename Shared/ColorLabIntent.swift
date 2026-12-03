@@ -31,14 +31,7 @@ struct ColorLabButtonIntent: AppIntent {
     static var openAppWhenRun: Bool = false
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
-        let previous = ColorLabState.enabled
-        ColorLabState.set(!previous)
-        do {
-            try await ConnectivityBridge.send("wifi")
-        } catch {
-            ColorLabState.set(previous)
-            throw error
-        }
+        ColorLabState.set(!ColorLabState.enabled)
         return .result()
     }
 }

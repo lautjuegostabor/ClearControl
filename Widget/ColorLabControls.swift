@@ -53,16 +53,16 @@ struct OriginalColorLabControl: ControlWidget {
 }
 
 // C: dynamic tint on a button, independent of native toggle fill.
-struct ButtonColorLabControl: ControlWidget {
+struct ButtonColorLabControl:ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: ColorLabState.kinds[2], provider: ColorLabProvider()) { enabled in
             ControlWidgetButton(action: ColorLabButtonIntent()) {
-                Label(enabled ? "Wi-Fi activado" : "Wi-Fi apagado", image: enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
+                Label(enabled ? "C · ON" : "C · OFF", image: enabled ? "cc_wifi" : "cc_wifi_off")
             }
-            .tint(enabled ? Color.white : Color.black)
+            .tint(enabled ? Color.green : Color.purple)
         }
-        .displayName("Wi-Fi Plumpy")
-        .description("Alterna Wi-Fi mediante Atajos y cambia el símbolo según el último estado solicitado.")
+        .displayName("Color C · Botón dinámico")
+        .description("Verde activo y violeta inactivo. Solo prueba visual; no cambia Wi-Fi.")
     }
 }
 

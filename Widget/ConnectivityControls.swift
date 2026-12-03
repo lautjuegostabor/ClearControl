@@ -6,6 +6,7 @@ import Foundation
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         WiFiControl()
+        PlumpyWiFiControl()
         DataControl()
         BluetoothControl()
         AirplaneControl()
