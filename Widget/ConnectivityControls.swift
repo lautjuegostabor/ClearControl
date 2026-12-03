@@ -7,11 +7,11 @@ import Foundation
     var body: some Widget {
         WiFiControl()
         DataControl()
-        ExtraControl(setting: .bluetooth, title: "Bluetooth", symbol: "bluetooth")
-        ExtraControl(setting: .avion, title: "Modo avión", symbol: "airplane")
-        ExtraControl(setting: .linterna, title: "Linterna", symbol: "flashlight.on.fill")
-        ExtraControl(setting: .orientacion, title: "Bloqueo de orientación", symbol: "lock.rotation")
-        ExtraControl(setting: .hotspot, title: "Compartir Internet", symbol: "personalhotspot")
+        BluetoothControl()
+        AirplaneControl()
+        FlashlightControl()
+        OrientationControl()
+        HotspotControl()
         LowPowerControl()
     }
 }
@@ -36,17 +36,53 @@ struct DataControl: ControlWidget {
     }
 }
 
-struct ExtraControl: ControlWidget {
-    let setting: ConnectivitySetting
-    let title: LocalizedStringResource
-    let symbol: String
-
+struct BluetoothControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: setting.controlKind) {
-            ControlWidgetButton(action: ConnectivityIntent(setting: setting.rawValue)) {
-                Label { Text(title) } icon: { Image(systemName: symbol) }
+        StaticControlConfiguration(kind: "com.clearcontrol.app.bluetooth") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "bluetooth")) {
+                Label("Bluetooth", systemImage: "bluetooth")
             }
-        }.displayName(title).description("Alterna el ajuste mediante su automatización.")
+        }.displayName("Bluetooth").description("Alterna el ajuste mediante su automatización.")
+    }
+}
+
+struct AirplaneControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.avion") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "avion")) {
+                Label("Modo avión", systemImage: "airplane")
+            }
+        }.displayName("Modo avión").description("Alterna el ajuste mediante su automatización.")
+    }
+}
+
+struct FlashlightControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.linterna") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "linterna")) {
+                Label("Linterna", systemImage: "flashlight.on.fill")
+            }
+        }.displayName("Linterna").description("Alterna el ajuste mediante su automatización.")
+    }
+}
+
+struct OrientationControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.orientacion") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "orientacion")) {
+                Label("Bloqueo de orientación", systemImage: "lock.rotation")
+            }
+        }.displayName("Bloqueo de orientación").description("Alterna el ajuste mediante su automatización.")
+    }
+}
+
+struct HotspotControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.hotspot") {
+            ControlWidgetButton(action: ConnectivityIntent(setting: "hotspot")) {
+                Label("Compartir Internet", systemImage: "personalhotspot")
+            }
+        }.displayName("Compartir Internet").description("Alterna el ajuste mediante su automatización.")
     }
 }
 
