@@ -19,11 +19,13 @@ for source in sorted((root/'Artwork').glob('*.svg')):
     assert dest.stat().st_size > 0
     if is_plumpy:
         svg = dest.read_text()
-        color = '#ffffff' if source.stem.endswith('_white') else '#000000'
+        colors = ('#ffffff', '#666666', '#ffffff') if source.stem.endswith('_white') else ('#202020', '#7d7d7d', '#808080')
         assert 'multicolor-0:custom' in svg and 'multicolor-1:custom' in svg and 'multicolor-2:custom' in svg, 'SwiftDraw lost color annotations'
         import re
         for index in range(3):
             match = re.search(r'\.multicolor-' + str(index) + r':custom\s*\{([^}]+)\}', svg, re.I)
-            assert match and color in match.group(1).lower(), 'Color not retained: ' + source.stem
+            assert match and colors[index] in match.group(1).lower(), 'Color not retained: ' + source.stem
+            alpha = re.search(r'(?<![\w-])opacity\s*:\s*([0-9.]+)', match.group(1))
+            assert not alpha or float(alpha.group(1)) == 1.0, 'Unexpected alpha: ' + source.stem
     properties = {} if is_plumpy else {'symbol-rendering-intent':'template'}
     (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':properties,'symbols':[{'filename':source.name,'idiom':'universal'}]}))
