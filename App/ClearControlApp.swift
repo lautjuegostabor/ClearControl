@@ -30,10 +30,10 @@ struct SetupView: View {
                         Text(token + " — Alternar")
                     }
                     Text("Ahorro: ahorro_on activa y ahorro_off desactiva. Configurá filtros separados o una condición por contenido.")
-                    Text("Al final, añadí Finalizar solicitud ClearControl: Código del ajuste = Mensaje de la notificación de entrada; Identificador = Subtítulo de esa misma notificación. Activá ejecutar inmediatamente y desactivá avisar al ejecutar.")
+                    Text("Opcionalmente, al final, añadí Finalizar solicitud ClearControl: Código del ajuste = Mensaje de la notificación de entrada; Identificador = Subtítulo de esa misma notificación. Activá ejecutar inmediatamente y desactivá avisar al ejecutar.")
                 }
                 Section("Diagnóstico") {
-                    Text("La acción Finalizar solicitud elimina el aviso exacto tras ejecutar el ajuste. Si no se configura o falla, el aviso puede permanecer. No se utiliza una espera fija.")
+                    Text("ClearControl intenta eliminar su aviso automáticamente tras 2,5 segundos, sin configurar otra acción. La confirmación de Atajos es opcional. iOS puede interrumpir la limpieza; los avisos de Atajos no pertenecen a ClearControl.")
                     Button("Limpiar avisos de ClearControl") {
                         Task { await ConnectivityBridge.clearDeliveredRequests(); status = "Limpieza solicitada" }
                     }
