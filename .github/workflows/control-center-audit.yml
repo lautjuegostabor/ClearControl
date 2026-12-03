@@ -1,0 +1,41 @@
+name: Audit actual iOS Control Center (no IPA)
+on:
+  push:
+    branches: [research/control-center-renderer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  springboard:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate diagnostic targets
+        run: |
+          command -v xcodegen || brew install xcodegen
+          command -v swiftdraw || brew install swiftdraw
+          python3 Tools/symbols.py
+          xcodegen generate --spec ControlCenterProbe.yml
+      - name: Exercise SpringBoard controls
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available -j > /tmp/sims.json
+          device=$(python3 -c 'import json; d=json.load(open("/tmp/sims.json"))["devices"]; print(next(x["udid"] for k,v in sorted(d.items(),reverse=True) if "iOS" in k for x in v if x.get("isAvailable") and x["name"].startswith("iPhone")))')
+          xcodebuild -project ControlCenterProbe.xcodeproj -scheme CCProbe -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath ControlCenterResults.xcresult test CODE_SIGNING_ALLOWED=NO
+      - name: Export actual screen evidence
+        if: always()
+        run: |
+          mkdir -p ControlCenterEvidence
+          if test -d ControlCenterResults.xcresult; then
+            xcrun xcresulttool export attachments --path ControlCenterResults.xcresult --output-path ControlCenterEvidence || true
+          fi
+          xcrun simctl io booted screenshot ControlCenterEvidence/final-screen.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-control-center-evidence
+          path: |
+            ControlCenterEvidence
+            ControlCenterResults.xcresult
+          if-no-files-found: warn

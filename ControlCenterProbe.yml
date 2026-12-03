@@ -1,0 +1,61 @@
+name: ControlCenterProbe
+options:
+  deploymentTarget:
+    iOS: '26.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CODE_SIGNING_ALLOWED: 'NO'
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  CCProbe:
+    type: application
+    platform: iOS
+    sources: [Tests/ControlCenter/Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.rendererprobe
+        INFOPLIST_KEY_CFBundleDisplayName: CCProbe
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    dependencies:
+      - target: CCProbeExtension
+        embed: true
+        codeSign: false
+  CCProbeExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Tests/ControlCenter/Extension
+      - path: Widget/Symbols.xcassets
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.rendererprobe.controls
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Tests/ControlCenter/Extension/Info.plist
+      properties:
+        CFBundleDisplayName: CCProbe
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  CCProbeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/ControlCenter/UI]
+    dependencies:
+      - target: CCProbe
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.rendererprobe.tests
+        TEST_TARGET_NAME: CCProbe
+schemes:
+  CCProbe:
+    build:
+      targets:
+        CCProbe: all
+        CCProbeUITests: [test]
+    test:
+      targets:
+        - CCProbeUITests
