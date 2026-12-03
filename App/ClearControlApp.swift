@@ -1,11 +1,13 @@
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 @main struct ClearControlApp: App {
     var body: some Scene { WindowGroup { SetupView() } }
 }
 
 struct SetupView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var status = "Sin comprobar"
     var body: some View {
         NavigationStack {
@@ -20,17 +22,29 @@ struct SetupView: View {
                             } catch { status = error.localizedDescription }
                         }
                     }
+                    Text("Mantené las notificaciones autorizadas y solo Centro de notificaciones seleccionado. Desactivá tiras, pantalla bloqueada y sonidos.")
                 }
-                Section("Configuración de prueba") {
-                    Text("Creá dos automatizaciones de notificación de ClearControl en Atajos. Filtrá el cuerpo por wifi o datos y añadí la acción correspondiente con la opción Alternar. Elegí ejecutar inmediatamente.")
-                    Text("Añadí Wi-Fi y Datos móviles de ClearControl al Centro de control. Son botones de prueba, no indicadores del estado del sistema.")
+                Section("Automatizaciones") {
+                    Text("Wi-Fi y datos conservan sus filtros: wifi y datos. No es necesario recrearlas.")
+                    ForEach(["bluetooth", "avion", "linterna", "orientacion", "hotspot"], id: \.self) { token in
+                        Text(token + " — Alternar")
+                    }
+                    Text("Ahorro: ahorro_on activa y ahorro_off desactiva. Configurá filtros separados o una condición por contenido.")
+                    Text("Opcional: como última acción del atajo, Finalizar solicitud ClearControl con el código correspondiente.")
                 }
                 Section("Diagnóstico") {
-                    Text("Versión experimental. Comprueba si el símbolo se muestra y la automatización modifica el ajuste real sin abrir una aplicación. No se simula el estado de conectividad.")
+                    Text("Los avisos se eliminan por identificador tras 3 segundos. La limpieza no confirma por sí sola que Atajos haya ejecutado el ajuste.")
+                    Button("Limpiar avisos de ClearControl") {
+                        Task { await ConnectivityBridge.clearDeliveredRequests(); status = "Limpieza solicitada" }
+                    }
                     Button("Probar solicitud Wi-Fi") { send("wifi") }
                     Button("Probar solicitud datos móviles") { send("datos") }
+                    Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
+                    Text("Solo ahorro de batería consulta actualmente el estado real. Los demás son botones sin indicador de encendido.")
                 }
             }.navigationTitle("ClearControl")
+        }.onChange(of: scenePhase) { _, phase in
+            if phase == .active { ControlCenter.shared.reloadAllControls() }
         }
     }
     private func send(_ setting: String) {
