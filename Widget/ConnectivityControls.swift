@@ -120,12 +120,13 @@ struct ExperimentalWiFiProvider: ControlValueProvider {
 struct ExperimentalWiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: WiFiToggleState.kind, provider: ExperimentalWiFiProvider()) { snapshot in
-            ControlWidgetToggle("Wi-Fi dinámico", isOn: snapshot.enabled, action: WiFiToggleIntent()) { isOn in
-                Label(snapshot.phase, image: isOn ? "cc_wifi" : "cc_wifi_off")
+            ControlWidgetButton(action: PlumpyWiFiButtonIntent()) {
+                Label(snapshot.enabled ? "Wi-Fi activado" : "Wi-Fi apagado",
+                      image: snapshot.enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
             }
-            .tint(.blue)
+            .tint(snapshot.enabled ? Color.white : Color.black)
         }
-        .displayName("Wi-Fi dinámico")
-        .description("Prueba independiente. El texto del control ancho muestra la última etapa de ejecución.")
+        .displayName("Wi-Fi Plumpy")
+        .description("Botón sin estado visual seleccionado: cambia el símbolo y el tinte según el último envío a Atajos.")
     }
 }

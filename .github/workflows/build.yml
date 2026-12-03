@@ -35,23 +35,24 @@ jobs:
           test -f "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
           python3 -c 'import json; assert any(x.get("Name") == "cc_wifi_disk_full" for x in json.load(open("build/control-assets.json")))'
+          python3 -c 'import json; names={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert {"cc_wifi_plumpy_black", "cc_wifi_plumpy_white"} <= names, names'
           test -s "$ext/RedWiFi.png"
           xcrun nm -u "$ext/ClearControlExtension" > build/red-wifi-imports.txt
           grep -F 'ControlWidgetTemplateP0D3KitE23rasterizedImagesAllowedQryF' build/red-wifi-imports.txt
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.6
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 10
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.3.7
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 11
           done
           /usr/libexec/PlistBuddy -c 'Print :NSAccentColorName' "$ext/Info.plist" | grep -Fx AccentColor
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.3.6.ipa Payload
-          unzip -t ClearControl-v0.3.6.ipa
+          zip -qry ClearControl-v0.3.7.ipa Payload
+          unzip -t ClearControl-v0.3.7.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.3.6
-          path: ClearControl-v0.3.6.ipa
+          name: ClearControl-v0.3.7
+          path: ClearControl-v0.3.7.ipa
           if-no-files-found: error
