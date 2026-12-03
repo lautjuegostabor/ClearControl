@@ -1,7 +1,7 @@
 name: ClearControl
 options:
   deploymentTarget:
-    iOS: '27.0'
+    iOS: '26.0'
 settings:
   base:
     SWIFT_VERSION: '5.0'

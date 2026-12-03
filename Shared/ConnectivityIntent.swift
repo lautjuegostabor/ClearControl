@@ -5,7 +5,7 @@ import UserNotifications
 struct ConnectivityIntent: AppIntent {
     static let title: LocalizedStringResource = "Solicitar cambio de conectividad"
     static var isDiscoverable = false
-    static var supportedModes: IntentModes = .background
+    static var openAppWhenRun: Bool = false
     @Parameter(title: "Ajuste") var setting: String
     init() {}
     init(setting: String) { self.setting = setting }
