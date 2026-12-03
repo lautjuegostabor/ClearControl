@@ -14,6 +14,7 @@ import Foundation
         OrientationControl()
         HotspotControl()
         LowPowerControl()
+        ColorLabBundle().body
     }
 }
 

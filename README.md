@@ -1,4 +1,4 @@
-# ClearControl 0.3.1
+# ClearControl 0.3.2
 ## Configuración
 Mantener las notificaciones autorizadas; solo Centro de notificaciones seleccionado y sin tiras, pantalla bloqueada ni sonidos. Desactivar avisar al ejecutar en Atajos.
 El título es ClearControl, el mensaje es un código de ajuste y el subtítulo es el UUID de cada pulsación. Se mantienen los filtros wifi/datos originales.
@@ -16,3 +16,6 @@ No se ofrece un archivo de automatización importable firmado: esta configuraci�
 
 ## Prueba Wi-Fi dinámica
 Los controles originales de 0.2.1 se restauran. Wi-Fi dinámico tiene un kind nuevo y un SetValueIntent dedicado con un único Bool, compilado en app y extensión con ejecución predeterminada de WidgetKit, sin abrir la app. No requiere App Groups. El texto del control ancho y OSLog registran inicio, error o finalización. Se conserva exactamente el puente 0.2.1. La apariencia y ejecución requieren prueba real. La versión interna se valida en CI.
+
+## Laboratorio de color
+A: toggle sin tint explícito, AccentColor global naranja. B: toggle con imagen SVG original bicolor, círculo dibujado dentro de la imagen (no modifica directamente el fondo nativo). C: botón con tint verde/violeta según estado. Los tres comparten estado experimental y no ejecutan Atajos ni cambian radios. Wi-Fi dinámico y su intent quedan sin cambios como referencia. El acento global puede afectar otros controles sin tint explícito. Las pruebas no demuestran todavía personalización del círculo nativo.

@@ -32,6 +32,10 @@ struct SetupView: View {
                     Text("Ahorro: ahorro_on activa y ahorro_off desactiva. Configurá filtros separados o una condición por contenido.")
                     Text("Opcionalmente, al final, añadí Finalizar solicitud ClearControl: Código del ajuste = Mensaje de la notificación de entrada; Identificador = Subtítulo de esa misma notificación. Activá ejecutar inmediatamente y desactivá avisar al ejecutar.")
                 }
+                Section("Prueba de color") {
+                    Text("Añadí A, B y C del Centro de control. Comparten un estado de prueba: al pulsar cualquiera deberían cambiar los tres. No modifican el Wi-Fi ni disparan notificaciones.")
+                    Text("A: acento global naranja. B: imagen azul/rosa con círculo propio. C: botón verde/violeta. Compará con Wi-Fi dinámico, que conserva su tinte azul explícito.")
+                }
                 Section("Diagnóstico") {
                     Text("ClearControl intenta eliminar su aviso automáticamente tras 2,5 segundos, sin configurar otra acción. La confirmación de Atajos es opcional. iOS puede interrumpir la limpieza; los avisos de Atajos no pertenecen a ClearControl.")
                     Button("Limpiar avisos de ClearControl") {
