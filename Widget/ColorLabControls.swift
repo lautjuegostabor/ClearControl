@@ -68,7 +68,7 @@ struct WiFiDiskControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: WiFiDiskIntent.kind, provider: WiFiDiskProvider()) { enabled in
             ControlWidgetToggle("Wi-Fi · Disco", isOn: enabled, action: WiFiDiskIntent()) { isOn in
-                Label(isOn ? "Disco activo" : "Disco apagado", image: isOn ? "cc_wifi_disk" : "cc_wifi")
+                Label(isOn ? "Disco activo" : "Disco apagado", image: isOn ? "cc_wifi_disk_full" : "cc_wifi")
             }
             .tint(.red)
         }
