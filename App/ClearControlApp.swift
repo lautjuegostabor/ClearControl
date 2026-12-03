@@ -25,15 +25,15 @@ struct SetupView: View {
                     Text("Mantené las notificaciones autorizadas y solo Centro de notificaciones seleccionado. Desactivá tiras, pantalla bloqueada y sonidos.")
                 }
                 Section("Automatizaciones") {
-                    Text("Wi-Fi y datos conservan sus filtros: wifi y datos. No es necesario recrearlas.")
+                    Text("Podés conservar tus filtros actuales y añadir la confirmación al final. O crear una sola automatización de notificaciones de ClearControl, filtrada por título ClearControl, con condiciones según el mensaje. No dejes ambas activas para el mismo ajuste.")
                     ForEach(["bluetooth", "avion", "linterna", "orientacion", "hotspot"], id: \.self) { token in
                         Text(token + " — Alternar")
                     }
                     Text("Ahorro: ahorro_on activa y ahorro_off desactiva. Configurá filtros separados o una condición por contenido.")
-                    Text("Opcional: como última acción del atajo, Finalizar solicitud ClearControl con el código correspondiente.")
+                    Text("Al final, añadí Finalizar solicitud ClearControl: Código del ajuste = Mensaje de la notificación de entrada; Identificador = Subtítulo de esa misma notificación. Activá ejecutar inmediatamente y desactivá avisar al ejecutar.")
                 }
                 Section("Diagnóstico") {
-                    Text("Los avisos se eliminan por identificador tras 3 segundos. La limpieza no confirma por sí sola que Atajos haya ejecutado el ajuste.")
+                    Text("La acción Finalizar solicitud elimina el aviso exacto tras ejecutar el ajuste. Si no se configura o falla, el aviso puede permanecer. No se utiliza una espera fija.")
                     Button("Limpiar avisos de ClearControl") {
                         Task { await ConnectivityBridge.clearDeliveredRequests(); status = "Limpieza solicitada" }
                     }

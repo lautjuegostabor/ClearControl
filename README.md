@@ -1,9 +1,15 @@
-# ClearControl 0.2.0 (desarrollo, sin compilar)
-Rama independiente de la versión funcional 0.1.0. Los pushes aquí no disparan el workflow existente (solo main).
-- Mantiene los identificadores, iconos y filtros wifi/datos.
-- Limpieza por UUID tras 3 segundos dentro del intent, barrido de avisos propios antiguos y acción opcional de finalización. Si iOS cancela el intent o la entrega se demora, el aviso puede persistir hasta la limpieza siguiente. No equivale a una notificación invisible desde su origen. La acción opcional requiere editar el atajo, y su ejecución desde Atajos debe probarse.
-- Cinco controles adicionales (Bluetooth, modo avión, linterna, orientación, hotspot), inicialmente SF Symbols, cada uno necesita una automatización.
-- Ahorro de batería usa ProcessInfo como lectura real en cada actualización y envía una orden explícita on/off. No promete refresco instantáneo ante cambios externos.
-- Wi-Fi, datos y otros permanecen botones: conexión activa no equivale a radio habilitada. No se almacena estado ficticio.
-- Sin permisos privados, jailbreak, nuevas dependencias o cambio de identificador.
-- Pendiente: compilación, prueba en dispositivo de limpieza/latencia, acciones adicionales, estado y arte definitivo.
+# ClearControl 0.2.0
+## Configuración
+Mantener las notificaciones autorizadas; solo Centro de notificaciones seleccionado y sin tiras, pantalla bloqueada ni sonidos. Desactivar avisar al ejecutar en Atajos.
+El título es ClearControl, el mensaje es un código de ajuste y el subtítulo es el UUID de cada pulsación. Se mantienen los filtros wifi/datos originales.
+Crear una automatización universal con disparador de notificación de ClearControl, título ClearControl, ejecución inmediata. Usar la entrada de la automatización para obtener Mensaje y Subtítulo.
+Ejecutar la acción apropiada según el Mensaje: wifi, datos, bluetooth, avion, linterna, orientacion, hotspot (Alternar); ahorro_on (activar ahorro de batería), ahorro_off (desactivar ahorro de batería). Añadir al final Finalizar solicitud ClearControl con Código del ajuste = Mensaje e Identificador = Subtítulo. No activar simultáneamente la automatización universal y las individuales para el mismo ajuste. También puede añadirse el callback a las individuales existentes.
+No se ofrece un archivo de automatización importable firmado: esta configuración debe hacerse en Atajos. No hay instalación automática.
+## Diseño
+- Eliminación por UUID exacto tras la acción de Atajos, sin espera fija ni borrado por orden de llegada. Si la automatización no llama al callback o iOS lo impide, el aviso puede permanecer. Se recuperan avisos antiguos en la siguiente solicitud; también hay limpieza manual.
+- Conserva modo de entrega timeSensitive probado en el dispositivo, y los iconos y kind originales de Wi-Fi y datos.
+- Cinco controles adicionales con SF Symbols. Se requiere configurar las acciones correspondientes en Atajos.
+- Ahorro de batería lee ProcessInfo al actualizar y envía on/off explícito. No garantiza refresco ante cambios externos.
+- Los demás controles son botones sin estado ficticio; no se ha encontrado una lectura pública fiable del estado de radio Wi-Fi/datos en todos los escenarios.
+- Sin permisos privados, jailbreak ni nuevas dependencias.
+- Prueba requerida: callback de Atajos en dispositivo, ausencia de acumulación, latencia, pulsaciones rápidas, controles adicionales.

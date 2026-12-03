@@ -46,29 +46,33 @@ struct LowPowerIntent: SetValueIntent {
     }
 }
 
-// Optional last action in a Shortcut. It removes only completed requests for
-// the selected token; the default delayed cleanup needs no automation edits.
+// Run as the final action of the notification automation. The subtitle is
+// an exact correlation ID, never inferred from arrival order.
 struct CompleteConnectivityIntent: AppIntent {
     static let title: LocalizedStringResource = "Finalizar solicitud ClearControl"
-    static let description = IntentDescription("Elimina las notificaciones de la solicitud y actualiza el control.")
+    static let description = IntentDescription("Elimina el aviso exacto de la automatización completada y actualiza el control.")
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Código del ajuste") var setting: String
+    @Parameter(title: "Identificador (subtítulo)") var requestID: String
+    static var parameterSummary: some ParameterSummary {
+        Summary("Finalizar \(\.$setting) con identificador \(\.$requestID)")
+    }
     init() {}
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard let adjustment = ConnectivitySetting(rawValue: setting) else {
-            throw BridgeError.invalidSetting
-        }
-        // Remove only the oldest matching delivered request; newer requests may
-        // be awaiting their own automation.
+        guard let adjustment = ConnectivitySetting(rawValue: setting) else { throw BridgeError.invalidSetting }
+        guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
+        let identifier = "clearcontrol." + requestID.lowercased()
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications()
-        if let completed = delivered.filter({
+        if delivered.contains(where: {
+            $0.request.identifier == identifier &&
             $0.request.content.title == "ClearControl" &&
+            $0.request.content.subtitle == requestID &&
             $0.request.content.body == setting
-        }).min(by: { $0.date < $1.date }) {
-            center.removeDeliveredNotifications(withIdentifiers: [completed.request.identifier])
+        }) {
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
         }
         ControlCenter.shared.reloadControls(ofKind: adjustment.controlKind)
         return .result()
@@ -76,17 +80,15 @@ struct CompleteConnectivityIntent: AppIntent {
 }
 
 enum ConnectivityBridge {
-    static let cleanupDelay: UInt64 = 3_000_000_000
-    static let staleAge: TimeInterval = 30
+    static let staleAge: TimeInterval = 60
 
     @MainActor
     static func send(_ setting: String) async throws {
-        guard let adjustment = ConnectivitySetting(rawValue: setting) else { throw BridgeError.invalidSetting }
+        guard ConnectivitySetting(rawValue: setting) != nil else { throw BridgeError.invalidSetting }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
-
-        // Recover missed cleanup from earlier runs, without touching recent requests.
+        // Clean abandoned old requests, never other notifications or a recent press.
         let delivered = await center.deliveredNotifications()
         let stale = delivered.filter {
             $0.request.content.title == "ClearControl" &&
@@ -95,20 +97,16 @@ enum ConnectivityBridge {
         }.map { $0.request.identifier }
         if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
 
+        let token = UUID().uuidString.lowercased()
         let content = UNMutableNotificationContent()
         content.title = "ClearControl"
         content.body = setting
+        content.subtitle = token
         content.sound = nil
+        // Preserve the delivery mode already demonstrated on the user's device.
         content.interruptionLevel = .timeSensitive
-        let identifier = UUID().uuidString
-        try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
-
-        // Keep the intent alive while the automation receives the event.
-        // Never remove pending requests or notifications belonging to other presses.
-        // This is a grace period, not an execution acknowledgement.
-        try await Task.sleep(nanoseconds: cleanupDelay)
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])
-        ControlCenter.shared.reloadControls(ofKind: adjustment.controlKind)
+        try await center.add(UNNotificationRequest(identifier: "clearcontrol." + token, content: content, trigger: nil))
+        // No artificial delay: completion and reload are driven by the callback.
     }
 
     @MainActor
@@ -123,10 +121,11 @@ enum ConnectivityBridge {
 }
 
 enum BridgeError: LocalizedError {
-    case invalidSetting, permission
+    case invalidSetting, invalidIdentifier, permission
     var errorDescription: String? {
         switch self {
         case .invalidSetting: return "Ajuste desconocido."
+        case .invalidIdentifier: return "El identificador debe ser el subtítulo de la notificación."
         case .permission: return "Abrí ClearControl y autorizá las notificaciones."
         }
     }
