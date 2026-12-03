@@ -48,6 +48,8 @@ struct WiFiDiskIntent: SetValueIntent {
     @MainActor func perform() async throws -> some IntentResult {
         UserDefaults.standard.set(value, forKey: Self.kind)
         ControlCenter.shared.reloadControls(ofKind: Self.kind)
+        ControlCenter.shared.reloadControls(ofKind: "com.clearcontrol.app.wifi.scale.swiftui")
+        ControlCenter.shared.reloadControls(ofKind: "com.clearcontrol.app.wifi.scale.uikit")
         return .result()
     }
 }

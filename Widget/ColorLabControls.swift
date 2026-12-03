@@ -10,6 +10,8 @@ struct ColorLabBundle: WidgetBundle {
         RedWiFiPlainControl()
         RedWiFiRasterControl()
         WiFiDiskControl()
+        WiFiScaleSwiftUIControl()
+        WiFiScaleUIKitControl()
     }
 }
 

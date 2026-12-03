@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.3.5'
-    CURRENT_PROJECT_VERSION: '9'
+    MARKETING_VERSION: '0.3.6'
+    CURRENT_PROJECT_VERSION: '10'
     CODE_SIGNING_ALLOWED: 'NO'
 targets:
   ClearControl:
@@ -21,8 +21,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.3.5'
-        CFBundleVersion: '9'
+        CFBundleShortVersionString: '0.3.6'
+        CFBundleVersion: '10'
         UILaunchScreen: {}
     dependencies:
       - target: ClearControlExtension
@@ -44,8 +44,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.3.5'
-        CFBundleVersion: '9'
+        CFBundleShortVersionString: '0.3.6'
+        CFBundleVersion: '10'
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
