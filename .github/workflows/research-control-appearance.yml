@@ -6,15 +6,24 @@ permissions:
   contents: read
 jobs:
   audit:
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 8
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Inspect SDK metadata (no app build)
         shell: bash
         run: |
           set -euo pipefail
+          ls -d /Applications/Xcode*.app || true
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            echo "$app"
+            DEVELOPER_DIR="$app/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version || true
+          done
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            ver=$(DEVELOPER_DIR="$app/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || true)
+            if [[ "$ver" == 27.2* ]]; then export DEVELOPER_DIR="$app/Contents/Developer"; break; fi
+          done
           xcodebuild -version
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           xcrun --sdk iphoneos --show-sdk-version
@@ -33,7 +42,34 @@ jobs:
                   dest=output/(name+'.txt')
                   with dest.open('w') as out:
                       for f in root.rglob('*.swiftinterface'):
-                          if 'arm64e-apple-ios' not in f.name: continue
+                          if not re.match(r'arm64e?-apple-ios(?:\.private|\.package)?\.swiftinterface
+                          lines=f.read_text(errors='replace').splitlines()
+                          out.write('\n=== '+str(f.relative_to(root))+' ===\n')
+                          for i,line in enumerate(lines):
+                              if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|Control.*Tint|Control.*Background|rasterizedImagesAllowed',line,re.I):
+                                  out.write(f'{i+1}: {line}\n')
+                      for f in root.glob('*.tbd'):
+                          out.write('\n=== exported names ===\n')
+                          data=f.read_text(errors='replace')
+                          names=re.findall(r'\$s[A-Za-z0-9_]+',data)
+                          candidates=sorted(set(n for n in names if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|rasterizedImagesAllowed',n)))
+                          if candidates:
+                              p=subprocess.run(['xcrun','swift-demangle','--compact'],input='\n'.join(candidates),text=True,capture_output=True,check=True)
+                              out.write(p.stdout)
+                          for line in data.splitlines():
+                              if re.search(r'CHS.*Control|CCUI.*Control|CCUI.*Module',line): out.write(line+'\n')
+                  print(name, dest.stat().st_size, 'bytes')
+          PY
+          for f in report/*.txt; do
+            echo "=== $f ==="
+            grep -Ei 'background|platter|tint|glyph|rasterized|symbolScale|ControlWidgetTemplate.*func' "$f" | head -100 || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: control-sdk27-appearance-audit
+          path: report/
+          if-no-files-found: error
+,f.name): continue
                           lines=f.read_text(errors='replace').splitlines()
                           out.write('\n=== '+str(f.relative_to(root))+' ===\n')
                           for i,line in enumerate(lines):
