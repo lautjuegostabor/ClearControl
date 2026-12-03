@@ -6,7 +6,6 @@ import Foundation
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         WiFiControl()
-        ExperimentalWiFiControl()
         DataControl()
         BluetoothControl()
         AirplaneControl()
@@ -105,34 +104,3 @@ struct LowPowerControl: ControlWidget {
     }
 }
 
-struct ExperimentalWiFiValue {
-    let enabled: Bool
-    let phase: String
-}
-
-struct ExperimentalWiFiProvider: ControlValueProvider {
-    var previewValue: ExperimentalWiFiValue { .init(enabled: true, phase: "Vista previa") }
-    func currentValue() async throws -> ExperimentalWiFiValue {
-        let enabled = WiFiToggleState.enabled
-        WiFiToggleState.log.notice("Provider read enabled: \(enabled, privacy: .public)")
-        return .init(enabled: enabled, phase: WiFiToggleState.phase)
-    }
-}
-
-struct ExperimentalWiFiControl: ControlWidget {
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: WiFiToggleState.kind, provider: ExperimentalWiFiProvider()) { snapshot in
-            ControlWidgetButton(action: PlumpyWiFiButtonIntent(next: !snapshot.enabled)) {
-                Label {
-                    Text(snapshot.enabled ? "Wi-Fi activado" : "Wi-Fi apagado")
-                } icon: {
-                    Image(snapshot.enabled ? "cc_wifi_plumpy_white" : "cc_wifi_plumpy_black")
-                        .renderingMode(.original)
-                        .symbolRenderingMode(.multicolor)
-                }
-            }
-        }
-        .displayName("Wi-Fi Plumpy")
-        .description("Botón translúcido; símbolos multicolor de color fijo, según la última solicitud enviada a Atajos.")
-    }
-}
