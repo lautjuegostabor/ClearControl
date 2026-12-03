@@ -44,28 +44,3 @@ struct WiFiToggleIntent: SetValueIntent {
     }
 }
 
-struct PlumpyWiFiButtonIntent: AppIntent {
-    static let title: LocalizedStringResource = "Alternar Wi-Fi Plumpy"
-    static let isDiscoverable = false
-    static var openAppWhenRun: Bool = false
-    init() {}
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        let next = !WiFiToggleState.enabled
-        WiFiToggleState.mark("Intent iniciado")
-        defer { ControlCenter.shared.reloadControls(ofKind: WiFiToggleState.kind) }
-        do {
-            try await ConnectivityBridge.send("wifi") {
-                WiFiToggleState.set(next)
-                WiFiToggleState.mark(next ? "Activado · enviado" : "Apagado · enviado")
-                ControlCenter.shared.reloadControls(ofKind: WiFiToggleState.kind)
-            }
-        } catch {
-            WiFiToggleState.mark("Error de envío")
-            WiFiToggleState.log.error("Plumpy WiFi bridge error: \(error.localizedDescription, privacy: .public)")
-            throw error
-        }
-        return .result()
-    }
-}

@@ -113,14 +113,16 @@ struct ExperimentalWiFiValue {
 struct ExperimentalWiFiProvider: ControlValueProvider {
     var previewValue: ExperimentalWiFiValue { .init(enabled: true, phase: "Vista previa") }
     func currentValue() async throws -> ExperimentalWiFiValue {
-        .init(enabled: WiFiToggleState.enabled, phase: WiFiToggleState.phase)
+        let enabled = WiFiToggleState.enabled
+        WiFiToggleState.log.notice("Provider read enabled: \(enabled, privacy: .public)")
+        return .init(enabled: enabled, phase: WiFiToggleState.phase)
     }
 }
 
 struct ExperimentalWiFiControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: WiFiToggleState.kind, provider: ExperimentalWiFiProvider()) { snapshot in
-            ControlWidgetButton(action: PlumpyWiFiButtonIntent()) {
+            ControlWidgetButton(action: PlumpyWiFiButtonIntent(next: !snapshot.enabled)) {
                 Label {
                     Text(snapshot.enabled ? "Wi-Fi activado" : "Wi-Fi apagado")
                 } icon: {
