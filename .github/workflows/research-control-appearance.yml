@@ -1,0 +1,62 @@
+name: Audit control appearance SDK 27.2
+on:
+  push:
+    branches: [research/control-appearance-sdk27]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Inspect SDK metadata (no app build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos --show-sdk-version
+          mkdir -p report
+          export SDK
+          python3 - <<'PY'
+          import os, re, pathlib, subprocess
+          sdk=pathlib.Path(os.environ['SDK'])
+          output=pathlib.Path('report')
+          for name in ['WidgetKit','SwiftUI','SwiftUICore','ChronoServices','ChronoCore','ChronoUIServices','ControlCenterUIKit','ControlCenterUI','SpringBoardHome']:
+              roots=list((sdk/'System/Library').glob('*/'+name+'.framework'))
+              if not roots:
+                  print(name, 'not present in SDK')
+                  continue
+              for root in roots:
+                  dest=output/(name+'.txt')
+                  with dest.open('w') as out:
+                      for f in root.rglob('*.swiftinterface'):
+                          if 'arm64e-apple-ios' not in f.name: continue
+                          lines=f.read_text(errors='replace').splitlines()
+                          out.write('\n=== '+str(f.relative_to(root))+' ===\n')
+                          for i,line in enumerate(lines):
+                              if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|Control.*Tint|Control.*Background|rasterizedImagesAllowed',line,re.I):
+                                  out.write(f'{i+1}: {line}\n')
+                      for f in root.glob('*.tbd'):
+                          out.write('\n=== exported names ===\n')
+                          data=f.read_text(errors='replace')
+                          names=re.findall(r'\$s[A-Za-z0-9_]+',data)
+                          candidates=sorted(set(n for n in names if re.search(r'ControlWidget|ControlTemplate|ControlDescriptor|ControlState|ControlAppearance|ControlContent|ControlStyle|rasterizedImagesAllowed',n)))
+                          if candidates:
+                              p=subprocess.run(['xcrun','swift-demangle','--compact'],input='\n'.join(candidates),text=True,capture_output=True,check=True)
+                              out.write(p.stdout)
+                          for line in data.splitlines():
+                              if re.search(r'CHS.*Control|CCUI.*Control|CCUI.*Module',line): out.write(line+'\n')
+                  print(name, dest.stat().st_size, 'bytes')
+          PY
+          for f in report/*.txt; do
+            echo "=== $f ==="
+            grep -Ei 'background|platter|tint|glyph|rasterized|symbolScale|ControlWidgetTemplate.*func' "$f" | head -100 || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: control-sdk27-appearance-audit
+          path: report/
+          if-no-files-found: error
