@@ -35,3 +35,19 @@ struct ColorLabButtonIntent: AppIntent {
         return .result()
     }
 }
+
+struct WiFiDiskIntent: SetValueIntent {
+    static let kind = "com.clearcontrol.app.wifi.cutout"
+    static let title: LocalizedStringResource = "Alternar disco de muestra"
+    static let isDiscoverable = false
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "Activo") var value: Bool
+
+    init() {}
+
+    @MainActor func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(value, forKey: Self.kind)
+        ControlCenter.shared.reloadControls(ofKind: Self.kind)
+        return .result()
+    }
+}
