@@ -20,10 +20,9 @@ enum WiFiToggleState {
 struct WiFiToggleIntent: SetValueIntent {
     static let title: LocalizedStringResource = "Alternar Wi-Fi dinámico"
     static let isDiscoverable = false
-    static let supportedModes: IntentModes = .background
-    // Restrict to the process that owns the local state and provider.
-    // Available on our minimum deployment target iOS 26.
-    static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
+    static var openAppWhenRun: Bool = false
+    // WidgetKit controls execute in the widget extension by default.
+    // Use SDK 26-compatible behavior; explicit execution targets are newer.
     @Parameter(title: "Activado") var value: Bool
     init() {}
 

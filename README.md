@@ -15,4 +15,4 @@ No se ofrece un archivo de automatización importable firmado: esta configuraci�
 - Prueba requerida: callback de Atajos en dispositivo, ausencia de acumulación, latencia, pulsaciones rápidas, controles adicionales.
 
 ## Prueba Wi-Fi dinámica
-Los controles originales de 0.2.1 se restauran. Wi-Fi dinámico tiene un kind nuevo y un SetValueIntent dedicado con un único Bool, compilado en app y extensión y restringido a la extensión con allowedExecutionTargets. No requiere App Groups. El texto del control ancho y OSLog registran inicio, error o finalización. Se conserva exactamente el puente 0.2.1. La apariencia y ejecución requieren prueba real. La versión interna se valida en CI.
+Los controles originales de 0.2.1 se restauran. Wi-Fi dinámico tiene un kind nuevo y un SetValueIntent dedicado con un único Bool, compilado en app y extensión con ejecución predeterminada de WidgetKit, sin abrir la app. No requiere App Groups. El texto del control ancho y OSLog registran inicio, error o finalización. Se conserva exactamente el puente 0.2.1. La apariencia y ejecución requieren prueba real. La versión interna se valida en CI.
