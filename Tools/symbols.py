@@ -85,7 +85,11 @@ def make_anchored(state,scale):
     # even if a host ignores transparency. Use a unique sentinel color.
     anchor=ET.SubElement(xml,'{'+NS+'}path',{
         'fill':'#13AB57','fill-rule':'nonzero',
+        'class':f'monochrome-{count} multicolor-{count}:custom hierarchical-{count}:primary',
         'd':'M 0 0 L 96 0 L 96 96 L 0 96 Z M 1 1 L 1 95 L 95 95 L 95 1 Z'})
+    style=xml.find('{*}style')
+    assert style is not None
+    style.text=(style.text or '')+f'\n.monochrome-{count} {{ fill:#000000; }}\n.multicolor-{count}:custom {{ fill:#13AB57; }}\n.hierarchical-{count}:primary {{ fill:#000000; }}\n'
     name=f'cc_pastel_wifi_{scale}_{state}'
     folder=assets/(name+'.symbolset')
     folder.mkdir(exist_ok=True)
