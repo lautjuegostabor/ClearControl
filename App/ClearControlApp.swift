@@ -9,6 +9,9 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     static let shared = AppearanceNotificationDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
+        if request.identifier == "clearsign.warning48" || request.identifier == "clearsign.warning24" {
+            return [.list, .banner, .sound]
+        }
         if (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
            (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") ||
            (request.identifier.hasPrefix("clearcontrol.refresh.config.") && request.content.title == "ClearControl configuración") ||
@@ -57,13 +60,12 @@ struct SetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Grimoire.").font(.system(size: 34, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Text("Grimoire").font(.system(size: 34, weight: .bold)).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        if let url = Bundle.main.url(forResource: "brand-frieren", withExtension: "jpg"),
+                        if let url = Bundle.main.url(forResource: "brand-frieren", withExtension: "png"),
                            let picture = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: picture).resizable().scaledToFit().frame(width: 36, height: 36)
-                                .brightness(colorScheme == .dark ? -0.12 : 0)
-                                .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
+                            Image(uiImage: picture).resizable().interpolation(.high).scaledToFit().frame(width: 48, height: 48)
+                                .accessibilityHidden(true)
                         }
                     }
                     editorialCard("Tu iPhone,\na tu manera.", subtitle: "PERSONALIZACIÓN", image: "header-home")
@@ -71,7 +73,7 @@ struct SetupView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         link(.design, "Diseño", "paintpalette", false, "Packs y estilos")
                         link(.controls, "Controles y atajos", "slider.horizontal.3", true, "Tus acciones")
-                        link(.signature, "Firma", "shield.checkered", true, "Renovación de perfiles")
+                        link(.signature, "Firma", "signature", true, "Renovación de perfiles")
                         link(.help, "Ayuda", "questionmark.circle", false, "Configuración")
                     }
                     Text("Versión " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
@@ -148,8 +150,6 @@ struct SetupView: View {
                 HStack {
                     PlumpyIcon(symbol, size: 31, lightInk: darkSurface)
                     Spacer()
-                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(cardInk.opacity(0.72))
                 }
                 Spacer(minLength: 4)
                 Text(title).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
@@ -376,11 +376,20 @@ struct SetupView: View {
                     Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para ClearControl.").font(.footnote)
                 }
                 panel {
-                    Text("Automatizaciones").font(.headline)
-                    Text("Conservá las automatizaciones actuales. Los códigos están en la ficha de cada control. No dupliques las acciones.")
-                    Text("Para finalizar una solicitud, usá el mensaje como código y el subtítulo como identificador. Salvo en QR, esta confirmación es opcional.")
-                    Text("QR y Lector QR: ejecutá Finalizar solicitud ClearControl con mensaje y subtítulo antes de abrir el lector.")
-                    Text("Cargador: dos automatizaciones, conectado y desconectado, que ejecuten inmediatamente Establecer carga de batería ClearControl con Sí y No respectivamente.")
+                    Text("Manual de configuración").font(.headline)
+                    Text("Guía completa de Grimoire, con instrucciones y enlaces para configurar Atajos, controles y firma. Disponible sin conexión.").font(.subheadline).foregroundStyle(.secondary)
+                    NavigationLink {
+                        GrimoireManualView()
+                    } label: {
+                        PlumpyLabel("Abrir manual (PDF)", icon: "doc.text")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.buttonStyle(.plain)
+                    if let url = Bundle.main.url(forResource: "Grimoire_Manual_de_configuracion", withExtension: "pdf") {
+                        ShareLink(item: url) {
+                            Label("Compartir manual", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }.buttonStyle(.plain)
+                    }
                 }
                 panel {
                     Text("Solución de problemas").font(.headline)

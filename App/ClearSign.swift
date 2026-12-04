@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import SwiftUI
 import Security
@@ -139,6 +140,13 @@ private struct SignReceipt:Codable {
     private let receiptKey="clearsign.receipt.readback.v2"
     private let attemptKey="clearsign.attempt"
     private let alertIDs=["clearsign.warning48","clearsign.warning24"]
+    private let alertPreferenceKey="clearsign.expiryAlerts.enabled.v1"
+    @Published private(set) var alertStatus="Comprobá los avisos de vencimiento."
+    @Published private(set) var alertPermissionDenied=false
+    private var alertsEnabled: Bool {
+        // Preserve the previous automatic-renewal users' existing reminders.
+        UserDefaults.standard.object(forKey: alertPreferenceKey) as? Bool ?? automatic
+    }
     private init(){automatic=UserDefaults.standard.bool(forKey:"clearsign.auto");update()}
     private func installation(_ profiles:[EmbeddedProfile])->String {
         let bytes=Data(profiles.map{$0.bundleID+":"+$0.uuid}.joined(separator:"|").utf8)
@@ -198,28 +206,85 @@ private struct SignReceipt:Codable {
     }
     func forget(){
         guard !running,!setupActive else{return}
+        UserDefaults.standard.set(false, forKey: alertPreferenceKey)
         automatic=false;ClearSignVault.erase();configured=false
         status="Sesión eliminada de Keychain."
+        alertStatus="Avisos desactivados."
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:alertIDs)
     }
     func enableAlerts() async {
-        do{let granted = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]); if granted { await notifications(); status="Permiso de avisos concedido." } else { status="Avisos no autorizados. Revisá Ajustes." }}
-        catch{status="No se pudo habilitar avisos."}
+        let center = UNUserNotificationCenter.current()
+        alertStatus = "Comprobando permiso de notificaciones…"
+        do {
+            let settings = await center.notificationSettings()
+            if settings.authorizationStatus == .notDetermined || settings.authorizationStatus == .provisional {
+                _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+            }
+            let actual = await center.notificationSettings()
+            alertPermissionDenied = actual.authorizationStatus == .denied
+            guard actual.authorizationStatus == .authorized || actual.authorizationStatus == .provisional else {
+                alertStatus = "Avisos no autorizados. Abrí Ajustes y permití las notificaciones de Grimoire."
+                return
+            }
+            UserDefaults.standard.set(true, forKey: alertPreferenceKey)
+            await notifications()
+        } catch { alertStatus = "No se pudo habilitar avisos: " + error.localizedDescription }
+    }
+    func inspectAlerts() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        alertPermissionDenied = settings.authorizationStatus == .denied
+        if alertPermissionDenied {
+            alertStatus = "Notificaciones desactivadas en Ajustes."
+            return
+        }
+        guard alertsEnabled else { alertStatus = "Avisos no habilitados."; return }
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            alertStatus = "Falta autorizar las notificaciones."; return
+        }
+        let pending = await center.pendingNotificationRequests().filter { alertIDs.contains($0.identifier) }
+        if !pending.isEmpty {
+            alertStatus = "Avisos programados: " + String(pending.count) + "."
+        } else if let expiry, expiry <= Date().addingTimeInterval(24*3600) {
+            alertStatus = "Vencimiento próximo o alcanzado. Revisá la fecha de firma."
+        } else {
+            alertStatus = "No hay avisos pendientes. Tocá Habilitar avisos para programarlos."
+        }
     }
     private func notifications() async {
-        let center=UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers:alertIDs)
-        guard automatic,let expiry else{return}
-        for (id,days) in zip(alertIDs,[2.0,1.0]){
-            let remaining=expiry.addingTimeInterval(-days*86400).timeIntervalSinceNow
-            let c=UNMutableNotificationContent()
-            c.title="ClearControl: revisá la firma"
-            c.body="No hay confirmación de una renovación posterior. Abrí ClearControl o el firmador original antes del vencimiento."
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: alertIDs)
+        guard alertsEnabled else { alertStatus = "Avisos no habilitados."; return }
+        let settings = await center.notificationSettings()
+        alertPermissionDenied = settings.authorizationStatus == .denied
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+            alertStatus = "Notificaciones no autorizadas."; return
+        }
+        guard let expiry else { alertStatus = "Permiso concedido, pero no se conoce el vencimiento."; return }
+        guard expiry > Date() else { alertStatus = "Firma vencida. Recuperá la instalación con el firmador original."; return }
+        var expected = Set<String>()
+        var errors: [String] = []
+        for (id,days) in zip(alertIDs,[2.0,1.0]) {
+            let remaining = expiry.addingTimeInterval(-days*86400).timeIntervalSinceNow
+            guard remaining > 0 else { continue }
+            let c = UNMutableNotificationContent()
+            c.title = "Grimoire: revisá la firma"
+            c.body = "No hay confirmación de una renovación posterior. Abrí Grimoire o el firmador original antes del vencimiento."
             c.sound = .default
-            if remaining>0 {
-                let trigger=UNTimeIntervalNotificationTrigger(timeInterval:max(1,remaining),repeats:false)
-                try? await center.add(UNNotificationRequest(identifier:id,content:c,trigger:trigger))
-            }
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1,remaining), repeats: false)
+            do {
+                try await center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+                expected.insert(id)
+            } catch { errors.append(error.localizedDescription) }
+        }
+        let pending = Set(await center.pendingNotificationRequests().map { $0.identifier })
+        let verified = expected.intersection(pending).count
+        if !errors.isEmpty || verified != expected.count {
+            alertStatus = "Avisos confirmados: " + String(verified) + ". No se pudieron verificar todos. " + errors.joined(separator: "; ")
+        } else if verified == 0 {
+            alertStatus = "Permiso concedido. Faltan menos de 24 h: revisá ahora el vencimiento."
+        } else {
+            alertStatus = "Avisos programados y verificados: " + String(verified) + (verified == 2 ? " (48 h y 24 h antes)." : " (24 h antes).")
         }
     }
     private func handle(_ task:BGProcessingTask){
@@ -342,6 +407,13 @@ struct SigningPanel:View {
         Button { alertsBusy=true; Task { await signing.enableAlerts(); alertsBusy=false } } label: {
             HStack { if alertsBusy { ProgressView().controlSize(.small) } else { PlumpyIcon("bell") }; Text("Habilitar avisos de vencimiento"); Spacer() }.frame(minHeight: 44)
         }.disabled(alertsBusy)
+        Text(signing.alertStatus).font(.footnote).foregroundStyle(.secondary)
+            .task { await signing.inspectAlerts() }
+        if signing.alertPermissionDenied {
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            } label: { PlumpyLabel("Abrir Ajustes de notificaciones", icon: "gear") }
+        }
         DisclosureGroup("Opciones avanzadas",isExpanded:$showAdvanced) {
             Button(role: .destructive) { confirmForget = true } label: { PlumpyLabel("Eliminar sesión de firma", icon: "trash") }.disabled(!signing.configured || signing.running || signing.setupActive)
         }.confirmationDialog("¿Eliminar la sesión local de firma?",isPresented:$confirmForget,titleVisibility:.visible){Button("Eliminar sesión",role:.destructive){signing.forget()}}

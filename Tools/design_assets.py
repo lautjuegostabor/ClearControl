@@ -7,7 +7,11 @@ info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
 icon=assets/'AppIcon.appiconset'
 icon.mkdir(exist_ok=True)
-subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','1024x1024','--output',str(icon/'icon.png')],check=True)
+approved = root/'Artwork/grimoire-launcher.jpg'
+if approved.exists():
+    subprocess.run(['sips','-s','format','png','-z','1024','1024',str(approved),'--out',str(icon/'icon.png')],check=True)
+else:
+    subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','1024x1024','--output',str(icon/'icon.png')],check=True)
 (icon/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'icon.png','idiom':'universal','platform':'ios','size':'1024x1024'}]}))
 brand=assets/'BrandMark.imageset'
 brand.mkdir(exist_ok=True)
