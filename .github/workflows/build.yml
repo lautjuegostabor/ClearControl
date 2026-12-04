@@ -16,7 +16,13 @@ jobs:
           command -v xcodegen || brew install xcodegen
           command -v swiftdraw || brew install swiftdraw
           python3 Tools/symbols.py
-          cp -R Widget/Symbols.xcassets App/PreviewSymbols.xcassets
+      - name: Audit bundled design resources and compatibility
+        run: |
+          set -euo pipefail
+          for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
+            test -s "App/$image"
+            sips -g pixelWidth -g pixelHeight "App/$image"
+          done
       - name: Install native Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,6 +39,10 @@ jobs:
           app=build/Build/Products/Release-iphoneos/ClearControl.app
           ext="$app/PlugIns/ClearControlExtension.appex"
           test -s "$app/ClearControl"
+          for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
+            test -s "$app/$image"
+            cmp "App/$image" "$app/$image"
+          done
           test -s "$ext/ClearControlExtension"
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json

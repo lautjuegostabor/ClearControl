@@ -324,18 +324,27 @@ private struct SignReceipt:Codable {
 
 struct SigningPanel:View {
     @State private var confirmForget=false
+    @State private var alertsBusy=false
+    @State private var showAdvanced=false
     @ObservedObject private var signing=ClearSign.shared
     var body:some View{
-        Text("ClearSign · experimental").font(.headline)
+        Text("ClearSign").font(.headline)
+        Label(signing.configured ? "Sesión guardada" : "Sin configurar", systemImage: signing.configured ? "checkmark.circle" : "info.circle").foregroundStyle(.secondary)
         if let expiry=signing.expiry {
             LabeledContent("Vencimiento de perfiles",value:expiry.formatted(date:.abbreviated,time:.shortened))
         }else{Text("Vencimiento no disponible.")}
         Text(signing.status).font(.footnote)
         Toggle("Renovación preventiva",isOn:$signing.automatic).disabled(!signing.configured || signing.running || signing.setupActive)
-        Button("Renovar ahora"){Task{_ = await signing.renew()}}.disabled(!signing.configured || signing.running || signing.setupActive)
-        Button("Habilitar avisos de vencimiento"){Task{await signing.enableAlerts()}}
-        Button("Eliminar sesión de firma",role:.destructive){confirmForget=true}.disabled(!signing.configured || signing.running || signing.setupActive)
-            .confirmationDialog("¿Eliminar la sesión local de firma?",isPresented:$confirmForget,titleVisibility:.visible){Button("Eliminar sesión",role:.destructive){signing.forget()}}
+        Button { Task { _ = await signing.renew() } } label: {
+            HStack { if signing.running { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }; Text(signing.running ? "Renovando…" : "Renovar ahora"); Spacer() }
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.disabled(!signing.configured || signing.running || signing.setupActive)
+        Button { alertsBusy=true; Task { await signing.enableAlerts(); alertsBusy=false } } label: {
+            HStack { if alertsBusy { ProgressView().controlSize(.small) } else { Image(systemName: "bell") }; Text("Habilitar avisos de vencimiento"); Spacer() }.frame(minHeight: 44)
+        }.disabled(alertsBusy)
+        DisclosureGroup("Opciones avanzadas",isExpanded:$showAdvanced) {
+            Button("Eliminar sesión de firma",role:.destructive){confirmForget=true}.disabled(!signing.configured || signing.running || signing.setupActive)
+        }.confirmationDialog("¿Eliminar la sesión local de firma?",isPresented:$confirmForget,titleVisibility:.visible){Button("Eliminar sesión",role:.destructive){signing.forget()}}
         Text("Configuración y sesión dentro de ClearControl; requiere LocalDevVPN y conexión válida. iOS decide cuándo ejecuta tareas en segundo plano. Si vence, recuperá con el firmador original. No se solicitan certificados nuevos ni se reinstala la app. No se guarda la contraseña.")
             .font(.caption).foregroundStyle(.secondary)
     }

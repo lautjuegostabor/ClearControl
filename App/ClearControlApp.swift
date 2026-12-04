@@ -37,20 +37,13 @@ struct SetupView: View {
     @State private var permissionBusy = false
     @State private var helpStatus = ""
     @State private var controlStatus = ""
-    @State private var report: LocalReport?
-    @State private var refreshing = false
-    @State private var previewEnabled = true
     @State private var copied: String?
     @State private var cleaning = false
 
     private enum Page: String, Hashable { case design, controls, signature, help }
-    private struct LocalReport {
-        let at: Date
-        let lowPower: Bool
-        let charging: String
-    }
-    private var background: Color { Color(uiColor: .systemGroupedBackground) }
-    private var surface: Color { Color(uiColor: .secondarySystemGroupedBackground) }
+    @Environment(\.colorScheme) private var colorScheme
+    private var background: Color { colorScheme == .dark ? Color(red: 0.10, green: 0.11, blue: 0.13) : Color(red: 0.96, green: 0.94, blue: 0.92) }
+    private var surface: Color { colorScheme == .dark ? Color(red: 0.16, green: 0.17, blue: 0.19) : Color(red: 0.99, green: 0.98, blue: 0.97) }
     private let pink = Color(red: 0.94, green: 0.80, blue: 0.82)
     private let blue = Color(red: 0.79, green: 0.85, blue: 0.96)
     private let yellow = Color(red: 0.96, green: 0.89, blue: 0.70)
@@ -86,6 +79,7 @@ struct SetupView: View {
         .task { await readPermission() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                // Preserve the original activation refresh; the system may have changed outside the app.
                 ControlCenter.shared.reloadAllControls()
                 ClearSign.shared.update()
                 ClearSign.shared.schedule()
@@ -101,7 +95,7 @@ struct SetupView: View {
                 GeometryReader { g in
                     Image(uiImage: picture).resizable().scaledToFill()
                         .frame(width: g.size.width, height: g.size.height).clipped()
-                }.frame(height: 166).clipShape(RoundedRectangle(cornerRadius: 22))
+                }.frame(height: 218).clipShape(RoundedRectangle(cornerRadius: 22))
                     .accessibilityHidden(true)
             }
             Text(name).font(.system(size: 33, weight: .semibold, design: .rounded))
@@ -139,7 +133,7 @@ struct SetupView: View {
                 if busy { ProgressView().controlSize(.small) } else { Image(systemName: symbol) }
                 Text(title).fontWeight(.medium)
                 Spacer()
-            }.frame(minHeight: 30).contentShape(Rectangle())
+            }.frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.borderless).disabled(busy)
     }
 
@@ -158,29 +152,20 @@ struct SetupView: View {
                         }
                     if appearanceBusy { ProgressView("Aplicando…").controlSize(.small) }
                     if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.footnote).foregroundStyle(.secondary) }
-                    Text("Modifica los controles activos; no cambia sus tamaños.").font(.caption).foregroundStyle(.secondary)
+                    Text("Modifica el tinte de los controles activos; no cambia sus tamaños.").font(.caption).foregroundStyle(.secondary)
                 }
                 panel {
                     Text("Vista previa").font(.headline)
-                    Picker("Estado de muestra", selection: $previewEnabled) {
-                        Text("Activados").tag(true)
-                        Text("Desactivados").tag(false)
-                    }.pickerStyle(.segmented)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 16) {
-                        ForEach(ControlSpec.all.filter { $0.id != "grabacion" }) { spec in
-                            VStack(spacing: 5) {
-                                Image(previewEnabled ? (spec.on ?? spec.off) : spec.off)
-                                    .renderingMode(previewEnabled && appearance == .black && spec.isToggle && spec.id != "wifi" ? .template : .original)
-                                    .symbolRenderingMode(.multicolor)
-                                    .foregroundStyle(Color.black)
-                                    .font(.system(size: 27))
-                                    .frame(width: 52, height: 52)
-                                    .background(previewEnabled ? Color.white : Color(red: 0.25, green: 0.25, blue: 0.25), in: Circle())
-                                Text(spec.name).font(.caption2).multilineTextAlignment(.center)
-                            }.frame(maxWidth: .infinity)
-                        }
+                    if let url = Bundle.main.url(forResource: appearance == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
+                       let image = UIImage(contentsOfFile: url.path) {
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Vista previa de los controles en modo " + appearance.title)
+                    } else {
+                        Label("Vista previa no disponible", systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.secondary)
                     }
-                    Text("Muestra de los símbolos; iOS controla el tinte final en el Centro de Control.").font(.caption).foregroundStyle(.secondary)
+                    Text("Referencia visual de los símbolos; iOS controla el tinte final en el Centro de Control.").font(.caption).foregroundStyle(.secondary)
                 }
                 panel {
                     Text("Packs").font(.headline)
@@ -207,16 +192,10 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header("Controles y atajos", "操作とショートカット", image: "header-controls")
                 panel {
-                    action("Consultar estados disponibles", symbol: "arrow.clockwise", busy: refreshing) { refreshLocal() }
-                    if let report {
-                        LabeledContent("Ahorro de batería", value: report.lowPower ? "Activado" : "Desactivado")
-                        LabeledContent("Cargador", value: report.charging)
-                        Text("Lectura local: " + report.at.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary)
-                        Text("Los otros ajustes todavía no tienen una lectura real validada.").font(.caption).foregroundStyle(.secondary)
-                    }
                     action("Recargar controles", symbol: "arrow.clockwise.circle") {
                         ControlCenter.shared.reloadAllControls()
-                        controlStatus = "Recarga solicitada a iOS. No confirma los estados."
+                        controlStatus = "Recarga solicitada a las " + Date().formatted(date: .omitted, time: .standard) + ". No confirma los estados."
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     }
                     if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
                 }
@@ -231,7 +210,7 @@ struct SetupView: View {
                                     Text(spec.name).foregroundStyle(.primary)
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                                }.frame(minHeight: 32).contentShape(Rectangle())
+                                }.frame(minHeight: 44).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                             if spec.id != group.1.last { Divider() }
                         }
@@ -245,7 +224,7 @@ struct SetupView: View {
     private func controlDetail(_ spec: ControlSpec) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header(spec.name, "操作")
+                header(spec.name, japaneseName(spec.id))
                 panel {
                     Text(spec.isToggle ? "Interruptor" : "Acción rápida").font(.headline)
                     Text(description(spec)).font(.subheadline)
@@ -269,6 +248,30 @@ struct SetupView: View {
                 }
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func japaneseName(_ id: String) -> String {
+        switch id {
+        case "avion": return "機内モード"
+        case "airdrop": return "受信設定"
+        case "wifi": return "ワイファイ"
+        case "datos": return "モバイルデータ"
+        case "bluetooth": return "ブルートゥース"
+        case "hotspot": return "インターネット共有"
+        case "vpn": return "仮想プライベートネットワーク"
+        case "linterna": return "懐中電灯"
+        case "rotacion": return "画面の回転ロック"
+        case "ahorro": return "低電力モード"
+        case "nocturna": return "ナイトシフト"
+        case "punto_blanco": return "ホワイトポイント"
+        case "oscuro": return "ダークモード"
+        case "silencio": return "消音モード"
+        case "no_molestar": return "おやすみモード"
+        case "qr", "lector_qr": return "コード読み取り"
+        case "brillo_min": return "最小の明るさ"
+        case "chatgpt": return "チャットGPT"
+        default: return "操作"
+        }
     }
 
     private func description(_ spec: ControlSpec) -> String {
@@ -335,6 +338,7 @@ struct SetupView: View {
                 panel {
                     Text("Automatizaciones").font(.headline)
                     Text("Conservá las automatizaciones actuales. Los códigos están en la ficha de cada control. No dupliques las acciones.")
+                    Text("Para finalizar una solicitud, usá el mensaje como código y el subtítulo como identificador. Salvo en QR, esta confirmación es opcional.")
                     Text("QR y Lector QR: ejecutá Finalizar solicitud ClearControl con mensaje y subtítulo antes de abrir el lector.")
                     Text("Cargador: dos automatizaciones, conectado y desconectado, que ejecuten inmediatamente Establecer carga de batería ClearControl con Sí y No respectivamente.")
                 }
@@ -346,7 +350,8 @@ struct SetupView: View {
                         cleaning = true
                         Task { @MainActor in
                             await ConnectivityBridge.clearDeliveredRequests()
-                            helpStatus = "Se solicitó retirar los avisos de acciones."
+                            helpStatus = "Limpieza solicitada a las " + Date().formatted(date: .omitted, time: .standard) + "."
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             cleaning = false
                         }
                     }
@@ -365,27 +370,6 @@ struct SetupView: View {
         case .denied: permission = "Denegadas"
         case .notDetermined: permission = "Sin solicitar"
         default: permission = "Estado no disponible"
-        }
-    }
-    private func refreshLocal() {
-        guard !refreshing else { return }
-        refreshing = true
-        Task { @MainActor in
-            defer { refreshing = false }
-            let device = UIDevice.current
-            let wasMonitoring = device.isBatteryMonitoringEnabled
-            device.isBatteryMonitoringEnabled = true
-            let state = device.batteryState
-            device.isBatteryMonitoringEnabled = wasMonitoring
-            let charging: String
-            switch state {
-            case .charging, .full: charging = "Conectado"
-            case .unplugged: charging = "Desconectado"
-            default: charging = "Sin lectura"
-            }
-            report = LocalReport(at: Date(), lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, charging: charging)
-            ControlCenter.shared.reloadAllControls()
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
     }
     private func applyAppearance(_ mode: AppearanceMode) {

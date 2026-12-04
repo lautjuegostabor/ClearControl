@@ -162,8 +162,9 @@ struct ClearSignSetupPanel: View {
     @State private var consent = false
     var body: some View {
         Text("Configurar ClearSign").font(.headline)
+        if setup.running { ProgressView().controlSize(.small) }
         Text(setup.status).font(.footnote)
-        Button("Permitir aviso del código local") { Task { await setup.enablePairNotification() } }.disabled(setup.running)
+        if !setup.notified { Button("Permitir aviso del código local") { Task { await setup.enablePairNotification() } }.disabled(setup.running) }
         Button("Crear emparejamiento propio") { setup.beginPair() }.disabled(setup.running || signing.running || signing.automatic)
         if let c = setup.pairCode { Text(c).font(.title.monospacedDigit()).privacySensitive() }
         Button("Comprobar emparejamiento") { setup.verify() }.disabled(!setup.paired || setup.running)
@@ -173,14 +174,16 @@ struct ClearSignSetupPanel: View {
             TextField("Cuenta Apple", text: $email).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress)
             SecureField("Contraseña (solo en este iPhone)", text: $password)
             Toggle("Autorizo un intento en esta ruta", isOn: $consent)
-            Button("Autenticar una vez") {
+            Button("Iniciar sesión") {
                 setup.authenticate(email: email, password: password, server: server); password = ""; email = ""; consent = false
             }.disabled(!consent || email.isEmpty || password.isEmpty || signing.running || signing.automatic)
         }
         if setup.needsCode {
             SecureField("Código de seis dígitos", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
-            Button("Validar una vez") { if setup.submit(code) { code = "" } }.disabled(code.count != 6)
+            Button("Verificar código") { if setup.submit(code) { code = "" } }.disabled(code.count != 6)
         }
-        Button("Cancelar configuración") { setup.cancel(); email = ""; password = ""; code = ""; consent = false }.disabled(!setup.running && !setup.paired && !signing.setupActive)
+        if setup.running || setup.paired || signing.setupActive {
+            Button("Cancelar configuración", role: .cancel) { setup.cancel(); email = ""; password = ""; code = ""; consent = false }
+        }
     }
 }
