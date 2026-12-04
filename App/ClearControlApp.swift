@@ -5,7 +5,6 @@ import WidgetKit
 @main struct ClearControlApp: App {
     var body: some Scene { WindowGroup { SetupView() } }
 }
-
 struct SetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var status = "Sin comprobar"
@@ -22,41 +21,34 @@ struct SetupView: View {
                             } catch { status = error.localizedDescription }
                         }
                     }
-                    Text("Mantené las notificaciones autorizadas y solo Centro de notificaciones seleccionado. Desactivá tiras, pantalla bloqueada y sonidos.")
+                    Text("Dejá autorizadas las notificaciones, solo Centro de notificaciones, sin tiras, pantalla bloqueada ni sonidos.")
                 }
-                Section("Automatizaciones") {
-                    Text("Podés conservar tus filtros actuales y añadir la confirmación al final. O crear una sola automatización de notificaciones de ClearControl, filtrada por título ClearControl, con condiciones según el mensaje. No dejes ambas activas para el mismo ajuste.")
-                    ForEach(["bluetooth", "avion", "linterna", "orientacion", "hotspot"], id: \.self) { token in
-                        Text(token + " — Alternar")
+                Section("Controles y códigos para Atajos") {
+                    Text("Conservá las automatizaciones actuales. Agregá los nuevos códigos a una sola automatización por notificación o a filtros separados, sin duplicar acciones. Los códigos _on y _off requieren acciones explícitas de activar y desactivar.")
+                    ForEach(ControlSpec.all) { spec in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(spec.name).font(.headline)
+                            Text(spec.id == "grabacion" ? "No disponible: usá el control de iOS." : spec.requestTokens.joined(separator: " / ")).font(.caption.monospaced()).foregroundStyle(.secondary)
+                        }
                     }
-                    Text("Ahorro: ahorro_on activa y ahorro_off desactiva. Configurá filtros separados o una condición por contenido.")
-                    Text("Opcionalmente, al final, añadí Finalizar solicitud ClearControl: Código del ajuste = Mensaje de la notificación de entrada; Identificador = Subtítulo de esa misma notificación. Activá ejecutar inmediatamente y desactivá avisar al ejecutar.")
+                    Text("Para los códigos lector_qr y qr: Abrir app → Lector de códigos, o Escanear código QR/de barras. Para chatgpt: Abrir app → ChatGPT. Para brillo_min: Ajustar brillo al 0 %.")
+                    Text("Rotar pantalla: permitir rotación al activar; bloqueo de orientación al desactivar. AirDrop: Todos durante 10 minutos / Recepción desactivada.")
+                    Text("Al final de la automatización, opcional: Finalizar solicitud ClearControl con el mensaje y el subtítulo de la notificación de entrada.")
                 }
-                Section("Prueba de color") {
-                    Text("Añadí A, B y C del Centro de control. Comparten un estado de prueba: al pulsar cualquiera deberían cambiar los tres. No modifican el Wi-Fi ni disparan notificaciones.")
-                    Text("A: acento global naranja. B: imagen azul/rosa con círculo propio. C: botón verde/violeta. Compará con Wi-Fi dinámico, que conserva su tinte azul explícito.")
+                Section("Batería") {
+                    Text("Creá dos automatizaciones Cargador: conectado y desconectado. En ambas: ejecutar inmediatamente → Actualizar icono de batería ClearControl. Sin temporizadores ni notificaciones adicionales.")
+                    Text("Si el sistema no permite leer el estado de carga en la extensión o no recarga el control, la variante verde puede no aparecer. El modo de bajo consumo se consulta directamente.")
                 }
-                Section("Diagnóstico") {
-                    Text("ClearControl intenta eliminar su aviso automáticamente tras 2,5 segundos, sin configurar otra acción. La confirmación de Atajos es opcional. iOS puede interrumpir la limpieza; los avisos de Atajos no pertenecen a ClearControl.")
+                Section("Actualización") {
+                    Text("Salvo ahorro de batería, los toggles muestran la última solicitud enviada, no una confirmación del estado del sistema. iOS puede recolorear los símbolos.")
+                    Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
                     Button("Limpiar avisos de ClearControl") {
                         Task { await ConnectivityBridge.clearDeliveredRequests(); status = "Limpieza solicitada" }
                     }
-                    Button("Probar solicitud Wi-Fi") { send("wifi") }
-                    Button("Probar solicitud datos móviles") { send("datos") }
-                    Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
-                    Text("Wi-Fi: botón original. Wi-Fi dinámico: prueba independiente con dos iconos. Al ensanchar el control se puede leer su última etapa: Sin ejecutar, Intent iniciado, Error de envío o Activado/Apagado · enviado. El estado es visual, no confirma el cambio real de iOS.")
                 }
             }.navigationTitle("ClearControl")
         }.onChange(of: scenePhase) { _, phase in
             if phase == .active { ControlCenter.shared.reloadAllControls() }
-        }
-    }
-    private func send(_ setting: String) {
-        Task {
-            do {
-                try await ConnectivityBridge.send(setting)
-                status = "Solicitud enviada: " + setting + " (no confirma el ajuste)"
-            } catch { status = error.localizedDescription }
         }
     }
 }

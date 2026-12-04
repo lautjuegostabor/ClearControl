@@ -1,0 +1,480 @@
+[
+  {
+    "id": "avion",
+    "name": "Modo Avión",
+    "type": "toggle",
+    "action": "Activar / desactivar modo avión",
+    "on": {
+      "asset": "cc_avion_on",
+      "file": "Artwork/cc_avion_on.svg",
+      "source": "icons8-plane-96.png",
+      "colors": [
+        "#A6A6A6",
+        "#202020"
+      ]
+    },
+    "off": {
+      "asset": "cc_avion_off",
+      "file": "Artwork/cc_avion_off.svg",
+      "source": "icons8-plane-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "airdrop",
+    "name": "AirDrop",
+    "type": "toggle",
+    "action": "Configurar recepción de AirDrop (Todos durante 10 minutos / Recepción desactivada)",
+    "on": {
+      "asset": "cc_airdrop_on",
+      "file": "Artwork/cc_airdrop_on.svg",
+      "source": "icons8-hotspot-96.png",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "off": {
+      "asset": "cc_airdrop_off",
+      "file": "Artwork/cc_airdrop_off.svg",
+      "source": "icons8-online-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "wifi",
+    "name": "Wi-Fi",
+    "type": "toggle",
+    "action": "Activar / desactivar Wi-Fi",
+    "on": {
+      "asset": "cc_wifi_on",
+      "file": "Artwork/cc_wifi_on.svg",
+      "source": "ClearControl 0.3.12, Plumpy Wi-Fi original",
+      "colors": [
+        "#202020",
+        "#7D7D7D",
+        "#808080"
+      ]
+    },
+    "off": {
+      "asset": "cc_wifi_off",
+      "file": "Artwork/cc_wifi_off.svg",
+      "source": "icons8-wi-fi-off-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "datos",
+    "name": "Datos móviles",
+    "type": "toggle",
+    "action": "Activar / desactivar datos móviles",
+    "on": {
+      "asset": "cc_datos_on",
+      "file": "Artwork/cc_datos_on.svg",
+      "source": "icons8-wi-fi-router-96.png",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "off": {
+      "asset": "cc_datos_off",
+      "file": "Artwork/cc_datos_off.svg",
+      "source": "icons8-signal-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "bluetooth",
+    "name": "Bluetooth",
+    "type": "toggle",
+    "action": "Activar / desactivar Bluetooth",
+    "on": {
+      "asset": "cc_bluetooth_on",
+      "file": "Artwork/cc_bluetooth_on.svg",
+      "source": "icons8-bluetooth-connected-96.png",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "off": {
+      "asset": "cc_bluetooth_off",
+      "file": "Artwork/cc_bluetooth_off.svg",
+      "source": "icons8-bluetooth-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "hotspot",
+    "name": "Compartir internet",
+    "type": "toggle",
+    "action": "Activar / desactivar punto de acceso personal",
+    "on": {
+      "asset": "cc_hotspot_on",
+      "file": "Artwork/cc_hotspot_on.svg",
+      "source": "icons8-personal-hotspot-96.png",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "off": {
+      "asset": "cc_hotspot_off",
+      "file": "Artwork/cc_hotspot_off.svg",
+      "source": "icons8-personal-hotspot-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "vpn",
+    "name": "VPN",
+    "type": "toggle",
+    "action": "Conectar / desconectar VPN configurada",
+    "on": {
+      "asset": "cc_vpn_on",
+      "file": "Artwork/cc_vpn_on.svg",
+      "source": "icons8-neo-96.png",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "off": {
+      "asset": "cc_vpn_off",
+      "file": "Artwork/cc_vpn_off.svg",
+      "source": "icons8-key-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "linterna",
+    "name": "Linterna",
+    "type": "toggle",
+    "action": "Activar / desactivar linterna",
+    "on": {
+      "asset": "cc_linterna_on",
+      "file": "Artwork/cc_linterna_on.svg",
+      "source": "icons8-flash-light-96.png",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "off": {
+      "asset": "cc_linterna_off",
+      "file": "Artwork/cc_linterna_off.svg",
+      "source": "icons8-flash-light-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "rotacion",
+    "name": "Rotar pantalla",
+    "type": "toggle",
+    "action": "Permitir rotación / bloquear orientación",
+    "on": {
+      "asset": "cc_rotacion_on",
+      "file": "Artwork/cc_rotacion_on.svg",
+      "source": "icons8-rotation-96.png",
+      "colors": [
+        "#E3B0B4",
+        "#D58188"
+      ]
+    },
+    "off": {
+      "asset": "cc_rotacion_off",
+      "file": "Artwork/cc_rotacion_off.svg",
+      "source": "icons8-rotate-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "ahorro",
+    "name": "Ahorro de batería",
+    "type": "toggle",
+    "action": "Activar / desactivar bajo consumo",
+    "on": {
+      "asset": "cc_ahorro_on",
+      "file": "Artwork/cc_ahorro_on.svg",
+      "source": "icons8-battery-alert-96.png",
+      "colors": [
+        "#E4CD92",
+        "#CBA14D"
+      ]
+    },
+    "off": {
+      "asset": "cc_ahorro_off",
+      "file": "Artwork/cc_ahorro_off.svg",
+      "source": "icons8-full-battery-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9,
+    "charging": {
+      "asset": "cc_ahorro_charging",
+      "file": "Artwork/cc_ahorro_charging.svg",
+      "source": "icons8-charging-battery-96.png",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ],
+      "note": "Lectura al recargar; automatizaciones de conexión/desconexión solicitan recarga."
+    }
+  },
+  {
+    "id": "nocturna",
+    "name": "Luz nocturna",
+    "type": "toggle",
+    "action": "Activar / desactivar Night Shift",
+    "on": {
+      "asset": "cc_nocturna_on",
+      "file": "Artwork/cc_nocturna_on.svg",
+      "source": "icons8-crescent-moon-96.png",
+      "colors": [
+        "#A6A6A6"
+      ]
+    },
+    "off": {
+      "asset": "cc_nocturna_off",
+      "file": "Artwork/cc_nocturna_off.svg",
+      "source": "icons8-moon-and-stars-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "grabacion",
+    "name": "Grabar pantalla",
+    "type": "toggle",
+    "action": "Grabación de pantalla — no hay acción de sistema verificada; no simular el estado",
+    "on": {
+      "asset": "cc_grabacion_on",
+      "file": "Artwork/cc_grabacion_on.svg",
+      "source": "icons8-video-record-96.png",
+      "colors": [
+        "#E3B0B4",
+        "#D58188"
+      ]
+    },
+    "off": {
+      "asset": "cc_grabacion_off",
+      "file": "Artwork/cc_grabacion_off.svg",
+      "source": "icons8-video-record-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "lector_qr",
+    "name": "Lector QR",
+    "type": "button",
+    "action": "Abrir lector de códigos QR; mecanismo pendiente de verificar",
+    "on": null,
+    "off": {
+      "asset": "cc_lector_qr_button",
+      "file": "Artwork/cc_lector_qr_button.svg",
+      "source": "icons8-qr-code-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "punto_blanco",
+    "name": "Bajar brillo",
+    "type": "toggle",
+    "action": "Activar / desactivar Reducir punto blanco",
+    "on": {
+      "asset": "cc_punto_blanco_on",
+      "file": "Artwork/cc_punto_blanco_on.svg",
+      "source": "icons8-multiple-stars-96.png",
+      "colors": [
+        "#E4CD92",
+        "#CBA14D"
+      ]
+    },
+    "off": {
+      "asset": "cc_punto_blanco_off",
+      "file": "Artwork/cc_punto_blanco_off.svg",
+      "source": "icons8-sparkling-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "oscuro",
+    "name": "Modo oscuro",
+    "type": "toggle",
+    "action": "Activar modo oscuro / modo claro",
+    "on": {
+      "asset": "cc_oscuro_on",
+      "file": "Artwork/cc_oscuro_on.svg",
+      "source": "icons8-table-lights-96.png",
+      "colors": [
+        "#A6A6A6",
+        "#202020"
+      ]
+    },
+    "off": {
+      "asset": "cc_oscuro_off",
+      "file": "Artwork/cc_oscuro_off.svg",
+      "source": "icons8-table-lights-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "silencio",
+    "name": "Modo de Volumen",
+    "type": "toggle",
+    "action": "Activar / desactivar silencio",
+    "on": {
+      "asset": "cc_silencio_on",
+      "file": "Artwork/cc_silencio_on.svg",
+      "source": "icons8-notification-96.png",
+      "colors": [
+        "#E3B0B4",
+        "#D58188"
+      ]
+    },
+    "off": {
+      "asset": "cc_silencio_off",
+      "file": "Artwork/cc_silencio_off.svg",
+      "source": "icons8-alarm-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "brillo_min",
+    "name": "Brillo al mínimo",
+    "type": "button",
+    "action": "Ajustar brillo al mínimo",
+    "on": null,
+    "off": {
+      "asset": "cc_brillo_min_button",
+      "file": "Artwork/cc_brillo_min_button.svg",
+      "source": "icons8-light-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "no_molestar",
+    "name": "No molestar",
+    "type": "toggle",
+    "action": "Activar / desactivar concentración No molestar",
+    "on": {
+      "asset": "cc_no_molestar_on",
+      "file": "Artwork/cc_no_molestar_on.svg",
+      "source": "icons8-do-not-disturb-96.png",
+      "colors": [
+        "#E3B0B4",
+        "#D58188"
+      ]
+    },
+    "off": {
+      "asset": "cc_no_molestar_off",
+      "file": "Artwork/cc_no_molestar_off.svg",
+      "source": "icons8-do-not-disturb-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "type": "button",
+    "action": "Abrir ChatGPT",
+    "on": null,
+    "off": {
+      "asset": "cc_chatgpt_button",
+      "file": "Artwork/cc_chatgpt_button.svg",
+      "source": "icons8-kawaii-coffee-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  },
+  {
+    "id": "qr",
+    "name": "QR",
+    "type": "button",
+    "action": "Abrir lector QR (segunda variante)",
+    "on": null,
+    "off": {
+      "asset": "cc_qr_button",
+      "file": "Artwork/cc_qr_button.svg",
+      "source": "icons8-search-bar-96.png",
+      "colors": [
+        "#A6A6A6",
+        "#202020"
+      ]
+    },
+    "symbol_scale_target": 0.9
+  }
+]

@@ -1,29 +1,40 @@
-import json, pathlib, subprocess
-root = pathlib.Path(__file__).resolve().parents[1]
-assets = root / 'Widget' / 'Symbols.xcassets'
+import json, pathlib, subprocess, re, xml.etree.ElementTree as ET
+root=pathlib.Path(__file__).resolve().parents[1]
+assets=root/'Widget'/'Symbols.xcassets'
 assets.mkdir(exist_ok=True)
-info = {'author':'xcode','version':1}
+info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
-for source in sorted((root/'Artwork').glob('*.svg')):
-    folder = assets/(source.stem+'.symbolset')
-    folder.mkdir(exist_ok=True)
-    dest = folder/source.name
-    is_plumpy = source.stem.startswith('cc_wifi_plumpy_')
-    args = ['swiftdraw', str(source), '--format', 'sfsymbol', '--output', str(dest)]
-    if source.stem == 'cc_wifi_disk_full':
-        # A 56.82-unit alignment box lets the 100-unit disk extend beyond the guides.
-        insets = '21.59,21.59,21.59,21.59'
-        for option in ['--insets', '--ultralight-insets', '--black-insets']:
-            args.extend([option, insets])
-    subprocess.run(args, check=True)
-    assert dest.stat().st_size > 0
-    if is_plumpy:
-        svg = dest.read_text()
-        color = '#ffffff' if source.stem.endswith('_white') else '#000000'
-        assert 'multicolor-0:custom' in svg and 'multicolor-1:custom' in svg and 'multicolor-2:custom' in svg, 'SwiftDraw lost color annotations'
-        import re
-        for index in range(3):
-            match = re.search(r'\.multicolor-' + str(index) + r':custom\s*\{([^}]+)\}', svg, re.I)
-            assert match and color in match.group(1).lower(), 'Color not retained: ' + source.stem
-    properties = {} if is_plumpy else {'symbol-rendering-intent':'template'}
-    (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':properties,'symbols':[{'filename':source.name,'idiom':'universal'}]}))
+controls=json.loads((root/'controls.json').read_text())
+assert len(controls)==20 and len({x['id'] for x in controls})==20
+expected={s['asset']:s for c in controls for s in [c.get('on'),c.get('off'),c.get('charging')] if s}
+assert len(expected)==37
+for name,spec in expected.items():
+    source=root/spec['file']
+    xml=ET.parse(source).getroot()
+    paths=xml.findall('{*}path')
+    assert paths and [p.attrib['fill'].upper() for p in paths]==spec['colors'], name
+    assert not any('opacity' in attr for p in paths for attr in p.attrib), name
+    folder=assets/(name+'.symbolset'); folder.mkdir(exist_ok=True)
+    dest=folder/source.name
+    # SwiftDraw auto alignment scales to the content; explicit padded alignment
+    # is required. Use the SVG's original 96-point canvas to fit more conservatively.
+    # Keep a symmetric margin outside the entire artboard; avoid negative insets
+    # on versions of SwiftDraw that reject them by using a padded viewBox/canvas.
+    import tempfile
+    import copy
+    padded=copy.deepcopy(xml)
+    padded.set('width','106.666667'); padded.set('height','106.666667'); padded.set('viewBox','-5.333333 -5.333333 106.666667 106.666667')
+    ET.register_namespace('', 'http://www.w3.org/2000/svg')
+    with tempfile.TemporaryDirectory() as tmp:
+        svg=pathlib.Path(tmp)/source.name
+        ET.ElementTree(padded).write(svg,encoding='unicode')
+        args=['swiftdraw',str(svg),'--format','sfsymbol','--output',str(dest)]
+        for opt in ['--insets','--ultralight-insets','--black-insets']:
+            args.extend([opt,'0,0,0,0'])
+        subprocess.run(args,check=True)
+    text=dest.read_text()
+    for index,color in enumerate(spec['colors']):
+        m=re.search(r'\.multicolor-'+str(index)+r':custom\s*\{([^}]+)\}',text,re.I)
+        assert m and color.lower() in m.group(1).lower(), f'{name} layer {index}: missing {color}'
+    (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{},'symbols':[{'filename':source.name,'idiom':'universal'}]}))
+print('Validated all 37 symbol assets and 20 control definitions')
