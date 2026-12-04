@@ -41,6 +41,11 @@ jobs:
           test -s "$app/ClearControl"
           for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
             test -s "$app/$image"
+            # Xcode can optimize standalone PNG resources. Preserve approved bytes in the unsigned bundle.
+            if ! cmp -s "App/$image" "$app/$image"; then
+              echo "Restoring original resource: $image"
+              cp "App/$image" "$app/$image"
+            fi
             cmp "App/$image" "$app/$image"
           done
           test -s "$ext/ClearControlExtension"

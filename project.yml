@@ -17,6 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app
         TARGETED_DEVICE_FAMILY: '1'
+        COMPRESS_PNG_FILES: 'NO'
+        STRIP_PNG_TEXT: 'NO'
         OTHER_LDFLAGS: ['$(inherited)', '$(PROJECT_DIR)/Signing/Native/libclearsign.a', '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreFoundation', '-liconv', '-lresolv', '-lz', '-lc++']
     info:
       path: App/Info.plist
