@@ -92,7 +92,7 @@
     "off": {
       "asset": "cc_datos_off",
       "file": "Artwork/cc_datos_off.svg",
-      "source": "icons8-signal-96.png",
+      "source": "icons8-wi-fi-router-96.png",
       "colors": [
         "#666666",
         "#FFFFFF"
@@ -202,7 +202,7 @@
   },
   {
     "id": "rotacion",
-    "name": "Rotar pantalla",
+    "name": "Bloquear rotación",
     "type": "toggle",
     "action": "Permitir rotación / bloquear orientación",
     "on": {
