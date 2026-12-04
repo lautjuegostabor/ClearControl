@@ -17,7 +17,7 @@ struct ControlSpec: Identifiable {
         .init(id: "hotspot", name: "Compartir internet", kind: "com.clearcontrol.app.hotspot", on: "cc_hotspot_on", off: "cc_hotspot_off", token: "hotspot", isToggle: true),
         .init(id: "vpn", name: "VPN", kind: "com.clearcontrol.app.vpn", on: "cc_vpn_on", off: "cc_vpn_off", token: "vpn", isToggle: true),
         .init(id: "linterna", name: "Linterna", kind: "com.clearcontrol.app.linterna", on: "cc_linterna_on", off: "cc_linterna_off", token: "linterna", isToggle: true),
-        .init(id: "rotacion", name: "Rotar pantalla", kind: "com.clearcontrol.app.orientacion", on: "cc_rotacion_on", off: "cc_rotacion_off", token: "orientacion", isToggle: true),
+        .init(id: "rotacion", name: "Bloquear rotación", kind: "com.clearcontrol.app.orientacion", on: "cc_rotacion_on", off: "cc_rotacion_off", token: "orientacion", isToggle: true),
         .init(id: "ahorro", name: "Ahorro de batería", kind: "com.clearcontrol.app.ahorro", on: "cc_ahorro_on", off: "cc_ahorro_off", token: "ahorro", isToggle: true),
         .init(id: "nocturna", name: "Luz nocturna", kind: "com.clearcontrol.app.nocturna", on: "cc_nocturna_on", off: "cc_nocturna_off", token: "nocturna", isToggle: true),
         .init(id: "grabacion", name: "Grabar pantalla", kind: "com.clearcontrol.app.grabacion", on: "cc_grabacion_on", off: "cc_grabacion_off", token: "grabacion", isToggle: true),
