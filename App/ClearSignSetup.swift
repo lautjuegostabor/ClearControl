@@ -173,7 +173,7 @@ struct ClearSignSetupPanel: View {
             Picker("Servidor Anisette", selection: $server) { ForEach(ClearSignSetup.providers, id: \.self) { Text($0).tag($0) } }
             TextField("Cuenta Apple", text: $email).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.emailAddress)
             SecureField("Contraseña (solo en este iPhone)", text: $password)
-            Toggle("Autorizo un intento en esta ruta", isOn: $consent)
+            Toggle("Autorizo un intento en esta ruta", isOn: $consent).tint(Color(white: 0.42))
             Button {
                 setup.authenticate(email: email, password: password, server: server); password = ""; email = ""; consent = false
             } label: { PlumpyLabel("Iniciar sesión", icon: "person.badge.key") }.disabled(!consent || email.isEmpty || password.isEmpty || signing.running || signing.automatic)

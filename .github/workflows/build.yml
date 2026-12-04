@@ -31,16 +31,29 @@ jobs:
           targets: aarch64-apple-ios
       - name: Build pinned ClearSign profile renewal library
         run: bash Tools/build_clearsign.sh
-      - name: Build
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Compile Swift and link application
         run: |
-          xcodegen generate
-          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          set -o pipefail
+          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-build-diagnostics
+          path: |
+            build.log
+            build-result.xcresult
+          if-no-files-found: warn
       - name: Package
         run: |
           set -euo pipefail
           app=build/Build/Products/Release-iphoneos/ClearControl.app
           ext="$app/PlugIns/ClearControlExtension.appex"
           test -s "$app/ClearControl"
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
           /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist" | grep -Fx Grimoire
           test -s "$app/ui-icons-audit.json"
           for image in App/ui-*.png; do cp "$image" "$app/$(basename "$image")"; done

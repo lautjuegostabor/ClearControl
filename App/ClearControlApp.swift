@@ -90,7 +90,6 @@ struct SetupView: View {
         }
         .font(.system(.body, design: .default))
         .tint(ink)
-        .toggleStyle(GrimoireToggleStyle())
         .task { await readPermission() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -125,7 +124,7 @@ struct SetupView: View {
                    let picture = UIImage(contentsOfFile: url.path) {
                     let width = min(g.size.width * 0.51, picture.size.width / max(displayScale, 1))
                     Image(uiImage: picture).resizable().interpolation(.high).scaledToFill()
-                        .frame(width: width, height: g.size.height, alignment: image == "header-grimoire" ? .center : .center).clipped()
+                        .frame(width: width, height: g.size.height, alignment: .center).clipped()
                         .accessibilityHidden(true)
                 }
             }
@@ -180,36 +179,40 @@ struct SetupView: View {
                     Text("02 estilos").font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                    Button {
-                        guard !appearanceBusy else { return }
-                        appearance = mode
-                        applyAppearance(mode)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
-                               let picture = UIImage(contentsOfFile: url.path) {
-                                Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
-                                    .frame(maxWidth: .infinity)
-                                    .accessibilityLabel("Colección " + mode.title)
-                            }
-                            HStack {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(mode.title).font(.headline)
-                                    Text(mode == .pastel ? "Colores suaves" : "Monocromático").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: appearance == mode ? "checkmark.circle.fill" : "circle").font(.title2)
-                            }
-                        }.foregroundStyle(ink).padding(16).frame(maxWidth: .infinity)
-                         .background(surface, in: RoundedRectangle(cornerRadius: 20))
-                         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(appearance == mode ? ink : .clear, lineWidth: 1.4) }
-                    }.buttonStyle(.plain).disabled(appearanceBusy)
+                    appearanceCard(mode)
                 }
                 if appearanceBusy { ProgressView("Aplicando diseño…").controlSize(.small) }
                 if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.footnote).foregroundStyle(.secondary) }
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
         .onAppear { appearance = AppearancePreference.saved }
+    }
+
+    private func appearanceCard(_ mode: AppearanceMode) -> some View {
+        Button {
+            guard !appearanceBusy else { return }
+            appearance = mode
+            applyAppearance(mode)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
+                   let picture = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("Colección " + mode.title)
+                }
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(mode.title).font(.headline)
+                        Text(mode == .pastel ? "Colores suaves" : "Monocromático").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: appearance == mode ? "checkmark.circle.fill" : "circle").font(.title2)
+                }
+            }.foregroundStyle(ink).padding(16).frame(maxWidth: .infinity)
+             .background(surface, in: RoundedRectangle(cornerRadius: 20))
+             .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(appearance == mode ? ink : .clear, lineWidth: 1.4) }
+        }.buttonStyle(.plain).disabled(appearanceBusy)
     }
 
     private var groups: [(String, [String])] {
@@ -239,26 +242,30 @@ struct SetupView: View {
                     }
                 }
                 ForEach(groups, id: \.0) { group in
-                    panel {
-                        Text(group.0).font(.headline)
-                        ForEach(group.1.compactMap { ControlSpec.find($0) }) { spec in
-                            NavigationLink {
-                                controlDetail(spec)
-                            } label: {
-                                HStack {
-                                    PlumpyIcon(spec.off, size: 26)
-                                    Text(spec.name).foregroundStyle(.primary)
-                                    Spacer()
-                                    PlumpyIcon("chevron.right", size: 15).foregroundStyle(.secondary)
-                                }.frame(minHeight: 44).contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            if spec.id != group.1.last { Divider() }
-                        }
-                    }
+                    controlGroup(group)
                 }
                 Text("Grabar pantalla: utilizá el control de Apple.").font(.caption).foregroundStyle(.secondary)
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func controlGroup(_ group: (String, [String])) -> some View {
+        panel {
+            Text(group.0).font(.headline)
+            ForEach(group.1.compactMap { ControlSpec.find($0) }) { spec in
+                NavigationLink {
+                    controlDetail(spec)
+                } label: {
+                    HStack {
+                        PlumpyIcon(spec.off, size: 26)
+                        Text(spec.name).foregroundStyle(.primary)
+                        Spacer()
+                        PlumpyIcon("chevron.right", size: 15).foregroundStyle(.secondary)
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if spec.id != group.1.last { Divider() }
+            }
+        }
     }
 
     private func controlDetail(_ spec: ControlSpec) -> some View {

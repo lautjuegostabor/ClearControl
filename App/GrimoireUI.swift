@@ -37,26 +37,3 @@ struct PlumpyLabel: View {
     }
 }
 
-// Use an explicit contrast-safe switch instead of the inherited white tint.
-// The knob and track remain distinguishable in both system appearances.
-struct GrimoireToggleStyle: ToggleStyle {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var enabled
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(spacing: 12) {
-                configuration.label
-                Spacer(minLength: 8)
-                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                    Capsule().fill(configuration.isOn ? (scheme == .dark ? Color.white : Color(white: 0.12)) : Color(white: 0.43))
-                    Circle().fill(configuration.isOn && scheme == .dark ? Color(white: 0.12) : .white)
-                        .frame(width: 23, height: 23).padding(3)
-                }.frame(width: 51, height: 29)
-            }.frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .opacity(enabled ? 1 : 0.48)
-            .accessibilityValue(configuration.isOn ? "Activado" : "Desactivado")
-    }
-}
