@@ -183,7 +183,7 @@ struct SystemControlsB: WidgetBundle {
 }
 
 @MainActor
-private struct WiFiAppearanceTest: ControlWidget {
+private struct WiFiAppearanceTest {
     let index: Int
     private var name: String {
         ["B · Azul original", "C · Azul automático", "D · Capa azul", "E · Tamaño -15%", "F · Tamaño -25%", "G · imageScale small"][index - 1]
@@ -227,14 +227,32 @@ private struct WiFiAppearanceTest: ControlWidget {
         .description("Prueba de apariencia del símbolo Wi-Fi. Usa la acción Wi-Fi existente.")
     }
 }
+struct RegisteredAppearanceTest1: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 1).body }
+}
+struct RegisteredAppearanceTest2: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 2).body }
+}
+struct RegisteredAppearanceTest3: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 3).body }
+}
+struct RegisteredAppearanceTest4: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 4).body }
+}
+struct RegisteredAppearanceTest5: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 5).body }
+}
+struct RegisteredAppearanceTest6: ControlWidget {
+    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 6).body }
+}
 struct WiFiAppearanceTestBundle: WidgetBundle {
     var body: some Widget {
-        WiFiAppearanceTest(index: 1)
-        WiFiAppearanceTest(index: 2)
-        WiFiAppearanceTest(index: 3)
-        WiFiAppearanceTest(index: 4)
-        WiFiAppearanceTest(index: 5)
-        WiFiAppearanceTest(index: 6)
+        RegisteredAppearanceTest1()
+        RegisteredAppearanceTest2()
+        RegisteredAppearanceTest3()
+        RegisteredAppearanceTest4()
+        RegisteredAppearanceTest5()
+        RegisteredAppearanceTest6()
     }
 }
 
