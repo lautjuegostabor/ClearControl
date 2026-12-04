@@ -44,6 +44,11 @@ struct NativeToggleIntent: SetValueIntent {
         let requested = value
         try await ConnectivityBridge.send(spec.request(requested)) { ControlState.write(id, requested) }
         ControlCenter.shared.reloadControls(ofKind: spec.kind)
+        if id == "wifi" {
+            for index in 1...6 {
+                ControlCenter.shared.reloadControls(ofKind: "com.clearcontrol.app.test.wifi.\(index)")
+            }
+        }
         return .result()
     }
 }
@@ -176,9 +181,67 @@ struct SystemControlsB: WidgetBundle {
         RegisteredControl20()
     }
 }
+
+@MainActor
+private struct WiFiAppearanceTest: ControlWidget {
+    let index: Int
+    private var name: String {
+        ["B · Azul original", "C · Azul automático", "D · Capa azul", "E · Tamaño -15%", "F · Tamaño -25%", "G · imageScale small"][index - 1]
+    }
+    private func asset(_ enabled: Bool) -> String {
+        let suffix = enabled ? "on" : "off"
+        if index == 3 && enabled { return "cc_test_wifi_tint_on" }
+        if index == 4 { return "cc_test_wifi_85_" + suffix }
+        if index == 5 { return "cc_test_wifi_75_" + suffix }
+        return "cc_wifi_" + suffix
+    }
+    @ViewBuilder private func glyph(_ enabled: Bool) -> some View {
+        let image = Image(asset(enabled))
+        switch index {
+        case 2:
+            image
+        case 3:
+            if enabled {
+                image.symbolRenderingMode(.multicolor)
+            } else {
+                image.renderingMode(.original).symbolRenderingMode(.multicolor)
+            }
+        case 6:
+            image.renderingMode(.original).symbolRenderingMode(.multicolor).imageScale(.small)
+        default:
+            image.renderingMode(.original).symbolRenderingMode(.multicolor)
+        }
+    }
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.test.wifi.\(index)", provider: NativeValueProvider(id: "wifi")) { snapshot in
+            ControlWidgetToggle(LocalizedStringResource(stringLiteral: name), isOn: snapshot.enabled, action: NativeToggleIntent(id: "wifi")) { enabled in
+                Label {
+                    Text(enabled ? "Activado" : "Desactivado")
+                } icon: {
+                    glyph(enabled)
+                }
+            }
+            .tint(index <= 3 ? .blue : .black)
+        }
+        .displayName(LocalizedStringResource(stringLiteral: name))
+        .description("Prueba de apariencia del símbolo Wi-Fi. Usa la acción Wi-Fi existente.")
+    }
+}
+struct WiFiAppearanceTestBundle: WidgetBundle {
+    var body: some Widget {
+        WiFiAppearanceTest(index: 1)
+        WiFiAppearanceTest(index: 2)
+        WiFiAppearanceTest(index: 3)
+        WiFiAppearanceTest(index: 4)
+        WiFiAppearanceTest(index: 5)
+        WiFiAppearanceTest(index: 6)
+    }
+}
+
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         SystemControlsA().body
         SystemControlsB().body
+        WiFiAppearanceTestBundle().body
     }
 }
