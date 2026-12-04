@@ -100,6 +100,29 @@ def make_anchored(name,spec,scale):
     svg,n=pattern.subn(transparent,svg)
     assert n>=3,(name,'missing render-mode annotations',n)
     tree=ET.fromstring(svg)
+    if name == 'cc_chatgpt_r2_button_v2':
+        # SwiftDraw may assign multiple layers the same hierarchy. Explicitly
+        # annotate the generated layer indexes by actual solid multicolor fill.
+        target = {'#595959':'secondary','#ffffff':'primary','#4c4c4c':'tertiary'}
+        layer_levels = {}
+        for color,level in target.items():
+            hits=[m.group(1) for m in matches if color in m.group(2).lower()]
+            assert len(hits)==1,(name,color,hits)
+            layer_levels[hits[0]]=level
+        assert len(layer_levels)==3
+        eye_index=next(i for i,v in layer_levels.items() if v=='tertiary')
+        def update_hierarchy(value):
+            return re.sub(r'hierarchical-(\d+):(?:primary|secondary|tertiary)',lambda m:'hierarchical-'+m.group(1)+':'+layer_levels.get(m.group(1),m.group(0).split(':')[-1]),value)
+        for node in tree.iter():
+            if node.tag.endswith('style') and node.text:
+                node.text=update_hierarchy(node.text)
+                # The lens is a physical cutout in the dome; if the host
+                # enforces monochrome, clear the lens layer instead of painting
+                # it white on white. Full multicolor retains its solid fill.
+                node.text=re.sub(r'(\.monochrome-'+eye_index+r'\s*\{)([^}]*)(\})',lambda m:m.group(1)+m.group(2).rstrip().rstrip(';')+'; -sfsymbols-clear-behind:true; '+m.group(3),node.text)
+            if 'class' in node.attrib:
+                node.set('class',update_hierarchy(node.get('class')))
+        print(name,'explicit hierarchy',layer_levels,'monochrome lens cutout',eye_index)
     anchor_nodes=0
     for node in tree.iter():
         classes=node.attrib.get('class','').split()
@@ -113,6 +136,10 @@ def make_anchored(name,spec,scale):
     for color in [p.attrib['fill'] for p in visible]:
         assert color.lower() in final.lower(), (name,color)
     assert re.search(r'\.multicolor-'+index+r':custom\s*\{[^}]*opacity:0',final)
+    if name == 'cc_chatgpt_r2_button_v2':
+        for idx,level in layer_levels.items():
+            assert 'hierarchical-'+idx+':'+level in final,(name,idx,level)
+        assert '-sfsymbols-clear-behind:true' in final
     dest.write_text(final)
     (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{},'symbols':[{'filename':dest.name,'idiom':'universal'}]}))
     print(f'{name}: visible scale {scale}%, anchor layer {index}, hidden in {n} CSS rules and {anchor_nodes} nodes')

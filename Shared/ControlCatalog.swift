@@ -29,7 +29,7 @@ struct ControlSpec: Identifiable {
         .init(id: "no_molestar", name: "No molestar", kind: "com.clearcontrol.app.no_molestar", on: "cc_no_molestar_on", off: "cc_no_molestar_off", token: "no_molestar", isToggle: true),
         .init(id: "chatgpt", name: "ChatGPT", kind: "com.clearcontrol.app.chatgpt", on: nil, off: "cc_chatgpt_button", token: "chatgpt", isToggle: false),
         .init(id: "qr", name: "QR", kind: "com.clearcontrol.app.qr", on: nil, off: "cc_qr_button", token: "qr", isToggle: false),
-        .init(id: "chatgpt_r2", name: "ChatGPT · R2-D2", kind: "com.clearcontrol.app.chatgpt_r2", on: nil, off: "cc_chatgpt_r2_button", token: "chatgpt", isToggle: false),
+        .init(id: "chatgpt_r2", name: "ChatGPT · R2-D2", kind: "com.clearcontrol.app.chatgpt_r2", on: nil, off: "cc_chatgpt_r2_button_v2", token: "chatgpt", isToggle: false),
         .init(id: "refresh_stark", name: "Actualizar · House Stark", kind: "com.clearcontrol.app.refresh_stark", on: nil, off: "cc_refresh_stark_button", token: "refresh_stark", isToggle: false),
         .init(id: "refresh_fantasy", name: "Actualizar · Fantasy", kind: "com.clearcontrol.app.refresh_fantasy", on: nil, off: "cc_refresh_fantasy_button", token: "refresh_fantasy", isToggle: false),
     ]

@@ -44,7 +44,7 @@ for c in controls:
         for i,p in enumerate(visible):
             if c['id']=='chatgpt_r2':
                 # Retain three distinct solid layers in the in-app list.
-                fill=('#999999','#202020','#777777')[i] if mode=='black' else ('#999999','#FFFFFF','#4C4C4C')[i]
+                fill=('#A6A6A6','#202020','#B3B3B3')[i] if mode=='black' else ('#595959','#FFFFFF','#4C4C4C')[i]
             else:
                 fill=palette[0 if i==0 and len(visible)>1 else 1]
             chunks.append(f'<path d="{p.attrib["d"]}" fill="{fill}" fill-rule="nonzero"/>')

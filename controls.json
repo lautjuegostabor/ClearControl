@@ -485,11 +485,13 @@
     "action": "Abrir ChatGPT",
     "on": null,
     "off": {
-      "asset": "cc_chatgpt_r2_button",
-      "file": "Artwork/cc_chatgpt_r2_button.svg",
-      "source": "icons8-r2-d2.svg",
+      "asset": "cc_chatgpt_r2_button_v2",
+      "file": "Artwork/cc_chatgpt_r2_button_v2.svg",
+      "source": "icons8-r2-d2-user.svg",
       "colors": [
-        "#999999", "#000000", "#4C4C4C"
+        "#595959",
+        "#FFFFFF",
+        "#4C4C4C"
       ]
     },
     "symbol_scale_target": 0.81
