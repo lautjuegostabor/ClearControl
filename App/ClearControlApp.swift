@@ -37,6 +37,7 @@ struct SetupView: View {
     @State private var permissionBusy = false
     @State private var helpStatus = ""
     @State private var controlStatus = ""
+    @State private var refreshBusy = false
     @State private var copied: String?
     @State private var cleaning = false
 
@@ -192,10 +193,16 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header("Controles y atajos", "操作とショートカット", image: "header-controls")
                 panel {
-                    action("Recargar controles", symbol: "arrow.clockwise.circle") {
-                        ControlCenter.shared.reloadAllControls()
-                        controlStatus = "Recarga solicitada a las " + Date().formatted(date: .omitted, time: .standard) + ". No confirma los estados."
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    action("Actualizar controles", symbol: "arrow.clockwise.circle", busy: refreshBusy) {
+                        refreshBusy = true
+                        Task { @MainActor in
+                            defer { refreshBusy = false }
+                            let report = await RefreshAllControlsService.run()
+                            let battery = report.charging.map { $0 ? "Conectado" : "Desconectado" } ?? "Sin lectura"
+                            let published = report.charging != nil && !report.batteryEventPublished ? " No se pudo publicar el estado del cargador." : ""
+                            controlStatus = "Bajo consumo: " + (report.lowPower ? "Activado" : "Desactivado") + ". Cargador: " + battery + "." + published + " Recarga solicitada; los demás ajustes no se confirmaron."
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        }
                     }
                     if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
                 }

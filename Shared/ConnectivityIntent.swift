@@ -48,13 +48,60 @@ struct RefreshBatteryControlIntent: AppIntent {
     }
 }
 
+// Read-only refresh: never toggles a system setting or substitutes a cache for a fresh reading.
+@MainActor
+enum RefreshAllControlsService {
+    struct Report {
+        let lowPower: Bool
+        let charging: Bool?
+        let batteryEventPublished: Bool
+    }
+    static func run() async -> Report {
+        defer { ControlCenter.shared.reloadAllControls() }
+        let device = UIDevice.current
+        let previousMonitoring = device.isBatteryMonitoringEnabled
+        device.isBatteryMonitoringEnabled = true
+        defer { device.isBatteryMonitoringEnabled = previousMonitoring }
+        var charging: Bool?
+        for attempt in 0..<4 {
+            switch device.batteryState {
+            case .charging, .full: charging = true
+            case .unplugged: charging = false
+            default: break
+            }
+            if charging != nil || Task.isCancelled { break }
+            if attempt < 3 { try? await Task.sleep(nanoseconds: 100_000_000) }
+        }
+        var published = false
+        if let charging, !Task.isCancelled {
+            do {
+                try await BatteryEventState.update(charging, reload: false)
+                published = true
+            } catch {
+                // A failed publication does not prevent the WidgetKit redraw.
+            }
+        }
+        return Report(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, charging: charging, batteryEventPublished: published)
+    }
+}
+
+struct RefreshAllControlsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Actualizar controles ClearControl"
+    static let description = IntentDescription("Recarga los controles y consulta la batería. No confirma otros ajustes del sistema.")
+    static var openAppWhenRun: Bool = false
+    @MainActor func perform() async throws -> some IntentResult {
+        _ = await RefreshAllControlsService.run()
+        return .result()
+    }
+}
+
 // Explicit charger events use the same authorized app/extension notification channel.
 enum BatteryEventState {
     static let key = "clearcontrol.battery.event.v1"
     static let marker = "clearcontrol.battery.state"
     static let title = "ClearControl batería"
 
-    @MainActor static func update(_ charging: Bool) async throws {
+    @MainActor static func update(_ charging: Bool, reload: Bool = true) async throws {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
@@ -71,7 +118,7 @@ enum BatteryEventState {
             if delivered.contains(where: { $0.request.identifier == marker }) { break }
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
-        ControlCenter.shared.reloadControls(ofKind: ControlSpec.spec("ahorro").kind)
+        if reload { ControlCenter.shared.reloadControls(ofKind: ControlSpec.spec("ahorro").kind) }
     }
 
     @MainActor static func current() async -> Bool {
@@ -124,6 +171,9 @@ enum ConnectivityBridge {
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
         if fast { return }
+        defer {
+            if let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+        }
         do { try await Task.sleep(nanoseconds: 2_500_000_000) } catch { return }
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
         do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
@@ -135,7 +185,6 @@ enum ConnectivityBridge {
              Date().timeIntervalSince($0.date) > staleAge)
         }.map { $0.request.identifier }
         if !residual.isEmpty { center.removeDeliveredNotifications(withIdentifiers: residual) }
-        if let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
     }
     @MainActor static func clearDeliveredRequests() async {
         let center = UNUserNotificationCenter.current()

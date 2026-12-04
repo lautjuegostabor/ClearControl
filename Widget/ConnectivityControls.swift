@@ -46,7 +46,6 @@ struct NativeToggleIntent: SetValueIntent {
         // While charging the battery symbol remains visually active; the action still toggles real low-power mode.
         let requested = id == "ahorro" ? !ProcessInfo.processInfo.isLowPowerModeEnabled : value
         try await ConnectivityBridge.send(spec.request(requested)) { ControlState.write(id, requested) }
-        ControlCenter.shared.reloadControls(ofKind: spec.kind)
         return .result()
     }
 }
@@ -170,6 +169,19 @@ struct RegisteredControl20: ControlWidget {
     var body: some ControlWidgetConfiguration { NativeButton(id: "qr").body }
 }
 
+// Stable kind independent of the existing automation catalog.
+struct RefreshAllControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.clearcontrol.app.refresh.all.v1") {
+            ControlWidgetButton(action: RefreshAllControlsIntent()) {
+                Label("Actualizar", systemImage: "arrow.clockwise")
+            }
+        }
+        .displayName("Actualizar controles")
+        .description("Recarga ClearControl y consulta la batería si iOS proporciona una lectura válida.")
+    }
+}
+
 struct SystemControlsA: WidgetBundle {
     var body: some Widget {
         RegisteredControl1()
@@ -203,5 +215,6 @@ struct SystemControlsB: WidgetBundle {
     var body: some Widget {
         SystemControlsA().body
         SystemControlsB().body
+        RefreshAllControl()
     }
 }
