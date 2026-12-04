@@ -8,37 +8,8 @@ controls=json.loads((root/'controls.json').read_text())
 assert len(controls)==20 and len({x['id'] for x in controls})==20
 expected={s['asset']:s for c in controls for s in [c.get('on'),c.get('off'),c.get('charging')] if s}
 assert len(expected)==37
-for name,spec in expected.items():
-    source=root/spec['file']
-    xml=ET.parse(source).getroot()
-    paths=xml.findall('{*}path')
-    assert paths and [p.attrib['fill'].upper() for p in paths]==spec['colors'], name
-    assert not any('opacity' in attr for p in paths for attr in p.attrib), name
-    folder=assets/(name+'.symbolset'); folder.mkdir(exist_ok=True)
-    dest=folder/source.name
-    # SwiftDraw auto alignment scales to the content; explicit padded alignment
-    # is required. Use the SVG's original 96-point canvas to fit more conservatively.
-    # Keep a symmetric margin outside the entire artboard; avoid negative insets
-    # on versions of SwiftDraw that reject them by using a padded viewBox/canvas.
-    import tempfile
-    import copy
-    padded=copy.deepcopy(xml)
-    padded.set('width','118.518519'); padded.set('height','118.518519'); padded.set('viewBox','-11.259259 -11.259259 118.518519 118.518519')
-    ET.register_namespace('', 'http://www.w3.org/2000/svg')
-    with tempfile.TemporaryDirectory() as tmp:
-        svg=pathlib.Path(tmp)/source.name
-        ET.ElementTree(padded).write(svg,encoding='unicode')
-        args=['swiftdraw',str(svg),'--format','sfsymbol','--output',str(dest)]
-        for opt in ['--insets','--ultralight-insets','--black-insets']:
-            args.extend([opt,'0,0,0,0'])
-        subprocess.run(args,check=True)
-    text=dest.read_text()
-    for index,color in enumerate(spec['colors']):
-        m=re.search(r'\.multicolor-'+str(index)+r':custom\s*\{([^}]+)\}',text,re.I)
-        assert m and color.lower() in m.group(1).lower(), f'{name} layer {index}: missing {color}'
-    (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{},'symbols':[{'filename':source.name,'idiom':'universal'}]}))
-print('Validated all 37 symbol assets and 20 control definitions')
-
+import tempfile
+ET.register_namespace('', 'http://www.w3.org/2000/svg')
 
 number = r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'
 token = re.compile(number + r'|[A-Za-z]')
@@ -65,32 +36,46 @@ def coordinates(d):
 # Generate a full-sized geometry anchor before conversion, then hide only
 # that layer in the exported symbol. All original visible fills stay solid.
 NS='http://www.w3.org/2000/svg'
-def scaled_path(d,factor):
+def scaled_path(d,factor,cx,cy):
     chunks=[]
     end=0
     for m,axis,v in coordinates(d):
-        chunks.extend((d[end:m.start()],f'{48+factor*(v-48):.6f}'))
+        chunks.extend((d[end:m.start()],f'{(cx if axis==0 else cy)+factor*(v-(cx if axis==0 else cy)):.6f}'))
         end=m.end()
     chunks.append(d[end:])
     return ''.join(chunks)
 
-def make_anchored(state,scale):
-    original=root/'Artwork'/('cc_wifi_'+state+'.svg')
+
+def make_anchored(name,spec,scale):
+    original=root/spec['file']
     xml=ET.parse(original).getroot()
     visible=list(xml.findall('{*}path'))
     count=len(visible)
+    assert visible and [p.attrib['fill'].upper() for p in visible]==spec['colors'], name
+    assert not any('opacity' in attr for p in visible for attr in p.attrib), name
+    # Match the original glyph's rectangular extent, rather than a 96x96
+    # square: a square anchor over-shrinks wide icons (as on the Wi-Fi test).
+    coords=[(axis,v) for p in visible for _,axis,v in coordinates(p.attrib['d'])]
+    x0,x1=min(v for a,v in coords if a==0),max(v for a,v in coords if a==0)
+    y0,y1=min(v for a,v in coords if a==1),max(v for a,v in coords if a==1)
+    cx,cy=(x0+x1)/2,(y0+y1)/2
+    assert x1>x0 and y1>y0, name
     for p in visible:
-        p.set('d',scaled_path(p.attrib['d'],scale/100))
-    # Thin square ring anchors the outer bounds without covering the artwork,
+        p.set('d',scaled_path(p.attrib['d'],scale/100,cx,cy))
+    w=min(1,(x1-x0)/8,(y1-y0)/8)
+    ring=f'M {x0} {y0} L {x1} {y0} L {x1} {y1} L {x0} {y1} Z M {x0+w} {y0+w} L {x0+w} {y1-w} L {x1-w} {y1-w} L {x1-w} {y0+w} Z'
+    xml.set('width','118.518519')
+    xml.set('height','118.518519')
+    xml.set('viewBox','-11.259259 -11.259259 118.518519 118.518519')
+    # Thin rectangular ring anchors the outer bounds without covering the artwork,
     # even if a host ignores transparency. Use a unique sentinel color.
     anchor=ET.SubElement(xml,'{'+NS+'}path',{
         'fill':'#13AB57','fill-rule':'nonzero',
         'class':f'monochrome-{count} multicolor-{count}:custom hierarchical-{count}:primary',
-        'd':'M 0 0 L 96 0 L 96 96 L 0 96 Z M 1 1 L 1 95 L 95 95 L 95 1 Z'})
+        'd':ring})
     style=xml.find('{*}style')
     assert style is not None
     style.text=(style.text or '')+f'\n.monochrome-{count} {{ fill:#000000; }}\n.multicolor-{count}:custom {{ fill:#13AB57; }}\n.hierarchical-{count}:primary {{ fill:#000000; }}\n'
-    name=f'cc_pastel_wifi_{scale}_{state}'
     folder=assets/(name+'.symbolset')
     folder.mkdir(exist_ok=True)
     dest=folder/(name+'.svg')
@@ -132,7 +117,7 @@ def make_anchored(state,scale):
     (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{},'symbols':[{'filename':dest.name,'idiom':'universal'}]}))
     print(f'{name}: visible scale {scale}%, anchor layer {index}, hidden in {n} CSS rules and {anchor_nodes} nodes')
 
-for state in ['on','off']:
-    for scale in [80,65,50]:
-        make_anchored(state,scale)
-print('Validated 6 experimental anchored assets; original 37 assets unchanged')
+
+for name,spec in expected.items():
+    make_anchored(name,spec,88)
+print('Validated 37 anchored symbol assets; original source SVGs untouched')
