@@ -34,9 +34,10 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Compile Swift and link application
+        timeout-minutes: 10
         run: |
           set -o pipefail
-          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
+          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4

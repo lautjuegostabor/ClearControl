@@ -334,7 +334,7 @@ struct SigningPanel:View {
             LabeledContent("Vencimiento de perfiles",value:expiry.formatted(date:.abbreviated,time:.shortened))
         }else{Text("Vencimiento no disponible.")}
         Text(signing.status).font(.footnote)
-        Toggle("Renovación preventiva",isOn:$signing.automatic).tint(Color(white: 0.42)).disabled(!signing.configured || signing.running || signing.setupActive)
+        Toggle("Renovación preventiva",isOn:$signing.automatic).disabled(!signing.configured || signing.running || signing.setupActive)
         Button { Task { _ = await signing.renew() } } label: {
             HStack { if signing.running { ProgressView().controlSize(.small) } else { PlumpyIcon("arrow.clockwise") }; Text(signing.running ? "Renovando…" : "Renovar ahora"); Spacer() }
                 .frame(minHeight: 44).contentShape(Rectangle())

@@ -82,7 +82,7 @@ private enum CandidateProbe {
                     Text("Lecturas mediante Atajos").font(.headline)
                     Toggle("Consultar también Atajos", isOn: Binding(get: { preferences.externalQueries }, set: { value in
                         var next = preferences; next.externalQueries = value; save(next)
-                    })).tint(Color(white: 0.42)).disabled(busy || settingsBusy)
+                    })).disabled(busy || settingsBusy)
                     Text("Opcional. Configurá una sola automatización de notificación de ClearControl, mensaje actualizar_estados, con ejecución inmediata. Consultá Obtener VPN actual (excluí LocalDevVPN), Obtener concentración actual (compará No molestar) y, si ya disponés de un lector fiable, datos móviles. Al final usá Registrar estados consultados ClearControl, con el subtítulo de la notificación como identificador y los booleanos obtenidos. Dejá vacía toda lectura no disponible. No agregues acciones que cambien ajustes.").font(.caption).foregroundStyle(.secondary)
                     if !settingsStatus.isEmpty { Text(settingsStatus).font(.caption).foregroundStyle(.secondary) }
                 }.padding(16).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))

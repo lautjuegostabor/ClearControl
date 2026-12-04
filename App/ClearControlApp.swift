@@ -90,6 +90,7 @@ struct SetupView: View {
         }
         .font(.system(.body, design: .default))
         .tint(ink)
+        .toggleStyle(GrimoireToggleStyle())
         .task { await readPermission() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
