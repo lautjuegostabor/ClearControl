@@ -6,12 +6,32 @@ import WidgetKit
     init() { ClearSignSetup.purgeAbandonedSetup(); ClearSign.shared.register() }
     var body: some Scene { WindowGroup { SetupView() } }
 }
+@MainActor
 struct SetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var status = "Sin comprobar"
+    @State private var appearance = AppearancePreference.saved
+    @State private var appearanceBusy = false
+    @State private var appearanceStatus = ""
     var body: some View {
         NavigationStack {
             List {
+                Section("Apariencia") {
+                    Picker("Tinte de los controles", selection: $appearance) {
+                        ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }.pickerStyle(.segmented)
+                        .disabled(appearanceBusy)
+                        .onChange(of: appearance) { _, mode in
+                            if mode != AppearancePreference.saved { applyAppearance(mode) }
+                        }
+                    Button("Reaplicar apariencia") { applyAppearance(appearance) }
+                        .disabled(appearanceBusy)
+                    Text("Cambia el tinte de los controles activos. Los símbolos apagados y sus tamaños no cambian.")
+                        .font(.caption)
+                    if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.caption) }
+                }
                 Section("Permisos") {
                     Text(status)
                     Button("Autorizar notificaciones") {
@@ -57,6 +77,21 @@ struct SetupView: View {
                 ControlCenter.shared.reloadAllControls()
                 ClearSign.shared.update()
                 ClearSign.shared.schedule()
+            }
+        }
+    }
+    private func applyAppearance(_ mode: AppearanceMode) {
+        guard !appearanceBusy else { return }
+        appearanceBusy = true
+        appearanceStatus = "Aplicando…"
+        Task { @MainActor in
+            defer { appearanceBusy = false }
+            do {
+                try await AppearancePreference.apply(mode)
+                appearanceStatus = "Actualización solicitada a iOS."
+            } catch {
+                appearance = AppearancePreference.saved
+                appearanceStatus = error.localizedDescription
             }
         }
     }
