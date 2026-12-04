@@ -26,16 +26,8 @@ struct NativeValueProvider: ControlValueProvider {
     let id: String
     var previewValue: ControlSnapshot { .init(enabled: false, charging: false) }
     func currentValue() async throws -> ControlSnapshot {
-        await MainActor.run {
-            var charging = false
-            if id == "ahorro" {
-                let device = UIDevice.current
-                device.isBatteryMonitoringEnabled = true
-                let state = device.batteryState
-                charging = state == .charging || state == .full
-            }
-            return .init(enabled: ControlState.read(id), charging: charging)
-        }
+        let charging = id == "ahorro" ? await BatteryEventState.current() : false
+        return .init(enabled: ControlState.read(id), charging: charging)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
@@ -64,9 +56,11 @@ private struct NativeToggle {
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
             ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled, action: NativeToggleIntent(id: id)) { enabled in
                 Label {
-                    Text(spec.name)
+                    Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
                     Image(snapshot.charging && id == "ahorro" ? "cc_ahorro_charging" : (enabled ? (spec.on ?? spec.off) : spec.off))
+                        .renderingMode(.original)
+                        .symbolRenderingMode(.multicolor)
                 }
             }.tint(.black)
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
@@ -80,7 +74,13 @@ private struct NativeButton {
         let spec = ControlSpec.spec(id)
         return StaticControlConfiguration(kind: spec.kind) {
             ControlWidgetButton(action: ConnectivityIntent(setting: spec.token)) {
-                Label(spec.name, image: spec.off)
+                Label {
+                    Text(id == "brillo_min" ? "Ejecutar" : "Abrir")
+                } icon: {
+                    Image(spec.off)
+                        .renderingMode(.original)
+                        .symbolRenderingMode(.multicolor)
+                }
             }
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
         .description("Ejecuta la acción asociada en Atajos.")

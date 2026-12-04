@@ -2,6 +2,7 @@ import Foundation
 import AppIntents
 import UserNotifications
 import WidgetKit
+import UIKit
 
 struct ConnectivityIntent: AppIntent {
     static let title: LocalizedStringResource = "Ejecutar acción ClearControl"
@@ -11,7 +12,7 @@ struct ConnectivityIntent: AppIntent {
     init() {}
     init(setting: String) { self.setting = setting }
     @MainActor func perform() async throws -> some IntentResult {
-        try await ConnectivityBridge.send(setting)
+        try await ConnectivityBridge.send(setting, fast: setting == "lector_qr" || setting == "qr")
         return .result()
     }
 }
@@ -47,9 +48,67 @@ struct RefreshBatteryControlIntent: AppIntent {
     }
 }
 
+// Explicit charger events use the same authorized app/extension notification channel.
+enum BatteryEventState {
+    static let key = "clearcontrol.battery.event.v1"
+    static let marker = "clearcontrol.battery.state"
+    static let title = "ClearControl batería"
+
+    @MainActor static func update(_ charging: Bool) async throws {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
+        UserDefaults.standard.set(charging, forKey: key)
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = charging ? "conectado" : "desconectado"
+        content.sound = nil
+        content.interruptionLevel = .passive
+        center.removeDeliveredNotifications(withIdentifiers: [marker])
+        try await center.add(UNNotificationRequest(identifier: marker, content: content, trigger: nil))
+        for _ in 0..<5 {
+            let delivered = await center.deliveredNotifications()
+            if delivered.contains(where: { $0.request.identifier == marker }) { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        ControlCenter.shared.reloadControls(ofKind: ControlSpec.spec("ahorro").kind)
+    }
+
+    @MainActor static func current() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications()
+        if let event = delivered.first(where: { $0.request.identifier == marker && $0.request.content.title == title }) {
+            let value = event.request.content.body == "conectado"
+            UserDefaults.standard.set(value, forKey: key)
+            center.removeDeliveredNotifications(withIdentifiers: [marker])
+            return value
+        }
+        if let explicit = UserDefaults.standard.object(forKey: key) as? Bool { return explicit }
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        let state = device.batteryState
+        device.isBatteryMonitoringEnabled = false
+        return state == .charging || state == .full
+    }
+}
+
+struct SetBatteryChargingIntent: AppIntent {
+    static let title: LocalizedStringResource = "Establecer carga de batería ClearControl"
+    static let description = IntentDescription("Indica explícitamente si el cargador está conectado o desconectado.")
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "Conectado") var connected: Bool
+    static var parameterSummary: some ParameterSummary {
+        Summary("Establecer cargador conectado: \(\.$connected)")
+    }
+    @MainActor func perform() async throws -> some IntentResult {
+        try await BatteryEventState.update(connected)
+        return .result()
+    }
+}
+
 enum ConnectivityBridge {
     static let staleAge: TimeInterval = 60
-    @MainActor static func send(_ setting: String, onScheduled: (() -> Void)? = nil) async throws {
+    @MainActor static func send(_ setting: String, fast: Bool = false, onScheduled: (() -> Void)? = nil) async throws {
         guard ControlSpec.allowedTokens.contains(setting) else { throw BridgeError.invalidSetting }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -64,6 +123,7 @@ enum ConnectivityBridge {
         let identifier = "clearcontrol." + token
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
+        if fast { return }
         do { try await Task.sleep(nanoseconds: 2_500_000_000) } catch { return }
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
         do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }

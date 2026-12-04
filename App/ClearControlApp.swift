@@ -31,13 +31,13 @@ struct SetupView: View {
                             Text(spec.id == "grabacion" ? "No disponible: usá el control de iOS." : spec.requestTokens.joined(separator: " / ")).font(.caption.monospaced()).foregroundStyle(.secondary)
                         }
                     }
-                    Text("Para los códigos lector_qr y qr: Abrir app → Lector de códigos, o Escanear código QR/de barras. Para chatgpt: Abrir app → ChatGPT. Para brillo_min: Ajustar brillo al 0 %.")
+                    Text("Para los códigos lector_qr y qr: Abrir app → Lector de códigos, o Escanear código QR/de barras. Para silencio_on/off: Establecer modo silencio (no Ajustar volumen). Para chatgpt: Abrir app → ChatGPT. Para brillo_min: Ajustar brillo al 0 %.")
                     Text("Rotar pantalla: permitir rotación al activar; bloqueo de orientación al desactivar. AirDrop: Todos durante 10 minutos / Recepción desactivada.")
-                    Text("Al final de la automatización, opcional: Finalizar solicitud ClearControl con el mensaje y el subtítulo de la notificación de entrada.")
+                    Text("Para lector_qr y qr: ejecutá Finalizar solicitud ClearControl con el mensaje y subtítulo ANTES de abrir el lector; el control devuelve inmediatamente. Para los demás códigos, la confirmación sigue siendo opcional.")
                 }
                 Section("Batería") {
-                    Text("Creá dos automatizaciones Cargador: conectado y desconectado. En ambas: ejecutar inmediatamente → Actualizar icono de batería ClearControl. Sin temporizadores ni notificaciones adicionales.")
-                    Text("Si el sistema no permite leer el estado de carga en la extensión o no recarga el control, la variante verde puede no aparecer. El modo de bajo consumo se consulta directamente.")
+                    Text("Creá dos automatizaciones Cargador: conectado y desconectado. En ambas: ejecutar inmediatamente → Establecer carga de batería ClearControl; Conectado = Sí o No respectivamente. El evento usa un aviso pasivo que se retira al leerlo el control.")
+                    Text("El modo de bajo consumo se consulta directamente. La entrega del evento y la actualización visual dependen de iOS.")
                 }
                 Section("Actualización") {
                     Text("Salvo ahorro de batería, los toggles muestran la última solicitud enviada, no una confirmación del estado del sistema. iOS puede recolorear los símbolos.")

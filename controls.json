@@ -22,7 +22,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "airdrop",
@@ -47,7 +47,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "wifi",
@@ -73,7 +73,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "datos",
@@ -98,7 +98,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "bluetooth",
@@ -123,7 +123,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "hotspot",
@@ -148,7 +148,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "vpn",
@@ -173,7 +173,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "linterna",
@@ -198,7 +198,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "rotacion",
@@ -223,7 +223,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "ahorro",
@@ -242,13 +242,13 @@
     "off": {
       "asset": "cc_ahorro_off",
       "file": "Artwork/cc_ahorro_off.svg",
-      "source": "icons8-full-battery-96.png",
+      "source": "icons8-charged-battery-96.png",
       "colors": [
         "#666666",
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9,
+    "symbol_scale_target": 0.81,
     "charging": {
       "asset": "cc_ahorro_charging",
       "file": "Artwork/cc_ahorro_charging.svg",
@@ -257,7 +257,7 @@
         "#A7CCB5",
         "#6CAF86"
       ],
-      "note": "Lectura al recargar; automatizaciones de conexión/desconexión solicitan recarga."
+      "note": "Evento explícito del cargador, aviso pasivo y caché local."
     }
   },
   {
@@ -282,7 +282,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "grabacion",
@@ -307,7 +307,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "lector_qr",
@@ -324,7 +324,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "punto_blanco",
@@ -349,7 +349,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "oscuro",
@@ -374,7 +374,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "silencio",
@@ -399,7 +399,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "brillo_min",
@@ -416,7 +416,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "no_molestar",
@@ -441,7 +441,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "chatgpt",
@@ -458,7 +458,7 @@
         "#FFFFFF"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   },
   {
     "id": "qr",
@@ -475,6 +475,6 @@
         "#202020"
       ]
     },
-    "symbol_scale_target": 0.9
+    "symbol_scale_target": 0.81
   }
 ]

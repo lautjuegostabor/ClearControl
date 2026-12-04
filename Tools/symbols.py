@@ -23,7 +23,7 @@ for name,spec in expected.items():
     import tempfile
     import copy
     padded=copy.deepcopy(xml)
-    padded.set('width','106.666667'); padded.set('height','106.666667'); padded.set('viewBox','-5.333333 -5.333333 106.666667 106.666667')
+    padded.set('width','118.518519'); padded.set('height','118.518519'); padded.set('viewBox','-11.259259 -11.259259 118.518519 118.518519')
     ET.register_namespace('', 'http://www.w3.org/2000/svg')
     with tempfile.TemporaryDirectory() as tmp:
         svg=pathlib.Path(tmp)/source.name

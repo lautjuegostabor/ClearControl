@@ -32,17 +32,17 @@ jobs:
           python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==37 and e<=a, e-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.0
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 19
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.1
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 20
           done
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.4.0.ipa Payload
-          unzip -t ClearControl-v0.4.0.ipa
+          zip -qry ClearControl-v0.4.1.ipa Payload
+          unzip -t ClearControl-v0.4.1.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.4.0
-          path: ClearControl-v0.4.0.ipa
+          name: ClearControl-v0.4.1
+          path: ClearControl-v0.4.1.ipa
           if-no-files-found: error
