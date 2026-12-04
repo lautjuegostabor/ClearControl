@@ -20,6 +20,10 @@ struct StateReport: Codable, Sendable {
     let started: Double
     let observations: [StateObservation]
     let origin: String
+    var isExternalCompletion: Bool { origin == "consulta local + Atajos" }
+    func isNewer(than other: StateReport) -> Bool {
+        started > other.started || (started == other.started && isExternalCompletion && !other.isExternalCompletion)
+    }
     var text: String {
         let date = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: started))
         let rows = observations.map { row in
@@ -30,7 +34,7 @@ struct StateReport: Codable, Sendable {
         return (["ClearControl · \(date) · \(origin)"] + rows).joined(separator: "\n")
     }
 }
-@MainActor private final class RadioObserver: NSObject, CBCentralManagerDelegate {
+private final class RadioObserver: NSObject, CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {}
 }
 
@@ -129,6 +133,7 @@ struct StateReport: Codable, Sendable {
     private static func apply(_ report: StateReport) {
         let d = UserDefaults.standard
         guard report.started >= d.double(forKey: appliedKey) else { return }
+        if let prior = latest, prior.isNewer(than: report) { return }
         for row in report.observations where row.verified {
             guard let value = row.value,
                   ControlSpec.find(row.id)?.isToggle == true, row.id != "grabacion", row.id != "ahorro",
@@ -158,7 +163,7 @@ struct StateReport: Codable, Sendable {
                   Date().timeIntervalSince1970 - report.started < 60, report.started <= Date().timeIntervalSince1970 + 1 else { return nil }
             return (item, report)
         }
-        if let latest = decoded.max(by: { $0.1.started < $1.1.started }) { apply(latest.1) }
+        if let latest = decoded.max(by: { $1.1.isNewer(than: $0.1) }) { apply(latest.1) }
         if !list.isEmpty { center.removeDeliveredNotifications(withIdentifiers: list.map { $0.request.identifier }) }
     }
     static func run(style: UIUserInterfaceStyle? = nil, diagnostic: Bool = false) async throws -> StateReport {
@@ -187,7 +192,7 @@ struct StateReport: Codable, Sendable {
         for event in existing {
             if let data = event.request.content.userInfo["snapshot"] as? Data,
                let other = try? JSONDecoder().decode(StateReport.self, from: data),
-               other.started > report.started { return }
+               other.isNewer(than: report) { return }
         }
         let old = existing.map { $0.request.identifier }
         let id = marker + UUID().uuidString.lowercased()

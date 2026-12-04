@@ -13,7 +13,7 @@ private enum ControlState {
         }
         return UserDefaults.standard.bool(forKey: "clearcontrol.native." + id)
     }
-    static func write(_ id: String, _ value: Bool) {
+    @MainActor static func write(_ id: String, _ value: Bool) {
         guard id != "ahorro", id != "grabacion" else { return }
         GlobalStateStore.recordAction(id, value: value)
     }

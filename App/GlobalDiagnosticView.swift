@@ -136,8 +136,7 @@ private enum CandidateProbe {
                 async let hotspot = CandidateProbe.run("CTTetheringStatus.asserted", candidateHotspot)
                 async let drop = CandidateProbe.run("DiscoverableMode", candidateAirDrop)
                 async let night = CandidateProbe.run("CBBlueLightClient (1=activo, 2=habilitado, 3=ambos)", candidateNightShift)
-                let values = await [wifi, white, data, hotspot, drop, night]
-                let local = values.joined(separator: "\n")
+                let local = await [wifi, white, data, hotspot, drop, night].joined(separator: "\n")
                 report += "\n\nCandidatos no verificados:\n" + local
                 let remote = await PairingStateDiagnostic.run()
                 report += "\n\nRSD (lecturas experimentales, sin aplicación):\n" + remote
