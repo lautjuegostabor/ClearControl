@@ -1,6 +1,7 @@
 import SwiftUI
 import UserNotifications
 import WidgetKit
+import UIKit
 
 // Foreground delivery must reach Notification Center too; keep all other
 // foreground notifications at their existing default presentation behavior.
@@ -35,6 +36,7 @@ struct SetupView: View {
     @State private var authorized = false
     @State private var permissionBusy = false
     @State private var helpStatus = ""
+    @State private var controlStatus = ""
     @State private var report: LocalReport?
     @State private var refreshing = false
     @State private var previewEnabled = true
@@ -144,7 +146,7 @@ struct SetupView: View {
     private var designPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header("Diseño", "デザイン", image: "header-design")
+                header("Diseño", "デザイン")
                 panel {
                     Text("Apariencia").font(.headline)
                     Picker("Tinte", selection: $appearance) {
@@ -168,7 +170,9 @@ struct SetupView: View {
                         ForEach(ControlSpec.all.filter { $0.id != "grabacion" }) { spec in
                             VStack(spacing: 5) {
                                 Image(previewEnabled ? (spec.on ?? spec.off) : spec.off)
-                                    .renderingMode(.original).symbolRenderingMode(.multicolor)
+                                    .renderingMode(previewEnabled && appearance == .black && spec.isToggle && spec.id != "wifi" ? .template : .original)
+                                    .symbolRenderingMode(.multicolor)
+                                    .foregroundStyle(Color.black)
                                     .font(.system(size: 27))
                                     .frame(width: 52, height: 52)
                                     .background(previewEnabled ? Color.white : Color(red: 0.25, green: 0.25, blue: 0.25), in: Circle())
@@ -210,11 +214,11 @@ struct SetupView: View {
                         Text("Lectura local: " + report.at.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary)
                         Text("Los otros ajustes todavía no tienen una lectura real validada.").font(.caption).foregroundStyle(.secondary)
                     }
-                    action("Recargar controles", symbol: "arrow.trianglehead.clockwise.rotate.90") {
+                    action("Recargar controles", symbol: "arrow.clockwise.circle") {
                         ControlCenter.shared.reloadAllControls()
-                        helpStatus = "Recarga solicitada a iOS. No confirma los estados."
+                        controlStatus = "Recarga solicitada a iOS. No confirma los estados."
                     }
-                    if !helpStatus.isEmpty { Text(helpStatus).font(.caption).foregroundStyle(.secondary) }
+                    if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
                 }
                 ForEach(groups, id: \.0) { group in
                     panel {
@@ -286,7 +290,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header("Firma", "署名", image: "header-signature")
                 panel { SigningPanel() }
-                if !signing.configured || signing.setupActive {
+                if !signing.configured {
                     panel { ClearSignSetupPanel(setup: setup) }
                 } else {
                     NavigationLink {
