@@ -489,9 +489,7 @@
       "file": "Artwork/cc_chatgpt_r2_button.svg",
       "source": "icons8-r2-d2.svg",
       "colors": [
-        "#666666",
-        "#FFFFFF",
-        "#B3B3B3"
+        "#999999", "#000000", "#4C4C4C"
       ]
     },
     "symbol_scale_target": 0.81

@@ -42,7 +42,11 @@ for c in controls:
         palette=['#777777','#202020'] if mode=='black' else ['#999999','#FFFFFF']
         chunks=['<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">']
         for i,p in enumerate(visible):
-            fill=palette[0 if i==0 and len(visible)>1 else 1]
+            if c['id']=='chatgpt_r2':
+                # Retain three distinct solid layers in the in-app list.
+                fill=('#999999','#202020','#777777')[i] if mode=='black' else ('#999999','#FFFFFF','#4C4C4C')[i]
+            else:
+                fill=palette[0 if i==0 and len(visible)>1 else 1]
             chunks.append(f'<path d="{p.attrib["d"]}" fill="{fill}" fill-rule="nonzero"/>')
         chunks.append('</svg>')
         with tempfile.TemporaryDirectory() as tmp:

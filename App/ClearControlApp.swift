@@ -64,7 +64,7 @@ struct SetupView: View {
                         Spacer()
                         if let url = Bundle.main.url(forResource: "brand-frieren", withExtension: "png"),
                            let picture = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: picture).resizable().interpolation(.high).scaledToFit().frame(width: 48, height: 48)
+                            Image(uiImage: picture).resizable().interpolation(.high).scaledToFit().frame(width: 56, height: 56)
                                 .accessibilityHidden(true)
                         }
                     }

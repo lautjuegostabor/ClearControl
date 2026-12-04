@@ -125,7 +125,7 @@ private struct NativeButton {
                     } else if id == "chatgpt_r2" {
                         Image(spec.off)
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color(white: 0.40), Color.white, Color(white: 179.0/255))
+                            .foregroundStyle(Color(white: 153.0/255), Color.black, Color(white: 76.0/255))
                     } else {
                         Image(spec.off)
                             .renderingMode(.original)
