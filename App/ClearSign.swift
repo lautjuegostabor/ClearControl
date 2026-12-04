@@ -153,9 +153,9 @@ private struct SignReceipt:Codable {
     func update(){
         configured=ClearSignVault.load() != nil
         expiry=currentExpiry(EmbeddedProfile.installed())
-        if !configured{status="Importá una sesión de BariStore del mismo equipo que firmó ClearControl."}
+        if !configured{status="Configurá tu cuenta Apple y el emparejamiento directamente en ClearControl."}
         else if expiry==nil{status="No se pudieron leer los dos perfiles incluidos."}
-        else if status=="Sin configurar" || status.hasPrefix("Configurá"){status="Sesión importada. Pendiente de renovación comprobada."}
+        else if status=="Sin configurar" || status.hasPrefix("Configurá"){status="Sesión guardada. Pendiente de renovación comprobada."}
     }
     func register(){
         guard !registered else{return}
@@ -324,7 +324,6 @@ private struct SignReceipt:Codable {
 
 struct SigningPanel:View {
     @ObservedObject private var signing=ClearSign.shared
-    @State private var importing=false
     var body:some View{
         Text("ClearSign · experimental").font(.headline)
         if let expiry=signing.expiry {
@@ -332,14 +331,10 @@ struct SigningPanel:View {
         }else{Text("Vencimiento no disponible.")}
         Text(signing.status).font(.footnote)
         Toggle("Renovación preventiva",isOn:$signing.automatic).disabled(!signing.configured || signing.running || signing.setupActive)
-        Button("Importar sesión local de BariStore"){importing=true}.disabled(signing.running || signing.setupActive)
         Button("Renovar ahora"){Task{_ = await signing.renew()}}.disabled(!signing.configured || signing.running || signing.setupActive)
         Button("Habilitar avisos de vencimiento"){Task{await signing.enableAlerts()}}
         Button("Eliminar sesión de firma",role:.destructive){signing.forget()}.disabled(!signing.configured || signing.running || signing.setupActive)
-        Text("Requiere LocalDevVPN y sesión válida. iOS decide cuándo ejecuta tareas en segundo plano. Si vence, recuperá con el firmador original. No se solicitan certificados nuevos ni se reinstala la app. No se guarda la contraseña.")
+        Text("Configuración y sesión dentro de ClearControl; requiere LocalDevVPN y conexión válida. iOS decide cuándo ejecuta tareas en segundo plano. Si vence, recuperá con el firmador original. No se solicitan certificados nuevos ni se reinstala la app. No se guarda la contraseña.")
             .font(.caption).foregroundStyle(.secondary)
-            .fileImporter(isPresented:$importing,allowedContentTypes:[.folder]){result in
-                switch result{case .success(let url):signing.importSession(url);case .failure:break}
-            }
     }
 }
