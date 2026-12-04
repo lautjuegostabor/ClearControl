@@ -1,7 +1,7 @@
 name: Build ClearControl
 on:
   push:
-    branches: [release/appearance-signing-0.4.5]
+    branches: [release/appearance-0.4.6]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,8 +38,8 @@ jobs:
           python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==37 and e<=a, e-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.5
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 24
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.6
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 25
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
           test -s Signing/Native/libclearsign.a
@@ -52,6 +52,9 @@ jobs:
           assert [p.attrib['d'] for p in a.findall('{*}path')]==[p.attrib['d'] for p in b.findall('{*}path')]
           assert [p.attrib['fill'] for p in b.findall('{*}path')]==['#666666','#FFFFFF']
           assert next(x for x in c if x['id']=='rotacion')['name']=='Bloquear rotación'
+          w=next(x for x in c if x['id']=='wifi')
+          assert w['on']['colors']==['#202020','#A6A6A6','#A6A6A6']
+          assert [p.attrib['fill'] for p in ET.parse(w['on']['file']).getroot().findall('{*}path')]==w['on']['colors']
           PY
           nm -g "$app/ClearControl" > build/native-symbols.txt
           for sym in clearsign_setup_pair clearsign_setup_verify clearsign_setup_auth clearsign_setup_code clearsign_refresh; do
@@ -61,10 +64,10 @@ jobs:
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.4.5.ipa Payload
-          unzip -t ClearControl-v0.4.5.ipa
+          zip -qry ClearControl-v0.4.6.ipa Payload
+          unzip -t ClearControl-v0.4.6.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.4.5
-          path: ClearControl-v0.4.5.ipa
+          name: ClearControl-v0.4.6
+          path: ClearControl-v0.4.6.ipa
           if-no-files-found: error
