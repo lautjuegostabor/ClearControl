@@ -38,3 +38,81 @@ for name,spec in expected.items():
         assert m and color.lower() in m.group(1).lower(), f'{name} layer {index}: missing {color}'
     (folder/'Contents.json').write_text(json.dumps({'info':info,'properties':{},'symbols':[{'filename':source.name,'idiom':'universal'}]}))
 print('Validated all 37 symbol assets and 20 control definitions')
+
+
+# Appearance experiment: operate on the final symbol template, NOT on source viewBox.
+# Keep every margin/capline/baseline guide untouched and every original asset intact.
+import shutil
+number = r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?'
+token = re.compile(number + r'|[A-Za-z]')
+def coordinates(d):
+    matches=list(token.finditer(d))
+    assert not re.sub(r'[\s,]+','',token.sub('',d)), 'Unparsed path data'
+    result=[]
+    cmd=None
+    pos=0
+    for m in matches:
+        t=m.group()
+        if re.fullmatch('[A-Za-z]',t):
+            assert t in 'MLCQSTHVZ', f'Unexpected path command {t}'
+            cmd=t
+            pos=0
+            continue
+        assert cmd is not None and cmd != 'Z'
+        axis=0 if cmd=='H' else 1 if cmd=='V' else pos%2
+        result.append((m,axis,float(t)))
+        pos+=1
+    return result
+
+def reduced(svg, factor):
+    tree=ET.fromstring(svg)
+    symbols=next(e for e in tree.iter() if e.attrib.get('id')=='Symbols')
+    guides=next(e for e in tree.iter() if e.attrib.get('id')=='Guides')
+    before=ET.tostring(guides)
+    masters=0
+    for master in symbols:
+        paths=list(master.iter('{*}path'))
+        if not paths: continue
+        assert all('transform' not in p.attrib for p in paths), 'Unexpected path transform'
+        data=[coordinates(p.attrib['d']) for p in paths]
+        xs=[v for points in data for _,axis,v in points if axis==0]
+        ys=[v for points in data for _,axis,v in points if axis==1]
+        assert xs and ys
+        center=((min(xs)+max(xs))/2,(min(ys)+max(ys))/2)
+        for p,points in zip(paths,data):
+            old=p.attrib['d']
+            chunks=[]
+            end=0
+            for m,axis,v in points:
+                chunks.extend((old[end:m.start()],f'{center[axis]+factor*(v-center[axis]):.6f}'))
+                end=m.end()
+            chunks.append(old[end:])
+            p.set('d',''.join(chunks))
+        masters+=1
+    assert masters>=1 and ET.tostring(guides)==before
+    return ET.tostring(tree,encoding='unicode')
+
+def variant(source_name,target_name,edit):
+    original=assets/(source_name+'.symbolset')
+    folder=assets/(target_name+'.symbolset')
+    folder.mkdir(exist_ok=True)
+    metadata=json.loads((original/'Contents.json').read_text())
+    source_file=metadata['symbols'][0]['filename']
+    svg=(original/source_file).read_text()
+    updated=edit(svg)
+    assert updated!=svg
+    (folder/source_file).write_text(updated)
+    (folder/'Contents.json').write_text(json.dumps(metadata))
+    ET.fromstring(updated)
+
+def tint_primary(svg):
+    assert 'multicolor-0:custom' in svg
+    changed=svg.replace('multicolor-0:custom','multicolor-0:tintColor')
+    assert 'multicolor-1:custom' in changed and 'multicolor-2:custom' in changed
+    return changed
+
+variant('cc_wifi_on','cc_test_wifi_tint_on',tint_primary)
+for state in ['on','off']:
+    for scale in [85,75]:
+        variant('cc_wifi_'+state, f'cc_test_wifi_{scale}_{state}', lambda svg: reduced(svg,scale/100))
+print('Validated 5 isolated Wi-Fi experiment assets; original 37 assets remain unchanged')
