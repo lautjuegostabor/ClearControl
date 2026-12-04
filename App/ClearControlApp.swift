@@ -2,8 +2,25 @@ import SwiftUI
 import UserNotifications
 import WidgetKit
 
+// Foreground delivery must reach Notification Center too; keep all other
+// foreground notifications at their existing default presentation behavior.
+private final class AppearanceNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = AppearanceNotificationDelegate()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let request = notification.request
+        if request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia" {
+            return [.list]
+        }
+        return []
+    }
+}
+
 @main @MainActor struct ClearControlApp: App {
-    init() { ClearSignSetup.purgeAbandonedSetup(); ClearSign.shared.register() }
+    init() {
+        UNUserNotificationCenter.current().delegate = AppearanceNotificationDelegate.shared
+        ClearSignSetup.purgeAbandonedSetup()
+        ClearSign.shared.register()
+    }
     var body: some Scene { WindowGroup { SetupView() } }
 }
 @MainActor
