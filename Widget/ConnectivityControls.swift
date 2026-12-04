@@ -186,31 +186,27 @@ struct SystemControlsB: WidgetBundle {
 private struct WiFiAppearanceTest {
     let index: Int
     private var name: String {
-        ["B · Azul original", "C · Azul automático", "D · Capa azul", "E · Tamaño -15%", "F · Tamaño -25%", "G · imageScale small"][index - 1]
+        ["A · Tamaño 80%", "B · Tamaño 65%", "C · Tamaño 50%", "D · Menta", "E · Lavanda", "F · Rosa"][index - 1]
+    }
+    private var pastel: Color {
+        switch index {
+        case 4: return Color(red: 0.49, green: 0.79, blue: 0.67)
+        case 5: return Color(red: 0.70, green: 0.60, blue: 0.88)
+        case 6: return Color(red: 0.90, green: 0.59, blue: 0.70)
+        default: return Color(red: 0.49, green: 0.71, blue: 0.91)
+        }
     }
     private func asset(_ enabled: Bool) -> String {
         let suffix = enabled ? "on" : "off"
-        if index == 3 && enabled { return "cc_test_wifi_tint_on" }
-        if index == 4 { return "cc_test_wifi_85_" + suffix }
-        if index == 5 { return "cc_test_wifi_75_" + suffix }
+        if index <= 3 {
+            return "cc_pastel_wifi_" + String([80, 65, 50][index - 1]) + "_" + suffix
+        }
         return "cc_wifi_" + suffix
     }
-    @ViewBuilder private func glyph(_ enabled: Bool) -> some View {
-        let image = Image(asset(enabled))
-        switch index {
-        case 2:
-            image
-        case 3:
-            if enabled {
-                image.symbolRenderingMode(.multicolor)
-            } else {
-                image.renderingMode(.original).symbolRenderingMode(.multicolor)
-            }
-        case 6:
-            image.renderingMode(.original).symbolRenderingMode(.multicolor).imageScale(.small)
-        default:
-            image.renderingMode(.original).symbolRenderingMode(.multicolor)
-        }
+    private func glyph(_ enabled: Bool) -> some View {
+        Image(asset(enabled))
+            .renderingMode(.original)
+            .symbolRenderingMode(.multicolor)
     }
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.clearcontrol.app.test.wifi.\(index)", provider: NativeValueProvider(id: "wifi")) { snapshot in
@@ -221,7 +217,7 @@ private struct WiFiAppearanceTest {
                     glyph(enabled)
                 }
             }
-            .tint(index <= 3 ? .blue : .black)
+            .tint(pastel)
         }
         .displayName(LocalizedStringResource(stringLiteral: name))
         .description("Prueba de apariencia del símbolo Wi-Fi. Usa la acción Wi-Fi existente.")
