@@ -3,7 +3,7 @@ import UserNotifications
 import WidgetKit
 
 @main @MainActor struct ClearControlApp: App {
-    init() { ClearSign.shared.register() }
+    init() { ClearSignSetup.purgeAbandonedSetup(); ClearSign.shared.register() }
     var body: some Scene { WindowGroup { SetupView() } }
 }
 struct SetupView: View {
@@ -33,7 +33,7 @@ struct SetupView: View {
                         }
                     }
                     Text("Para los códigos lector_qr y qr: Abrir app → Lector de códigos, o Escanear código QR/de barras. Para silencio_on/off: Establecer modo silencio (no Ajustar volumen). Para chatgpt: Abrir app → ChatGPT. Para brillo_min: Ajustar brillo al 0 %.")
-                    Text("Rotar pantalla: permitir rotación al activar; bloqueo de orientación al desactivar. AirDrop: Todos durante 10 minutos / Recepción desactivada.")
+                    Text("Bloquear rotación: conserva la acción de orientación existente en Atajos. AirDrop: Todos durante 10 minutos / Recepción desactivada.")
                     Text("Para lector_qr y qr: ejecutá Finalizar solicitud ClearControl con el mensaje y subtítulo ANTES de abrir el lector; el control devuelve inmediatamente. Para los demás códigos, la confirmación sigue siendo opcional.")
                 }
                 Section("Batería") {
@@ -41,6 +41,7 @@ struct SetupView: View {
                     Text("El modo de bajo consumo se consulta directamente. La entrega del evento y la actualización visual dependen de iOS.")
                 }
                 Section("Firma automática") {
+                    ClearSignSetupPanel()
                     SigningPanel()
                 }
                 Section("Actualización") {
