@@ -69,10 +69,28 @@ def reduced(svg, factor):
     symbols=next(e for e in tree.iter() if e.attrib.get('id')=='Symbols')
     guides=next(e for e in tree.iter() if e.attrib.get('id')=='Guides')
     before=ET.tostring(guides)
+    # SwiftDraw can emit paths directly in Symbols or within variant groups.
+    # Locate path-bearing masters by their actual XML structure, not a fixed nesting.
+    def local(e): return e.tag.split('}')[-1] if isinstance(e.tag,str) else ''
+    def path_nodes(e): return [p for p in e.iter() if local(p)=='path' and 'd' in p.attrib]
+    def groups(e):
+        direct=[p for p in e if local(p)=='path' and 'd' in p.attrib]
+        if direct:
+            yield direct
+        for child in e:
+            if local(child) == 'g':
+                yield from groups(child)
+    batches=list(groups(symbols))
+    # In single-master exports, colored paths may instead be stored in a
+    # referenced definition. Group annotated paths by their immediate parent.
+    if not batches:
+        batches=[]
+        for parent in tree.iter():
+            selected=[p for p in parent if local(p)=='path' and 'd' in p.attrib and 'multicolor-' in p.attrib.get('class','')]
+            if selected: batches.append(selected)
+    assert batches, [(local(e),e.attrib.get('id'),len(path_nodes(e))) for e in symbols]
     masters=0
-    for master in symbols:
-        paths=list(master.iter('{*}path'))
-        if not paths: continue
+    for paths in batches:
         assert all('transform' not in p.attrib for p in paths), 'Unexpected path transform'
         data=[coordinates(p.attrib['d']) for p in paths]
         xs=[v for points in data for _,axis,v in points if axis==0]
@@ -89,7 +107,8 @@ def reduced(svg, factor):
             chunks.append(old[end:])
             p.set('d',''.join(chunks))
         masters+=1
-    assert masters>=1 and ET.tostring(guides)==before
+    assert masters>=1, 'No master scaled'
+    assert ET.tostring(guides)==before, 'Guide geometry changed'
     return ET.tostring(tree,encoding='unicode')
 
 def variant(source_name,target_name,edit):
@@ -107,7 +126,9 @@ def variant(source_name,target_name,edit):
 
 def tint_primary(svg):
     assert 'multicolor-0:custom' in svg
-    changed=svg.replace('multicolor-0:custom','multicolor-0:tintColor')
+    # Explicit blue primary layer; avoids relying on an unverified annotation.
+    changed=re.sub(r'(\.multicolor-0:custom\s*\{[^}]*?fill\s*:\s*)#[0-9a-fA-F]{6}',r'\g<1>#007AFF',svg)
+    assert changed!=svg, 'Missing primary fill'
     assert 'multicolor-1:custom' in changed and 'multicolor-2:custom' in changed
     return changed
 
