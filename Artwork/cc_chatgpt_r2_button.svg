@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<style>.monochrome-0 { fill:#000000; } .multicolor-0:custom { fill:#666666; } .hierarchical-0:secondary { fill:#000000; }
+.monochrome-1 { fill:#000000; } .multicolor-1:custom { fill:#FFFFFF; } .hierarchical-1:primary { fill:#000000; }
+.monochrome-2 { fill:#000000; } .multicolor-2:custom { fill:#B3B3B3; } .hierarchical-2:primary { fill:#000000; }</style>
+<path class="monochrome-0 multicolor-0:custom hierarchical-0:secondary" fill="#666666" fill-rule="nonzero" d="M52,84 L44,84 C32.956,84 24,75.044 24,64 L24,48 C24,43.58 27.58,40 32,40 L64,40 C68.42,40 72,43.58 72,48 L72,64 C72,75.044 63.044,84 52,84 Z"/>
+<path class="monochrome-1 multicolor-1:custom hierarchical-1:primary" fill="#FFFFFF" fill-rule="nonzero" d="M68,40 L28,40 C25.792,40 24,38.208 24,36 L24,32 C24,18.744 34.744,8 48,8 C61.256,8 72,18.744 72,32 L72,36 C72,38.208 70.208,40 68,40 Z M24,80.368 L24,46 C24,42.684 21.316,40 18,40 C14.684,40 12,42.684 12,46 L12,80.368 C9.676,81.196 8,83.392 8,86 C8,89.316 10.684,92 14,92 L22,92 C25.316,92 28,89.316 28,86 C28,83.392 26.324,81.192 24,80.368 Z M84,80.368 L84,46 C84,42.684 81.316,40 78,40 C74.684,40 72,42.684 72,46 L72,80.368 C69.676,81.196 68,83.392 68,86 C68,89.316 70.684,92 74,92 L82,92 C85.316,92 88,89.316 88,86 C88,83.392 86.324,81.192 84,80.368 Z M58,48 L38,48 C34.684,48 32,50.684 32,54 C32,57.316 34.684,60 38,60 L58,60 C61.316,60 64,57.316 64,54 C64,50.684 61.316,48 58,48 Z"/>
+<path class="monochrome-2 multicolor-2:custom hierarchical-2:primary" fill="#B3B3B3" fill-rule="nonzero" d="M60,26 C60,29.314 57.314,32 54,32 C50.686,32 48,29.314 48,26 C48,22.686 50.686,20 54,20 C57.314,20 60,22.686 60,26 Z"/>
+</svg>

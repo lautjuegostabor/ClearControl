@@ -1,0 +1,39 @@
+import json, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
+root=pathlib.Path(__file__).resolve().parents[1]
+app=root/'App'
+assets=app/'DesignAssets.xcassets'
+assets.mkdir(exist_ok=True)
+info={'author':'xcode','version':1}
+(assets/'Contents.json').write_text(json.dumps({'info':info}))
+icon=assets/'AppIcon.appiconset'
+icon.mkdir(exist_ok=True)
+subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','1024x1024','--output',str(icon/'icon.png')],check=True)
+(icon/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'icon.png','idiom':'universal','platform':'ios','size':'1024x1024'}]}))
+brand=assets/'BrandMark.imageset'
+brand.mkdir(exist_ok=True)
+subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','144x144','--output',str(brand/'mark.png')],check=True)
+(brand/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'mark.png','idiom':'universal'}]}))
+controls=json.loads((root/'controls.json').read_text())
+ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy']
+by_id={c['id']:c for c in controls}
+for mode in ['pastel','negro']:
+    width=1200;height=1200
+    chunks=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">']
+    for i,id in enumerate(ids):
+        cx=120+(i%5)*240;cy=120+(i//5)*240
+        c=by_id['ahorro' if id=='charging' else id]
+        spec=c['charging'] if id=='charging' else (c['on'] or c['off'])
+        dark=id in ('lector_qr','chatgpt','brillo_min','chatgpt_r2','refresh_stark','refresh_fantasy')
+        chunks.append(f'<circle cx="{cx}" cy="{cy}" r="102" fill="{("#3D3D41" if dark else "#F3F3F5")}"/>')
+        chunks.append(f'<g transform="translate({cx-56} {cy-56}) scale(1.1666667)">')
+        for p in ET.parse(root/spec['file']).getroot().findall('{*}path'):
+            fill=p.attrib['fill'].upper()
+            if mode=='negro' and not dark and id not in ('wifi','avion','oscuro','qr'):
+                fill={'#E4CD92':'#A6A6A6','#A9CBE5':'#A6A6A6','#A7CCB5':'#A6A6A6','#E3B0B4':'#A6A6A6','#72A9D6':'#202020','#6CAF86':'#202020','#CBA14D':'#202020','#D58188':'#202020'}.get(fill,fill)
+            chunks.append(f'<path d="{p.attrib["d"]}" fill="{fill}" fill-rule="nonzero"/>')
+        chunks.append('</g>')
+    chunks.append('</svg>')
+    with tempfile.TemporaryDirectory() as tmp:
+        src=pathlib.Path(tmp)/'preview.svg';src.write_text(''.join(chunks))
+        subprocess.run(['swiftdraw',str(src),'--format','png','--size','1200x1200','--output',str(app/f'preview-{mode}.png')],check=True)
+print('Generated AppIcon, BrandMark and two full updated 1200px previews.')

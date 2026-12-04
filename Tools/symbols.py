@@ -5,9 +5,9 @@ assets.mkdir(exist_ok=True)
 info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
 controls=json.loads((root/'controls.json').read_text())
-assert len(controls)==20 and len({x['id'] for x in controls})==20
+assert len(controls)==23 and len({x['id'] for x in controls})==23
 expected={s['asset']:s for c in controls for s in [c.get('on'),c.get('off'),c.get('charging')] if s}
-assert len(expected)==37
+assert len(expected)==40
 import tempfile
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 
@@ -120,4 +120,4 @@ def make_anchored(name,spec,scale):
 
 for name,spec in expected.items():
     make_anchored(name,spec,88)
-print('Validated 37 anchored symbol assets; original source SVGs untouched')
+print('Validated 40 anchored symbol assets; original source SVGs untouched')

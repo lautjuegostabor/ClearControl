@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<style>.monochrome-0 { fill:#000000; } .multicolor-0:custom { fill:#666666; } .hierarchical-0:secondary { fill:#000000; }
+.monochrome-1 { fill:#000000; } .multicolor-1:custom { fill:#FFFFFF; } .hierarchical-1:primary { fill:#000000; }</style>
+<path class="monochrome-0 multicolor-0:custom hierarchical-0:secondary" fill="#666666" fill-rule="nonzero" d="M29,87 L26,87 L24,85 L4,27 L4,25 L5,23 L7,22 L14,21 L15,19 L9,16 L8,14 L8,12 L9,12 L17,12 L21,11 L30,8 L36,8 L47,11 L56,15 L58,17 L63,23 L72,25 L81,28 L84,27 L89,27 L92,29 L92,33 L91,35 L89,38 L86,40 L81,50 L78,53 L74,55 L73,60 L70,65 L66,67 L62,67 L57,62 L55,60 L51,60 L48,61 L45,63 L42,68 L39,79 L37,80 L36,79 L34,74 L32,78 L31,84 L30,86 Z"/>
+<path class="monochrome-1 multicolor-1:custom hierarchical-1:primary" fill="#FFFFFF" fill-rule="nonzero" d="M54,28 L45,24 L44,22 L44,21 L45,20 L54,20 L56,21 L56,26 Z M86,39 L84,39 L82,35 L80,31 L80,29 L83,28 L86,28 L90,29 L91,30 L91,32 L90,35 Z M74,54 L70,49 L65,51 L63,52 L60,50 L58,46 L56,46 L53,47 L50,47 L48,45 L48,42 L50,40 L59,36 L61,36 L63,37 L65,42 L66,42 L71,40 L73,40 L75,42 L80,49 L78,52 Z"/>
+</svg>

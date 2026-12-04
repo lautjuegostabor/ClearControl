@@ -227,3 +227,113 @@ pub unsafe extern "C" fn clearsign_refresh(dir:*const c_char,data:*const u8,len:
 }
 #[no_mangle]
 pub unsafe extern "C" fn clearsign_free(value:*mut c_char){if !value.is_null(){drop(CString::from_raw(value));}}
+
+// Read-only diagnostic entry point. Reuses the authorized pairing, never the Apple account.
+fn diagnostic_find_bool(v: &Value, key: &str, out: &mut Vec<bool>) {
+    match v {
+        Value::Dictionary(d) => {
+            if let Some(b)=d.get(key).and_then(Value::as_boolean) { out.push(b); }
+            for (_,v) in d { diagnostic_find_bool(v,key,out); }
+        },
+        Value::Array(a) => for v in a { diagnostic_find_bool(v,key,out); },
+        _ => {}
+    }
+}
+async fn diagnostic_core(session:&Session, feature:&str, input:device::xpc::Xpc)->Result<Value,String>{
+    use device::xpc::{RemoteXpc,Xpc};
+    let name="com.apple.coredevice.deviceinfo";
+    let conn=session.connect(&[name]).await?;
+    let mut x=RemoteXpc::connect(conn).await?;
+    let msg=Xpc::Dict(vec![
+        ("CoreDevice.CoreDeviceDDIProtocolVersion".into(),Xpc::Int(2)),
+        ("CoreDevice.coreDeviceVersion".into(),Xpc::Dict(vec![
+            ("components".into(),Xpc::Array(vec![Xpc::Uint(629),Xpc::Uint(3)])),
+            ("originalComponentsCount".into(),Xpc::Int(2)),
+            ("stringValue".into(),Xpc::String("629.3".into()))
+        ])),
+        ("CoreDevice.deviceIdentifier".into(),Xpc::String(uuid::Uuid::new_v4().to_string())),
+        ("CoreDevice.input".into(),input),
+        ("CoreDevice.invocationIdentifier".into(),Xpc::String(uuid::Uuid::new_v4().to_string())),
+        ("CoreDevice.featureIdentifier".into(),Xpc::String(feature.into())),
+        ("CoreDevice.action".into(),Xpc::Dict(vec![]))
+    ]);
+    x.send(&msg,true).await?;
+    let v=x.recv().await?.to_plist();
+    let d=v.as_dictionary().ok_or("invalid_reply")?;
+    d.get("CoreDevice.output").cloned().ok_or_else(|| {
+        let code=d.get("CoreDevice.error").and_then(Value::as_dictionary).and_then(|e|e.get("code")).and_then(Value::as_signed_integer);
+        code.map(|x|format!("coredevice_error_{x}")).unwrap_or("no_output".into())
+    })
+}
+async fn diagnostic_ringer(session:&Session)->Result<Value,String>{
+    use device::xpc::{RemoteXpc,Xpc};
+    let name="com.apple.springboard.ringerstate";
+    let conn=session.connect(&["com.apple.mobile.notification_proxy.remote"]).await?;
+    let mut x=RemoteXpc::connect(conn).await?;
+    x.send(&Xpc::Dict(vec![
+        ("Command".into(),Xpc::String("GetNotificationState".into())),
+        ("Name".into(),Xpc::String(name.into()))
+    ]),true).await?;
+    loop {
+        let v=x.recv().await?.to_plist();
+        if let Some(d)=v.as_dictionary() {
+            if d.get("Command").and_then(Value::as_string)==Some("RelayNotificationState") &&
+               d.get("Name").and_then(Value::as_string)==Some(name) {
+                let status=d.get("Status").and_then(Value::as_signed_integer).unwrap_or(0);
+                if status!=0 {return Err(format!("notify_status_{status}"));}
+                return d.get("State").filter(|v|matches!(v,Value::Integer(_))).cloned().ok_or("missing_state".into());
+            }
+        }
+    }
+}
+async fn diagnostic_remote()->Result<serde_json::Value,String>{
+    use device::xpc::Xpc;
+    let record=std::fs::read(state::path("pairing.plist")).ok().and_then(|x|PairingRecord::from_bytes(&x)).ok_or("pairing_missing")?;
+    let session=tokio::time::timeout(Duration::from_secs(12),Session::open(&record)).await.map_err(|_|"pairing_timeout")?.map_err(|_|"vpn_or_pairing_unavailable")?;
+    if record.peer.udid!=session.udid {return Err("device_mismatch".into());}
+    let has_core=session.services.contains_key("com.apple.coredevice.deviceinfo");
+    let has_notify=session.services.contains_key("com.apple.mobile.notification_proxy.remote");
+    let (rotation,airplane,ringer)=tokio::join!(
+        tokio::time::timeout(Duration::from_secs(4),diagnostic_core(&session,"com.apple.coredevice.feature.getdisplayinfo",Xpc::Dict(vec![]))),
+        tokio::time::timeout(Duration::from_secs(4),diagnostic_core(&session,"com.apple.coredevice.feature.querymobilegestalt",Xpc::Dict(vec![("keys".into(),Xpc::Array(vec![Xpc::String("AirplaneMode".into())]))]))),
+        tokio::time::timeout(Duration::from_secs(4),diagnostic_ringer(&session))
+    );
+    fn state_result(v:Result<Result<Value,String>,tokio::time::error::Elapsed>,key:&str,advertised:bool)->serde_json::Value{
+        if !advertised{return json!({"status":"service_missing"});}
+        match v {
+            Ok(Ok(v))=>{
+                let mut found=Vec::new();diagnostic_find_bool(&v,key,&mut found);
+                if !found.is_empty() && found.iter().all(|x|*x==found[0]) {
+                    json!({"status":"candidate","value":found[0]})
+                }else{json!({"status":"field_missing_or_ambiguous"})}
+            },
+            Ok(Err(e))=>json!({"status":if e.starts_with("coredevice_error_"){e}else{"query_failed".into()}}),
+            Err(_)=>json!({"status":"timeout"})
+        }
+    }
+    let r=if !has_notify{json!({"status":"service_missing"})}else{match ringer {
+        Ok(Ok(Value::Integer(n)))=>json!({"status":"raw_unvalidated","raw":n.as_signed().map(|x|x.to_string()).or_else(||n.as_unsigned().map(|x|x.to_string()))}),
+        Ok(Ok(_))=>json!({"status":"invalid_reply"}),
+        Ok(Err(e))=>json!({"status":if e.starts_with("notify_status_"){e}else{"query_failed".into()}}),
+        Err(_)=>json!({"status":"timeout"})
+    }};
+    Ok(json!({"connection":"authenticated","rotation":state_result(rotation,"currentDeviceOrientationLocked",has_core),
+              "airplane":state_result(airplane,"AirplaneMode",has_core),"ringer":r}))
+}
+#[no_mangle]
+pub unsafe extern "C" fn clearcontrol_diagnose_states(dir:*const c_char)->*mut c_char{
+    let result=std::panic::catch_unwind(||->Result<serde_json::Value,String>{
+        if dir.is_null(){return Err("input_invalid".into());}
+        let path=CStr::from_ptr(dir).to_str().map_err(|_|"input_invalid")?;
+        if !Path::new(path).is_absolute(){return Err("input_invalid".into());}
+        let _guard=LOCK.try_lock().map_err(|_|"engine_busy")?;
+        struct RestoreHome(Option<std::ffi::OsString>);
+        impl Drop for RestoreHome {fn drop(&mut self){match self.0.take(){Some(v)=>std::env::set_var("BARISTORE_HOME",v),None=>std::env::remove_var("BARISTORE_HOME")}}}
+        let _home=RestoreHome(std::env::var_os("BARISTORE_HOME"));
+        std::env::set_var("BARISTORE_HOME",path);
+        let rt=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|_|"engine_unavailable")?;
+        let r=rt.block_on(diagnostic_remote());rt.shutdown_timeout(Duration::from_secs(1));r
+    }).unwrap_or(Err("engine_unavailable".into()));
+    let response=result.unwrap_or_else(|code|json!({"connection":code}));
+    CString::new(response.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}

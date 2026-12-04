@@ -9,7 +9,8 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     static let shared = AppearanceNotificationDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
-        if request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia" {
+        if (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
+           (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") {
             return [.list]
         }
         return []
@@ -20,6 +21,7 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     init() {
         UNUserNotificationCenter.current().delegate = AppearanceNotificationDelegate.shared
         ClearSignSetup.purgeAbandonedSetup()
+        PairingStateDiagnostic.purgeAbandoned()
         ClearSign.shared.register()
     }
     var body: some Scene { WindowGroup { SetupView() } }
@@ -42,23 +44,28 @@ struct SetupView: View {
 
     private enum Page: String, Hashable { case design, controls, signature, help }
     @Environment(\.colorScheme) private var colorScheme
-    private var background: Color { colorScheme == .dark ? Color(red: 0.10, green: 0.11, blue: 0.13) : Color(red: 0.96, green: 0.94, blue: 0.92) }
-    private var surface: Color { colorScheme == .dark ? Color(red: 0.16, green: 0.17, blue: 0.19) : Color(red: 0.99, green: 0.98, blue: 0.97) }
-    private let pink = Color(red: 0.94, green: 0.80, blue: 0.82)
-    private let blue = Color(red: 0.79, green: 0.85, blue: 0.96)
-    private let yellow = Color(red: 0.96, green: 0.89, blue: 0.70)
-    private let mint = Color(red: 0.77, green: 0.89, blue: 0.83)
+    @Environment(\.displayScale) private var displayScale
+    private var background: Color { colorScheme == .dark ? Color(white: 0.07) : Color(white: 0.96) }
+    private var surface: Color { colorScheme == .dark ? Color(white: 0.14) : .white }
+    private var ink: Color { colorScheme == .dark ? .white : Color(white: 0.07) }
+    private var inverseInk: Color { colorScheme == .dark ? Color(white: 0.07) : .white }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    header("ClearControl", "クリアコントロール", image: "header-home")
-                    VStack(spacing: 10) {
-                        link(.design, "Diseño", "デザイン", "paintpalette.fill", pink)
-                        link(.controls, "Controles y atajos", "操作とショートカット", "slider.horizontal.3", blue)
-                        link(.signature, "Firma", "署名", "signature", yellow)
-                        link(.help, "Ayuda", "ヘルプ", "questionmark.circle.fill", mint)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("ClearControl.").font(.system(size: 34, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36)
+                    }
+                    editorialCard("Tu iPhone,\na tu manera.", subtitle: "PERSONALIZACIÓN", image: "header-home")
+                    Text("Explorar").font(.headline)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        link(.design, "Diseño", "paintpalette", false, "Packs y estilos")
+                        link(.controls, "Controles y atajos", "slider.horizontal.3", true, "Tus acciones")
+                        link(.signature, "Firma", "shield.checkered", true, "ClearSign")
+                        link(.help, "Ayuda", "questionmark.circle", false, "Configuración")
                     }
                     Text("Versión " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
                         .font(.caption).foregroundStyle(.secondary)
@@ -75,7 +82,8 @@ struct SetupView: View {
                 }
             }
         }
-        .font(.system(.body, design: .rounded))
+        .font(.system(.body, design: .default))
+        .tint(ink)
         .task { await readPermission() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -88,36 +96,52 @@ struct SetupView: View {
         }
     }
 
-    private func header(_ name: String, _ japanese: String, image: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let image, let url = Bundle.main.url(forResource: image, withExtension: "jpg"),
-               let picture = UIImage(contentsOfFile: url.path) {
-                GeometryReader { g in
-                    Image(uiImage: picture).resizable().scaledToFill()
-                        .frame(width: g.size.width, height: g.size.height).clipped()
-                }.frame(height: 218).clipShape(RoundedRectangle(cornerRadius: 22))
-                    .accessibilityHidden(true)
-            }
-            Text(name).font(.system(size: 33, weight: .semibold, design: .rounded))
-                .accessibilityAddTraits(.isHeader)
-            Text(japanese).font(.subheadline).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+    private func header(_ name: String) -> some View {
+        Text(name + ".").font(.system(size: 35, weight: .bold))
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func link(_ page: Page, _ title: String, _ subtitle: String, _ symbol: String, _ color: Color) -> some View {
-        NavigationLink(value: page) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Color(red: 0.18, green: 0.22, blue: 0.27))
-                    .frame(width: 48, height: 48)
-                    .background(color, in: RoundedRectangle(cornerRadius: 15))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline).foregroundStyle(.primary)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+    // The JPEG is bundled byte-for-byte. Keep the displayed image at or below
+    // its native pixel density instead of magnifying a portrait to screen width.
+    private func editorialCard(_ title: String, subtitle: String, image: String) -> some View {
+        GeometryReader { g in
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text(subtitle).font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(.white.opacity(0.72))
+                    Text(title).font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+                if let url = Bundle.main.url(forResource: image, withExtension: "jpg"),
+                   let picture = UIImage(contentsOfFile: url.path) {
+                    let width = min(g.size.width * 0.51, picture.size.width / max(displayScale, 1))
+                    Image(uiImage: picture).resizable().interpolation(.high).scaledToFill()
+                        .frame(width: width, height: g.size.height).clipped()
+                        .accessibilityHidden(true)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            }.padding(13).background(surface, in: RoundedRectangle(cornerRadius: 20))
+            }
+            .background(Color(white: 0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 21))
+        }.frame(height: 188)
+    }
+
+    private func link(_ page: Page, _ title: String, _ symbol: String, _ dark: Bool, _ subtitle: String) -> some View {
+        NavigationLink(value: page) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Image(systemName: symbol).font(.system(size: 24, weight: .medium))
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                }
+                Spacer(minLength: 4)
+                Text(title).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(subtitle).font(.caption).opacity(0.68)
+            }.foregroundStyle(dark ? Color.white : ink)
+                .frame(maxWidth: .infinity, minHeight: 126, alignment: .leading)
+                .padding(16)
+                .background(dark ? Color(white: 0.10) : surface, in: RoundedRectangle(cornerRadius: 20))
         }.buttonStyle(.plain)
     }
 
@@ -133,64 +157,64 @@ struct SetupView: View {
                 if busy { ProgressView().controlSize(.small) } else { Image(systemName: symbol) }
                 Text(title).fontWeight(.medium)
                 Spacer()
-            }.frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.borderless).disabled(busy)
+            }.padding(.horizontal, 14).frame(minHeight: 44).foregroundStyle(inverseInk)
+                .background(ink, in: RoundedRectangle(cornerRadius: 12))
+        }.buttonStyle(.plain).disabled(busy).opacity(busy ? 0.65 : 1)
     }
 
     private var designPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header("Diseño", "デザイン")
-                panel {
-                    Text("Apariencia").font(.headline)
-                    Picker("Tinte", selection: $appearance) {
-                        ForEach(AppearanceMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
-                    }.pickerStyle(.segmented)
-                        .disabled(appearanceBusy)
-                        .onChange(of: appearance) { _, mode in
-                            if mode != AppearancePreference.saved { applyAppearance(mode) }
-                        }
-                    if appearanceBusy { ProgressView("Aplicando…").controlSize(.small) }
-                    if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.footnote).foregroundStyle(.secondary) }
-                    Text("Modifica el tinte de los controles activos; no cambia sus tamaños.").font(.caption).foregroundStyle(.secondary)
+                header("Diseño")
+                editorialCard("Elegí tu estilo.", subtitle: "COLECCIÓN PLUMPY", image: "header-controls")
+                HStack {
+                    Text("Colecciones").font(.headline)
+                    Spacer()
+                    Text("02 estilos").font(.caption).foregroundStyle(.secondary)
                 }
-                panel {
-                    Text("Vista previa").font(.headline)
-                    if let url = Bundle.main.url(forResource: appearance == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
-                       let image = UIImage(contentsOfFile: url.path) {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .frame(maxWidth: .infinity)
-                            .accessibilityLabel("Vista previa de los controles en modo " + appearance.title)
-                    } else {
-                        Label("Vista previa no disponible", systemImage: "exclamationmark.circle")
-                            .foregroundStyle(.secondary)
-                    }
-                    Text("Referencia visual de los símbolos; iOS controla el tinte final en el Centro de Control.").font(.caption).foregroundStyle(.secondary)
+                ForEach(AppearanceMode.allCases, id: \.self) { mode in
+                    Button {
+                        appearance = mode
+                        appearanceStatus = ""
+                    } label: {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
+                               let picture = UIImage(contentsOfFile: url.path) {
+                                Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
+                                    .frame(maxWidth: .infinity).frame(height: 172)
+                                    .accessibilityLabel("Colección " + mode.title)
+                            }
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(mode.title).font(.headline)
+                                    Text(mode == .pastel ? "Colores suaves" : "Monocromático").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: appearance == mode ? "checkmark.circle.fill" : "circle").font(.title2)
+                            }
+                        }.foregroundStyle(ink).padding(16).frame(maxWidth: .infinity)
+                         .background(surface, in: RoundedRectangle(cornerRadius: 20))
+                         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(appearance == mode ? ink : .clear, lineWidth: 1.4) }
+                    }.buttonStyle(.plain).disabled(appearanceBusy)
                 }
-                panel {
-                    Text("Packs").font(.headline)
-                    HStack {
-                        Image(systemName: "square.grid.2x2.fill").foregroundStyle(.secondary)
-                        Text("Plumpy")
-                        Spacer()
-                        Label("Actual", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                action("Aplicar diseño " + appearance.title, symbol: "checkmark", busy: appearanceBusy) { applyAppearance(appearance) }
+                if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.footnote).foregroundStyle(.secondary) }
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
+        .onAppear { appearance = AppearancePreference.saved }
     }
 
     private var groups: [(String, [String])] {
         [("Conectividad", ["avion","airdrop","wifi","datos","bluetooth","hotspot","vpn"]),
          ("Pantalla", ["rotacion","nocturna","punto_blanco","oscuro"]),
          ("Sistema", ["ahorro","linterna","silencio","no_molestar"]),
-         ("Acciones rápidas", ["lector_qr","qr","chatgpt","brillo_min"])]
+         ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","brillo_min","refresh_stark","refresh_fantasy"])]
     }
 
     private var controlsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header("Controles y atajos", "操作とショートカット", image: "header-controls")
+                header("Controles y atajos")
                 panel {
                     action("Recargar controles", symbol: "arrow.clockwise.circle") {
                         ControlCenter.shared.reloadAllControls()
@@ -198,6 +222,12 @@ struct SetupView: View {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     }
                     if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
+                    NavigationLink {
+                        GlobalDiagnosticView()
+                    } label: {
+                        Label("Actualizar estados y diagnóstico", systemImage: "stethoscope")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                 }
                 ForEach(groups, id: \.0) { group in
                     panel {
@@ -224,11 +254,11 @@ struct SetupView: View {
     private func controlDetail(_ spec: ControlSpec) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header(spec.name, japaneseName(spec.id))
+                header(spec.name)
                 panel {
                     Text(spec.isToggle ? "Interruptor" : "Acción rápida").font(.headline)
                     Text(description(spec)).font(.subheadline)
-                    Text("Códigos de Atajos").font(.headline)
+                    if !spec.requestTokens.isEmpty { Text("Códigos de Atajos").font(.headline) }
                     ForEach(spec.requestTokens, id: \.self) { token in
                         HStack {
                             Text(token).font(.system(.body, design: .monospaced)).textSelection(.enabled)
@@ -243,35 +273,15 @@ struct SetupView: View {
                             }.buttonStyle(.borderless)
                         }
                     }
-                    Text(spec.usesLegacyAlternation ? "Conservá la acción de alternar de tu automatización actual." : "Conservá los códigos y acciones existentes. Los sufijos _on y _off requieren activar o desactivar explícitamente.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if spec.id.hasPrefix("refresh_") {
+                        Text("No requiere otro atajo. Consulta las fuentes disponibles y conserva los estados sin verificar.").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(spec.usesLegacyAlternation ? "Conservá la acción de alternar de tu automatización actual." : "Conservá los códigos y acciones existentes. Los sufijos _on y _off requieren activar o desactivar explícitamente.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func japaneseName(_ id: String) -> String {
-        switch id {
-        case "avion": return "機内モード"
-        case "airdrop": return "受信設定"
-        case "wifi": return "ワイファイ"
-        case "datos": return "モバイルデータ"
-        case "bluetooth": return "ブルートゥース"
-        case "hotspot": return "インターネット共有"
-        case "vpn": return "仮想プライベートネットワーク"
-        case "linterna": return "懐中電灯"
-        case "rotacion": return "画面の回転ロック"
-        case "ahorro": return "低電力モード"
-        case "nocturna": return "ナイトシフト"
-        case "punto_blanco": return "ホワイトポイント"
-        case "oscuro": return "ダークモード"
-        case "silencio": return "消音モード"
-        case "no_molestar": return "おやすみモード"
-        case "qr", "lector_qr": return "コード読み取り"
-        case "brillo_min": return "最小の明るさ"
-        case "chatgpt": return "チャットGPT"
-        default: return "操作"
-        }
     }
 
     private func description(_ spec: ControlSpec) -> String {
@@ -283,7 +293,8 @@ struct SetupView: View {
         case "silencio": return "Cambia el modo silencio; no modifica el volumen multimedia."
         case "qr", "lector_qr": return "Abre el lector QR. En Atajos, finalizá la solicitud antes de abrir el lector."
         case "brillo_min": return "Establece el brillo al 0 %."
-        case "chatgpt": return "Abre ChatGPT mediante la automatización."
+        case "chatgpt", "chatgpt_r2": return "Abre ChatGPT mediante la misma automatización existente."
+        case "refresh_stark", "refresh_fantasy": return "Consulta los estados disponibles sin cambiar ajustes; actualiza los controles y conserva los desconocidos."
         default: return "Cambia " + spec.name + " mediante Atajos."
         }
     }
@@ -291,7 +302,7 @@ struct SetupView: View {
     private var signaturePage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header("Firma", "署名", image: "header-signature")
+                header("Firma")
                 panel { SigningPanel() }
                 if !signing.configured {
                     panel { ClearSignSetupPanel(setup: setup) }
@@ -299,7 +310,7 @@ struct SetupView: View {
                     NavigationLink {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 16) {
-                                header("Configuración de firma", "署名設定")
+                                header("Configuración de firma")
                                 panel { ClearSignSetupPanel(setup: setup) }
                             }.padding(20)
                         }.background(background)
@@ -313,7 +324,7 @@ struct SetupView: View {
     private var helpPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header("Ayuda", "ヘルプ")
+                header("Ayuda")
                 panel {
                     Text("Permisos").font(.headline)
                     LabeledContent("Notificaciones", value: permission)
@@ -350,6 +361,7 @@ struct SetupView: View {
                         cleaning = true
                         Task { @MainActor in
                             await ConnectivityBridge.clearDeliveredRequests()
+                            await GlobalStateStore.clearMarkers()
                             helpStatus = "Limpieza solicitada a las " + Date().formatted(date: .omitted, time: .standard) + "."
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             cleaning = false

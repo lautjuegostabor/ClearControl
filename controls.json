@@ -268,9 +268,10 @@
     "on": {
       "asset": "cc_nocturna_on",
       "file": "Artwork/cc_nocturna_on.svg",
-      "source": "icons8-crescent-moon-96.png",
+      "source": "icons8-day-and-night-96.png",
       "colors": [
-        "#A6A6A6"
+        "#E4CD92",
+        "#CBA14D"
       ]
     },
     "off": {
@@ -473,6 +474,58 @@
       "colors": [
         "#A6A6A6",
         "#202020"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "chatgpt_r2",
+    "name": "ChatGPT · R2-D2",
+    "type": "button",
+    "action": "Abrir ChatGPT",
+    "on": null,
+    "off": {
+      "asset": "cc_chatgpt_r2_button",
+      "file": "Artwork/cc_chatgpt_r2_button.svg",
+      "source": "icons8-r2-d2.svg",
+      "colors": [
+        "#666666",
+        "#FFFFFF",
+        "#B3B3B3"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "refresh_stark",
+    "name": "Actualizar · House Stark",
+    "type": "button",
+    "action": "Consultar estados reales y recargar controles",
+    "on": null,
+    "off": {
+      "asset": "cc_refresh_stark_button",
+      "file": "Artwork/cc_refresh_stark_button.svg",
+      "source": "icons8-house-stark-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "refresh_fantasy",
+    "name": "Actualizar · Fantasy",
+    "type": "button",
+    "action": "Consultar estados reales y recargar controles",
+    "on": null,
+    "off": {
+      "asset": "cc_refresh_fantasy_button",
+      "file": "Artwork/cc_refresh_fantasy_button.svg",
+      "source": "icons8-fantasy-96.png",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
       ]
     },
     "symbol_scale_target": 0.81

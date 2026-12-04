@@ -1,7 +1,7 @@
 name: Build ClearControl
 on:
   push:
-    branches: [development/minimal-ui-0.5.0]
+    branches: [development/vogue-0.6.0]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
           command -v xcodegen || brew install xcodegen
           command -v swiftdraw || brew install swiftdraw
           python3 Tools/symbols.py
+          python3 Tools/design_assets.py
       - name: Audit bundled design resources and compatibility
         run: |
           set -euo pipefail
@@ -39,6 +40,8 @@ jobs:
           app=build/Build/Products/Release-iphoneos/ClearControl.app
           ext="$app/PlugIns/ClearControlExtension.appex"
           test -s "$app/ClearControl"
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
           for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
             test -s "$app/$image"
             # Xcode can optimize standalone PNG resources. Preserve approved bytes in the unsigned bundle.
@@ -51,11 +54,11 @@ jobs:
           test -s "$ext/ClearControlExtension"
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
-          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==37 and e<=a, e-a'
+          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==40 and e<=a, e-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.5.0
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 26
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.0
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 28
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
           test -s Signing/Native/libclearsign.a
@@ -73,17 +76,17 @@ jobs:
           assert [p.attrib['fill'] for p in ET.parse(w['on']['file']).getroot().findall('{*}path')]==w['on']['colors']
           PY
           nm -g "$app/ClearControl" > build/native-symbols.txt
-          for sym in clearsign_setup_pair clearsign_setup_verify clearsign_setup_auth clearsign_setup_code clearsign_refresh; do
+          for sym in clearsign_setup_pair clearsign_setup_verify clearsign_setup_auth clearsign_setup_code clearsign_refresh clearcontrol_diagnose_states; do
             grep -q "_$sym$" build/native-symbols.txt
           done
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.5.0.ipa Payload
-          unzip -t ClearControl-v0.5.0.ipa
+          zip -qry ClearControl-v0.6.0.ipa Payload
+          unzip -t ClearControl-v0.6.0.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.5.0
-          path: ClearControl-v0.5.0.ipa
+          name: ClearControl-v0.6.0
+          path: ClearControl-v0.6.0.ipa
           if-no-files-found: error

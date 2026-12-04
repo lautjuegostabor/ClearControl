@@ -14,7 +14,7 @@ private enum ControlState {
     }
     static func write(_ id: String, _ value: Bool) {
         guard id != "ahorro", id != "grabacion" else { return }
-        UserDefaults.standard.set(value, forKey: "clearcontrol.native." + id)
+        GlobalStateStore.recordAction(id, value: value)
     }
 }
 
@@ -27,6 +27,7 @@ struct NativeValueProvider: ControlValueProvider {
     let id: String
     var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
+        await GlobalStateStore.consume()
         let charging = id == "ahorro" ? await BatteryEventState.current() : false
         let appearance = await AppearancePreference.current()
         return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
@@ -45,8 +46,10 @@ struct NativeToggleIntent: SetValueIntent {
         guard id != "grabacion" else { throw BridgeError.unsupportedRecording }
         // While charging the battery symbol remains visually active; the action still toggles real low-power mode.
         let requested = id == "ahorro" ? !ProcessInfo.processInfo.isLowPowerModeEnabled : value
-        try await ConnectivityBridge.send(spec.request(requested)) { ControlState.write(id, requested) }
-        ControlCenter.shared.reloadControls(ofKind: spec.kind)
+        try await ConnectivityBridge.send(spec.request(requested)) {
+            ControlState.write(id, requested)
+            ControlCenter.shared.reloadControls(ofKind: spec.kind)
+        }
         return .result()
     }
 }
@@ -64,7 +67,7 @@ private enum ControlPalette {
         case "airdrop", "bluetooth", "vpn", "linterna": return blue
         case "datos", "hotspot": return green
         case "rotacion", "grabacion", "silencio", "no_molestar": return red
-        case "ahorro", "punto_blanco": return yellow
+        case "ahorro", "punto_blanco", "nocturna": return yellow
         default: return .black
         }
     }
@@ -80,9 +83,16 @@ private struct NativeToggle {
                 Label {
                     Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
-                    Image(snapshot.charging && id == "ahorro" ? "cc_ahorro_charging" : (enabled ? (spec.on ?? spec.off) : spec.off))
-                        .renderingMode(.original)
-                        .symbolRenderingMode(.multicolor)
+                    if id == "wifi" && enabled {
+                        Image("cc_wifi_on")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color(red: 32.0/255, green: 32.0/255, blue: 32.0/255),
+                                             Color(red: 166.0/255, green: 166.0/255, blue: 166.0/255))
+                    } else {
+                        Image(snapshot.charging && id == "ahorro" ? "cc_ahorro_charging" : (enabled ? (spec.on ?? spec.off) : spec.off))
+                            .renderingMode(.original)
+                            .symbolRenderingMode(.multicolor)
+                    }
                 }
             }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
@@ -170,6 +180,28 @@ struct RegisteredControl20: ControlWidget {
     var body: some ControlWidgetConfiguration { NativeButton(id: "qr").body }
 }
 
+@MainActor private struct RefreshControl {
+    let id: String
+    var body: some ControlWidgetConfiguration {
+        let spec = ControlSpec.spec(id)
+        return StaticControlConfiguration(kind: spec.kind) {
+            ControlWidgetButton(action: RefreshSystemStatesIntent()) {
+                Label("Actualizar", image: spec.off)
+                    .symbolRenderingMode(.multicolor)
+            }
+        }.displayName(LocalizedStringResource(stringLiteral: spec.name))
+         .description("Consulta los estados disponibles y actualiza los controles. Conserva los estados no verificados.")
+    }
+}
+struct RegisteredControl21: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeButton(id: "chatgpt_r2").body }
+}
+struct RegisteredControl22: ControlWidget {
+    var body: some ControlWidgetConfiguration { RefreshControl(id: "refresh_stark").body }
+}
+struct RegisteredControl23: ControlWidget {
+    var body: some ControlWidgetConfiguration { RefreshControl(id: "refresh_fantasy").body }
+}
 struct SystemControlsA: WidgetBundle {
     var body: some Widget {
         RegisteredControl1()
@@ -199,9 +231,18 @@ struct SystemControlsB: WidgetBundle {
     }
 }
 
+struct SystemControlsC: WidgetBundle {
+    var body: some Widget {
+        RegisteredControl21()
+        RegisteredControl22()
+        RegisteredControl23()
+    }
+}
+
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         SystemControlsA().body
         SystemControlsB().body
+        SystemControlsC().body
     }
 }

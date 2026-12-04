@@ -31,6 +31,7 @@ struct CompleteConnectivityIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         guard let kind = ControlSpec.kind(for: setting) else { throw BridgeError.invalidSetting }
         guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
+        ConnectivityBridge.acknowledge(requestID.lowercased())
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["clearcontrol." + requestID.lowercased()])
         ControlCenter.shared.reloadControls(ofKind: kind)
         return .result()
@@ -108,6 +109,11 @@ struct SetBatteryChargingIntent: AppIntent {
 
 enum ConnectivityBridge {
     static let staleAge: TimeInterval = 60
+    @MainActor private static var acknowledgements: [String: Date] = [:]
+    @MainActor static func acknowledge(_ token: String) {
+        acknowledgements = acknowledgements.filter { Date().timeIntervalSince($0.value) < staleAge }
+        acknowledgements[token] = Date()
+    }
     @MainActor static func send(_ setting: String, fast: Bool = false, onScheduled: (() -> Void)? = nil) async throws {
         guard ControlSpec.allowedTokens.contains(setting) else { throw BridgeError.invalidSetting }
         let center = UNUserNotificationCenter.current()
@@ -124,9 +130,14 @@ enum ConnectivityBridge {
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
         if fast { return }
-        do { try await Task.sleep(nanoseconds: 2_500_000_000) } catch { return }
+        // Early completion only for an actual correlated callback in this process.
+        // Cross-process callbacks still clean the exact request and reload independently.
+        let deadline = Date().addingTimeInterval(2.5)
+        while Date() < deadline {
+            if acknowledgements.removeValue(forKey: token) != nil { return }
+            do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
+        }
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
-        do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
         let delivered = await center.deliveredNotifications()
         let residual = delivered.filter {
             $0.request.identifier == identifier ||
@@ -135,7 +146,8 @@ enum ConnectivityBridge {
              Date().timeIntervalSince($0.date) > staleAge)
         }.map { $0.request.identifier }
         if !residual.isEmpty { center.removeDeliveredNotifications(withIdentifiers: residual) }
-        if let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+        // Low-power uses the real value, so check again after the grace period.
+        if setting.hasPrefix("ahorro_"), let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
     }
     @MainActor static func clearDeliveredRequests() async {
         let center = UNUserNotificationCenter.current()
