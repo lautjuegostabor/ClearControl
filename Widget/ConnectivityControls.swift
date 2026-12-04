@@ -50,14 +50,15 @@ struct NativeToggleIntent: SetValueIntent {
 }
 
 private enum ControlPalette {
-    static let blue = Color(red: 0.49, green: 0.71, blue: 0.91)
-    static let green = Color(red: 0.49, green: 0.79, blue: 0.67)
-    static let red = Color(red: 0.85, green: 0.53, blue: 0.56)
-    static let yellow = Color(red: 0.86, green: 0.74, blue: 0.45)
+    static let blue = Color(red: 0.45, green: 0.66, blue: 0.85)
+    static let green = Color(red: 0.45, green: 0.73, blue: 0.62)
+    static let red = Color(red: 0.79, green: 0.49, blue: 0.52)
+    static let yellow = Color(red: 0.80, green: 0.69, blue: 0.42)
     static func tint(_ id: String, charging: Bool) -> Color {
         if id == "ahorro" && charging { return green }
         switch id {
-        case "airdrop", "wifi", "bluetooth", "vpn", "linterna": return blue
+        case "wifi": return .black
+        case "airdrop", "bluetooth", "vpn", "linterna": return blue
         case "datos", "hotspot": return green
         case "rotacion", "grabacion", "silencio", "no_molestar": return red
         case "ahorro", "punto_blanco": return yellow
