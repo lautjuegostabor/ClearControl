@@ -2,6 +2,7 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 import UIKit
+import UserNotifications
 
 private enum ControlState {
     static func read(_ id: String) -> Bool {
@@ -27,9 +28,15 @@ struct NativeValueProvider: ControlValueProvider {
     let id: String
     var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
-        await GlobalStateStore.consume()
-        let charging = id == "ahorro" ? await BatteryEventState.current() : false
-        let appearance = await AppearancePreference.current()
+        await ProviderSnapshot.read(id)
+    }
+}
+@MainActor private enum ProviderSnapshot {
+    static func read(_ id: String) async -> ControlSnapshot {
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        GlobalStateStore.consume(delivered)
+        let charging = id == "ahorro" ? BatteryEventState.consume(delivered) : false
+        let appearance = AppearancePreference.consume(delivered)
         return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
     }
 }

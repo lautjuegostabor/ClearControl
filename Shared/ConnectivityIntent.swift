@@ -76,8 +76,12 @@ enum BatteryEventState {
     }
 
     @MainActor static func current() async -> Bool {
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        return consume(delivered)
+    }
+
+    @MainActor static func consume(_ delivered: [UNNotification]) -> Bool {
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications()
         if let event = delivered.first(where: { $0.request.identifier == marker && $0.request.content.title == title }) {
             let value = event.request.content.body == "conectado"
             UserDefaults.standard.set(value, forKey: key)

@@ -83,3 +83,31 @@ int32_t cc_candidate_airdrop(void) {
         return -1;
     } @catch (__unused NSException *e) { return -1; }
 }
+
+int32_t cc_candidate_nightshift(void) {
+    @try {
+        if (!dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness",RTLD_LAZY|RTLD_LOCAL)) return -1;
+        Class cls=NSClassFromString(@"CBBlueLightClient");
+        SEL sel=NSSelectorFromString(@"getBlueLightStatus:");
+        Method m=cls?class_getInstanceMethod(cls,sel):NULL;
+        if(!m || method_getNumberOfArguments(m)!=3) return -1;
+        char *ret=method_copyReturnType(m), *arg=method_copyArgumentType(m,2);
+        BOOL ok=ret && strcmp(ret,@encode(BOOL))==0 && arg && arg[0]=='^' && arg[1]=='{';
+        NSUInteger size=0,align=0;
+        if(ok) {
+            const char *fields=strchr(arg,'=');
+            ok=fields && ((strncmp(fields+1,"BBB",3)==0)||(strncmp(fields+1,"ccc",3)==0));
+            if(ok) NSGetSizeAndAlignment(arg+1,&size,&align);
+            ok=ok && (size==32 || size==40) && align<=8;
+        }
+        free(ret);free(arg);
+        if(!ok) return -1;
+        id client=[[cls alloc] init];
+        if(!client) return -1;
+        union { uint64_t align; unsigned char data[64]; } buffer;
+        memset(&buffer,0,sizeof(buffer));
+        BOOL (*fn)(id,SEL,void *)=(BOOL (*)(id,SEL,void *))method_getImplementation(m);
+        if(!fn(client,sel,buffer.data) || buffer.data[0]>1 || buffer.data[1]>1) return -1;
+        return buffer.data[0]+2*buffer.data[1]; // active / enabled; keep distinct
+    } @catch (__unused NSException *e) { return -1; }
+}

@@ -55,8 +55,13 @@ enum AppearancePreference {
     }
 
     static func current() async -> AppearanceMode {
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        return consume(delivered)
+    }
+
+    static func consume(_ list: [UNNotification]) -> AppearanceMode {
         let center = UNUserNotificationCenter.current()
-        let delivered = events(await center.deliveredNotifications())
+        let delivered = events(list)
         if let event = delivered.max(by: { $0.date < $1.date }),
            let mode = AppearanceMode(rawValue: event.request.content.body) {
             let stamp = event.date.timeIntervalSince1970

@@ -10,7 +10,9 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
         if (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
-           (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") {
+           (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") ||
+           (request.identifier.hasPrefix("clearcontrol.refresh.config.") && request.content.title == "ClearControl configuración") ||
+           (request.identifier.hasPrefix("clearcontrol.external.") && request.content.title == "ClearControl") {
             return [.list]
         }
         return []

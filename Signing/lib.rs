@@ -317,8 +317,14 @@ async fn diagnostic_remote()->Result<serde_json::Value,String>{
         Ok(Err(e))=>json!({"status":if e.starts_with("notify_status_"){e}else{"query_failed".into()}}),
         Err(_)=>json!({"status":"timeout"})
     }};
+    let services = json!({
+        "accessibility":session.services.contains_key("com.apple.accessibility.axAuditDaemon.remoteserver.shim.remote"),
+        "configuration":session.services.contains_key("com.apple.coredevice.configuration"),
+        "orientation":session.services.contains_key("com.apple.coredevice.devicecontrol"),
+        "notification_proxy":has_notify
+    });
     Ok(json!({"connection":"authenticated","rotation":state_result(rotation,"currentDeviceOrientationLocked",has_core),
-              "airplane":state_result(airplane,"AirplaneMode",has_core),"ringer":r}))
+              "airplane":state_result(airplane,"AirplaneMode",has_core),"ringer":r,"services":services}))
 }
 #[no_mangle]
 pub unsafe extern "C" fn clearcontrol_diagnose_states(dir:*const c_char)->*mut c_char{

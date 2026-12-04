@@ -57,7 +57,11 @@ struct StateReport: Codable, Sendable {
         }
         return result
     }
-    static func collect(style: UIUserInterfaceStyle? = nil, allowBluetoothPrompt: Bool = false, origin: String) async -> StateReport {
+    static func ringerRaw() -> UInt64? {
+        var raw: UInt64 = 0
+        return ccRinger(&raw) == 0 && raw <= 1 ? raw : nil
+    }
+    static func collect(style: UIUserInterfaceStyle? = nil, allowBluetoothPrompt: Bool = false, origin: String, zeroIsSilent: Bool?) async -> StateReport {
         let started = Date().timeIntervalSince1970
         var rows: [StateObservation] = []
         let airplane = ccAirplane()
@@ -102,8 +106,8 @@ struct StateReport: Codable, Sendable {
         rows.append(observation("oscuro", dark, style != nil, "UITraitCollection", style != nil ? "Apariencia efectiva de la app sin override." : "Apariencia del proceso; no se asume igual al ajuste global."))
         var raw: UInt64 = 0
         let status = ccRinger(&raw)
-        let silent: Bool? = status == 0 && raw <= 1 ? raw == 0 : nil
-        rows.append(observation("silencio", silent, false, "Darwin ringerstate", "status=\(status); bruto=\(raw). Referencia histórica 0=silencio; pendiente confirmación en este equipo."))
+        let silent: Bool? = status == 0 && raw <= 1 ? (raw == 0 ? (zeroIsSilent ?? true) : !(zeroIsSilent ?? true)) : nil
+        rows.append(observation("silencio", silent, zeroIsSilent != nil, "Darwin ringerstate", "status=\(status); bruto=\(raw). " + (zeroIsSilent == nil ? "Sin calibrar: 0=silencio según referencia histórica." : "Correspondencia calibrada por el usuario.")))
         rows.append(observation("no_molestar", nil, false, "Atajos", "Se necesita el modo específico, no solo concentración genérica."))
         return StateReport(started: started, observations: rows, origin: origin)
     }
@@ -144,9 +148,10 @@ struct StateReport: Codable, Sendable {
     }
     // Only the widget provider consumes the snapshot; each successful read applies all
     // verified fields atomically in its own process. Unknowns never become false.
-    static func consume() async {
+    static func consume(_ delivered: [UNNotification]) {
         let center = UNUserNotificationCenter.current()
-        let list = events(await center.deliveredNotifications())
+        RefreshPreferences.consume(delivered, remove: true)
+        let list = events(delivered)
         let decoded: [(UNNotification, StateReport)] = list.compactMap { item in
             guard let bytes = item.request.content.userInfo["snapshot"] as? Data,
                   bytes.count < 24_000, let report = try? JSONDecoder().decode(StateReport.self, from: bytes),
@@ -160,7 +165,16 @@ struct StateReport: Codable, Sendable {
         guard !running else { throw GlobalRefreshError.busy }
         running = true
         defer { running = false }
-        let report = await LocalStateReaders.collect(style: style, allowBluetoothPrompt: diagnostic, origin: diagnostic ? "app" : "control")
+        let center = UNUserNotificationCenter.current()
+        RefreshPreferences.consume(await center.deliveredNotifications(), remove: Bundle.main.bundlePath.hasSuffix(".appex"))
+        let prefs = RefreshPreferences.saved
+        let report = await LocalStateReaders.collect(style: style, allowBluetoothPrompt: diagnostic, origin: diagnostic ? "app" : "control", zeroIsSilent: prefs.zeroIsSilent)
+        try await publish(report)
+        if prefs.externalQueries { try await ExternalStateQueries.request(report) }
+        return latest?.started == report.started ? (latest ?? report) : report
+    }
+
+    static func publish(_ report: StateReport) async throws {
         apply(report)
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -168,7 +182,14 @@ struct StateReport: Codable, Sendable {
             ControlCenter.shared.reloadAllControls()
             throw BridgeError.permission
         }
-        let old = events(await center.deliveredNotifications()).map { $0.request.identifier }
+        let existing = events(await center.deliveredNotifications())
+        // A slow Shortcuts callback must not erase a newer refresh event.
+        for event in existing {
+            if let data = event.request.content.userInfo["snapshot"] as? Data,
+               let other = try? JSONDecoder().decode(StateReport.self, from: data),
+               other.started > report.started { return }
+        }
+        let old = existing.map { $0.request.identifier }
         let id = marker + UUID().uuidString.lowercased()
         let content = UNMutableNotificationContent()
         content.title = title
@@ -183,11 +204,13 @@ struct StateReport: Codable, Sendable {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         ControlCenter.shared.reloadAllControls()
-        return report
     }
     static func clearMarkers() async {
         let center = UNUserNotificationCenter.current()
-        let ids = events(await center.deliveredNotifications()).map { $0.request.identifier }
+        let all = await center.deliveredNotifications()
+        let ids = events(all).map { $0.request.identifier } + all.filter {
+            $0.request.identifier.hasPrefix(ExternalStateQueries.prefix) && $0.request.content.title == "ClearControl"
+        }.map { $0.request.identifier }
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 }
