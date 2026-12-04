@@ -41,15 +41,28 @@ struct NativeToggleIntent: SetValueIntent {
     @MainActor func perform() async throws -> some IntentResult {
         guard let spec = ControlSpec.find(id), spec.isToggle else { throw BridgeError.invalidSetting }
         guard id != "grabacion" else { throw BridgeError.unsupportedRecording }
-        let requested = value
+        // While charging the battery symbol remains visually active; the action still toggles real low-power mode.
+        let requested = id == "ahorro" ? !ProcessInfo.processInfo.isLowPowerModeEnabled : value
         try await ConnectivityBridge.send(spec.request(requested)) { ControlState.write(id, requested) }
         ControlCenter.shared.reloadControls(ofKind: spec.kind)
-        if id == "wifi" {
-            for index in 1...6 {
-                ControlCenter.shared.reloadControls(ofKind: "com.clearcontrol.app.test.wifi.\(index)")
-            }
-        }
         return .result()
+    }
+}
+
+private enum ControlPalette {
+    static let blue = Color(red: 0.49, green: 0.71, blue: 0.91)
+    static let green = Color(red: 0.49, green: 0.79, blue: 0.67)
+    static let red = Color(red: 0.85, green: 0.53, blue: 0.56)
+    static let yellow = Color(red: 0.86, green: 0.74, blue: 0.45)
+    static func tint(_ id: String, charging: Bool) -> Color {
+        if id == "ahorro" && charging { return green }
+        switch id {
+        case "airdrop", "wifi", "bluetooth", "vpn", "linterna": return blue
+        case "datos", "hotspot": return green
+        case "rotacion", "grabacion", "silencio", "no_molestar": return red
+        case "ahorro", "punto_blanco": return yellow
+        default: return .black
+        }
     }
 }
 
@@ -59,7 +72,7 @@ private struct NativeToggle {
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
-            ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled, action: NativeToggleIntent(id: id)) { enabled in
+            ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: NativeToggleIntent(id: id)) { enabled in
                 Label {
                     Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
@@ -67,7 +80,7 @@ private struct NativeToggle {
                         .renderingMode(.original)
                         .symbolRenderingMode(.multicolor)
                 }
-            }.tint(.black)
+            }.tint(ControlPalette.tint(id, charging: snapshot.charging))
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
         .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
     }
@@ -182,80 +195,9 @@ struct SystemControlsB: WidgetBundle {
     }
 }
 
-@MainActor
-private struct WiFiAppearanceTest {
-    let index: Int
-    private var name: String {
-        ["A · Tamaño 80%", "B · Tamaño 65%", "C · Tamaño 50%", "D · Menta", "E · Lavanda", "F · Rosa"][index - 1]
-    }
-    private var pastel: Color {
-        switch index {
-        case 4: return Color(red: 0.49, green: 0.79, blue: 0.67)
-        case 5: return Color(red: 0.70, green: 0.60, blue: 0.88)
-        case 6: return Color(red: 0.90, green: 0.59, blue: 0.70)
-        default: return Color(red: 0.49, green: 0.71, blue: 0.91)
-        }
-    }
-    private func asset(_ enabled: Bool) -> String {
-        let suffix = enabled ? "on" : "off"
-        if index <= 3 {
-            return "cc_pastel_wifi_" + String([80, 65, 50][index - 1]) + "_" + suffix
-        }
-        return "cc_wifi_" + suffix
-    }
-    private func glyph(_ enabled: Bool) -> some View {
-        Image(asset(enabled))
-            .renderingMode(.original)
-            .symbolRenderingMode(.multicolor)
-    }
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.clearcontrol.app.test.wifi.\(index)", provider: NativeValueProvider(id: "wifi")) { snapshot in
-            ControlWidgetToggle(LocalizedStringResource(stringLiteral: name), isOn: snapshot.enabled, action: NativeToggleIntent(id: "wifi")) { enabled in
-                Label {
-                    Text(enabled ? "Activado" : "Desactivado")
-                } icon: {
-                    glyph(enabled)
-                }
-            }
-            .tint(pastel)
-        }
-        .displayName(LocalizedStringResource(stringLiteral: name))
-        .description("Prueba de apariencia del símbolo Wi-Fi. Usa la acción Wi-Fi existente.")
-    }
-}
-struct RegisteredAppearanceTest1: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 1).body }
-}
-struct RegisteredAppearanceTest2: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 2).body }
-}
-struct RegisteredAppearanceTest3: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 3).body }
-}
-struct RegisteredAppearanceTest4: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 4).body }
-}
-struct RegisteredAppearanceTest5: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 5).body }
-}
-struct RegisteredAppearanceTest6: ControlWidget {
-    var body: some ControlWidgetConfiguration { WiFiAppearanceTest(index: 6).body }
-}
-struct WiFiAppearanceTestBundle: WidgetBundle {
-    var body: some Widget {
-        RegisteredAppearanceTest1()
-        RegisteredAppearanceTest2()
-        RegisteredAppearanceTest3()
-        RegisteredAppearanceTest4()
-        RegisteredAppearanceTest5()
-        RegisteredAppearanceTest6()
-    }
-}
-
 @main struct ClearControlBundle: WidgetBundle {
     var body: some Widget {
         SystemControlsA().body
         SystemControlsB().body
-        WiFiAppearanceTestBundle().body
     }
 }
