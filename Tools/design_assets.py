@@ -1,10 +1,8 @@
 import json, pathlib, subprocess, tempfile, xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parents[1]
 app=root/'App'
-assets=app/'DesignAssets.xcassets'
-assets.mkdir(exist_ok=True)
-info={'author':'xcode','version':1}
-(assets/'Contents.json').write_text(json.dumps({'info':info}))
+# App uses original loose bitmap resources and a legacy icon declaration.
+# Do not generate an empty asset catalog: Xcode otherwise requests AppIcon.
 controls=json.loads((root/'controls.json').read_text())
 ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy']
 by_id={c['id']:c for c in controls}
