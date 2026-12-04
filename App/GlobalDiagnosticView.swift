@@ -63,11 +63,11 @@ private enum CandidateProbe {
                 Text("Diagnóstico.").font(.system(size: 36, weight: .bold)).accessibilityAddTraits(.isHeader)
                 Text("Consulta de solo lectura. Los valores candidatos no cambian los iconos. El diagnóstico ampliado usa el emparejamiento existente si LocalDevVPN está conectada.").font(.subheadline).foregroundStyle(.secondary)
                 Button { start(extended: false) } label: {
-                    Label("Consultar y actualizar", systemImage: "arrow.clockwise")
+                    PlumpyLabel("Consultar y actualizar", icon: "arrow.clockwise")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.borderedProminent).disabled(busy)
                 Button { start(extended: true) } label: {
-                    Label("Diagnóstico ampliado", systemImage: "stethoscope")
+                    PlumpyLabel("Diagnóstico ampliado", icon: "stethoscope")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.bordered).disabled(busy || signing.running || signing.setupActive)
                 if busy { ProgressView("Consultando…") }
@@ -75,8 +75,8 @@ private enum CandidateProbe {
                     Text("Silencio").font(.headline)
                     Text(preferences.zeroIsSilent == nil ? "Calibración pendiente. Indicá cómo está el interruptor nativo ahora." : "Calibración guardada. Podés repetirla si fuera necesario.").font(.caption).foregroundStyle(.secondary)
                     HStack {
-                        Button("Está en silencio") { calibrate(true) }.buttonStyle(.bordered)
-                        Button("Está con sonido") { calibrate(false) }.buttonStyle(.bordered)
+                        Button { calibrate(true) } label: { PlumpyLabel("Está en silencio", icon: "bell.slash") }.buttonStyle(.bordered)
+                        Button { calibrate(false) } label: { PlumpyLabel("Está con sonido", icon: "bell") }.buttonStyle(.bordered)
                     }.disabled(busy || settingsBusy)
                     Divider()
                     Text("Lecturas mediante Atajos").font(.headline)
@@ -90,10 +90,10 @@ private enum CandidateProbe {
                     Text(report).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
-                    Button(copied ? "Copiado" : "Copiar informe") {
+                    Button {
                         UIPasteboard.general.string = report
                         copied = true
-                    }.buttonStyle(.bordered).disabled(busy)
+                    } label: { PlumpyLabel(copied ? "Copiado" : "Copiar informe", icon: copied ? "checkmark" : "doc.on.doc") }.buttonStyle(.bordered).disabled(busy)
                 }
             }.padding(20)
         }.navigationBarTitleDisplayMode(.inline)

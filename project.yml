@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.6.0'
-    CURRENT_PROJECT_VERSION: '28'
+    MARKETING_VERSION: '0.6.1'
+    CURRENT_PROJECT_VERSION: '29'
     CODE_SIGNING_ALLOWED: 'NO'
 targets:
   ClearControl:
@@ -16,7 +16,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: '1'
         COMPRESS_PNG_FILES: 'NO'
         STRIP_PNG_TEXT: 'NO'
@@ -24,9 +23,12 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.6.0'
-        CFBundleVersion: '28'
+        CFBundleDisplayName: Grimoire
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [GrimoireIcon60x60]
+        CFBundleShortVersionString: '0.6.1'
+        CFBundleVersion: '29'
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         BGTaskSchedulerPermittedIdentifiers: [com.clearcontrol.app.clearsign]
@@ -51,8 +53,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.6.0'
-        CFBundleVersion: '28'
+        CFBundleShortVersionString: '0.6.1'
+        CFBundleVersion: '29'
         NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

@@ -5,14 +5,6 @@ assets=app/'DesignAssets.xcassets'
 assets.mkdir(exist_ok=True)
 info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
-icon=assets/'AppIcon.appiconset'
-icon.mkdir(exist_ok=True)
-subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','1024x1024','--output',str(icon/'icon.png')],check=True)
-(icon/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'icon.png','idiom':'universal','platform':'ios','size':'1024x1024'}]}))
-brand=assets/'BrandMark.imageset'
-brand.mkdir(exist_ok=True)
-subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','144x144','--output',str(brand/'mark.png')],check=True)
-(brand/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'mark.png','idiom':'universal'}]}))
 controls=json.loads((root/'controls.json').read_text())
 ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy']
 by_id={c['id']:c for c in controls}

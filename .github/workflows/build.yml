@@ -1,7 +1,7 @@
 name: Build ClearControl
 on:
   push:
-    branches: [development/vogue-0.6.0]
+    branches: [development/grimoire-0.6.1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
           command -v swiftdraw || brew install swiftdraw
           python3 Tools/symbols.py
           python3 Tools/design_assets.py
+          python3 Tools/ui_icons.py
       - name: Audit bundled design resources and compatibility
         run: |
           set -euo pipefail
@@ -40,8 +41,9 @@ jobs:
           app=build/Build/Products/Release-iphoneos/ClearControl.app
           ext="$app/PlugIns/ClearControlExtension.appex"
           test -s "$app/ClearControl"
-          test -s "$app/Assets.car"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist" | grep -Fx Grimoire
+          test -s "$app/ui-icons-audit.json"
+          for image in App/ui-*.png; do cp "$image" "$app/$(basename "$image")"; done
           for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
             test -s "$app/$image"
             # Xcode can optimize standalone PNG resources. Preserve approved bytes in the unsigned bundle.
@@ -57,8 +59,8 @@ jobs:
           python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==40 and e<=a, e-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.0
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 28
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.1
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 29
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
           test -s Signing/Native/libclearsign.a
@@ -83,10 +85,10 @@ jobs:
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.6.0.ipa Payload
-          unzip -t ClearControl-v0.6.0.ipa
+          zip -qry Grimoire-v0.6.1-base.ipa Payload
+          unzip -t Grimoire-v0.6.1-base.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.6.0
-          path: ClearControl-v0.6.0.ipa
+          name: Grimoire-v0.6.1-base
+          path: Grimoire-v0.6.1-base.ipa
           if-no-files-found: error

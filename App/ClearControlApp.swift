@@ -57,9 +57,13 @@ struct SetupView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("ClearControl.").font(.system(size: 34, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Text("Grimoire.").font(.system(size: 34, weight: .bold)).accessibilityAddTraits(.isHeader)
                         Spacer()
-                        Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36)
+                        if let url = Bundle.main.url(forResource: "brand-frieren", withExtension: "jpg"),
+                           let picture = UIImage(contentsOfFile: url.path) {
+                            Image(uiImage: picture).resizable().scaledToFit().frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
+                        }
                     }
                     editorialCard("Tu iPhone,\na tu manera.", subtitle: "PERSONALIZACIÓN", image: "header-home")
                     Text("Explorar").font(.headline)
@@ -86,6 +90,7 @@ struct SetupView: View {
         }
         .font(.system(.body, design: .default))
         .tint(ink)
+        .toggleStyle(GrimoireToggleStyle())
         .task { await readPermission() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -114,13 +119,13 @@ struct SetupView: View {
                     Text(title).font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                    // Editorial decoration is not a button.
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
                 if let url = Bundle.main.url(forResource: image, withExtension: "jpg"),
                    let picture = UIImage(contentsOfFile: url.path) {
                     let width = min(g.size.width * 0.51, picture.size.width / max(displayScale, 1))
                     Image(uiImage: picture).resizable().interpolation(.high).scaledToFill()
-                        .frame(width: width, height: g.size.height).clipped()
+                        .frame(width: width, height: g.size.height, alignment: image == "header-grimoire" ? .center : .center).clipped()
                         .accessibilityHidden(true)
                 }
             }
@@ -133,9 +138,9 @@ struct SetupView: View {
         NavigationLink(value: page) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Image(systemName: symbol).font(.system(size: 24, weight: .medium))
+                    PlumpyIcon(symbol, size: 31, lightInk: dark || colorScheme == .dark)
                     Spacer()
-                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold)).opacity(0.7)
+                    PlumpyIcon("arrow.up.right", size: 15, lightInk: dark || colorScheme == .dark).opacity(0.7)
                 }
                 Spacer(minLength: 4)
                 Text(title).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
@@ -156,7 +161,7 @@ struct SetupView: View {
     private func action(_ title: String, symbol: String, busy: Bool = false, _ run: @escaping () -> Void) -> some View {
         Button(action: run) {
             HStack {
-                if busy { ProgressView().controlSize(.small) } else { Image(systemName: symbol) }
+                if busy { ProgressView().controlSize(.small) } else { PlumpyIcon(symbol, lightInk: colorScheme == .light) }
                 Text(title).fontWeight(.medium)
                 Spacer()
             }.padding(.horizontal, 14).frame(minHeight: 44).foregroundStyle(inverseInk)
@@ -176,14 +181,15 @@ struct SetupView: View {
                 }
                 ForEach(AppearanceMode.allCases, id: \.self) { mode in
                     Button {
+                        guard !appearanceBusy else { return }
                         appearance = mode
-                        appearanceStatus = ""
+                        applyAppearance(mode)
                     } label: {
                         VStack(alignment: .leading, spacing: 12) {
                             if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
                                let picture = UIImage(contentsOfFile: url.path) {
                                 Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
-                                    .frame(maxWidth: .infinity).frame(height: 172)
+                                    .frame(maxWidth: .infinity)
                                     .accessibilityLabel("Colección " + mode.title)
                             }
                             HStack {
@@ -199,7 +205,7 @@ struct SetupView: View {
                          .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(appearance == mode ? ink : .clear, lineWidth: 1.4) }
                     }.buttonStyle(.plain).disabled(appearanceBusy)
                 }
-                action("Aplicar diseño " + appearance.title, symbol: "checkmark", busy: appearanceBusy) { applyAppearance(appearance) }
+                if appearanceBusy { ProgressView("Aplicando diseño…").controlSize(.small) }
                 if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.footnote).foregroundStyle(.secondary) }
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
@@ -217,6 +223,7 @@ struct SetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header("Controles y atajos")
+                editorialCard("Tus acciones.", subtitle: "GRIMORIO", image: "header-grimoire")
                 panel {
                     action("Recargar controles", symbol: "arrow.clockwise.circle") {
                         ControlCenter.shared.reloadAllControls()
@@ -227,7 +234,7 @@ struct SetupView: View {
                     NavigationLink {
                         GlobalDiagnosticView()
                     } label: {
-                        Label("Actualizar estados y diagnóstico", systemImage: "stethoscope")
+                        PlumpyLabel("Actualizar estados y diagnóstico", icon: "stethoscope")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                 }
@@ -239,9 +246,10 @@ struct SetupView: View {
                                 controlDetail(spec)
                             } label: {
                                 HStack {
+                                    PlumpyIcon(spec.off, size: 26)
                                     Text(spec.name).foregroundStyle(.primary)
                                     Spacer()
-                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                    PlumpyIcon("chevron.right", size: 15).foregroundStyle(.secondary)
                                 }.frame(minHeight: 44).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                             if spec.id != group.1.last { Divider() }
@@ -270,7 +278,7 @@ struct SetupView: View {
                                 copied = token
                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                             } label: {
-                                Label(copied == token ? "Copiado" : "Copiar", systemImage: copied == token ? "checkmark" : "doc.on.doc")
+                                PlumpyLabel(copied == token ? "Copiado" : "Copiar", icon: copied == token ? "checkmark" : "doc.on.doc")
                                     .font(.caption)
                             }.buttonStyle(.borderless)
                         }
@@ -305,6 +313,7 @@ struct SetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header("Firma")
+                editorialCard("Todo en orden.", subtitle: "CLEARSIGN", image: "header-signature-crop")
                 panel { SigningPanel() }
                 if !signing.configured {
                     panel { ClearSignSetupPanel(setup: setup) }
@@ -316,7 +325,7 @@ struct SetupView: View {
                                 panel { ClearSignSetupPanel(setup: setup) }
                             }.padding(20)
                         }.background(background)
-                    } label: { Label("Configurar otra sesión", systemImage: "person.badge.key").frame(maxWidth: .infinity, alignment: .leading) }
+                    } label: { PlumpyLabel("Configurar otra sesión", icon: "person.badge.key").frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(16).background(surface, in: RoundedRectangle(cornerRadius: 20))
                 }
             }.padding(20)
@@ -327,6 +336,7 @@ struct SetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header("Ayuda")
+                editorialCard("A tu ritmo.", subtitle: "GUÍA", image: "header-help")
                 panel {
                     Text("Permisos").font(.headline)
                     LabeledContent("Notificaciones", value: permission)
@@ -371,6 +381,10 @@ struct SetupView: View {
                     }
                     if !helpStatus.isEmpty { Text(helpStatus).font(.caption).foregroundStyle(.secondary) }
                 }
+                Link(destination: URL(string: "https://icons8.com")!) {
+                    PlumpyLabel("Iconos Plumpy por Icons8", icon: "arrow.up.right")
+                        .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                }.foregroundStyle(.secondary)
             }.padding(20)
         }.background(background).navigationBarTitleDisplayMode(.inline)
     }
@@ -394,6 +408,7 @@ struct SetupView: View {
             defer { appearanceBusy = false }
             do {
                 try await AppearancePreference.apply(mode)
+                appearance = AppearancePreference.saved
                 appearanceStatus = "Cambio enviado a iOS."
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             } catch {
