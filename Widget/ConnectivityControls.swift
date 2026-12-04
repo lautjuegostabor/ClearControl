@@ -56,7 +56,8 @@ struct NativeToggleIntent: SetValueIntent {
     }
 }
 
-struct NativeToggle: ControlWidget {
+@MainActor
+private struct NativeToggle {
     let id: String
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
@@ -72,7 +73,8 @@ struct NativeToggle: ControlWidget {
         .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
     }
 }
-struct NativeButton: ControlWidget {
+@MainActor
+private struct NativeButton {
     let id: String
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
