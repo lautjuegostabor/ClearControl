@@ -2,7 +2,8 @@ import SwiftUI
 import UserNotifications
 import WidgetKit
 
-@main struct ClearControlApp: App {
+@main @MainActor struct ClearControlApp: App {
+    init() { ClearSign.shared.register() }
     var body: some Scene { WindowGroup { SetupView() } }
 }
 struct SetupView: View {
@@ -39,6 +40,9 @@ struct SetupView: View {
                     Text("Creá dos automatizaciones Cargador: conectado y desconectado. En ambas: ejecutar inmediatamente → Establecer carga de batería ClearControl; Conectado = Sí o No respectivamente. El evento usa un aviso pasivo que se retira al leerlo el control.")
                     Text("El modo de bajo consumo se consulta directamente. La entrega del evento y la actualización visual dependen de iOS.")
                 }
+                Section("Firma automática") {
+                    SigningPanel()
+                }
                 Section("Actualización") {
                     Text("Salvo ahorro de batería, los toggles muestran la última solicitud enviada, no una confirmación del estado del sistema. iOS puede recolorear los símbolos.")
                     Button("Actualizar controles") { ControlCenter.shared.reloadAllControls() }
@@ -48,7 +52,11 @@ struct SetupView: View {
                 }
             }.navigationTitle("ClearControl")
         }.onChange(of: scenePhase) { _, phase in
-            if phase == .active { ControlCenter.shared.reloadAllControls() }
+            if phase == .active {
+                ControlCenter.shared.reloadAllControls()
+                ClearSign.shared.update()
+                ClearSign.shared.schedule()
+            }
         }
     }
 }
