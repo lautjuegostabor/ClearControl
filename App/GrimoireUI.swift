@@ -14,13 +14,24 @@ struct PlumpyIcon: View {
     var body: some View {
         let light = lightInk ?? (scheme == .dark)
         let key = name.replacingOccurrences(of: ".", with: "_")
-        let path = "ui-" + key + (light ? "-white" : "-black")
+        let isControl = name.hasPrefix("cc_")
+        let path = "ui-" + key + (isControl && light ? "-white" : "-black")
+        let iconInk = light ? Color.white : Color.black
         Group {
             if let url = Bundle.main.url(forResource: path, withExtension: "png"),
                let bitmap = UIImage(contentsOfFile: url.path) {
-                Image(uiImage: bitmap).resizable().interpolation(.high).scaledToFit()
+                if isControl {
+                    Image(uiImage: bitmap).renderingMode(.original).resizable().interpolation(.high).scaledToFit()
+                } else {
+                    // The official Plumpy PNG encodes its layers in alpha.
+                    // Its downloaded white variant is actually black. Explicit
+                    // template tint preserves both tonal layers against the local surface.
+                    Image(uiImage: bitmap).renderingMode(.template).resizable().interpolation(.high).scaledToFit()
+                        .foregroundStyle(iconInk)
+                }
             } else {
-                Image(systemName: name.hasPrefix("cc_") ? "circle" : name).resizable().scaledToFit()
+                Image(systemName: isControl ? "circle" : name).resizable().scaledToFit()
+                    .foregroundStyle(iconInk)
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
     }

@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.6.1'
-    CURRENT_PROJECT_VERSION: '29'
+    MARKETING_VERSION: '0.6.2'
+    CURRENT_PROJECT_VERSION: '30'
     CODE_SIGNING_ALLOWED: 'NO'
 targets:
   ClearControl:
@@ -25,14 +25,14 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Grimoire
-        CFBundleShortVersionString: '0.6.1'
-        CFBundleVersion: '29'
+        CFBundleShortVersionString: '0.6.2'
+        CFBundleVersion: '30'
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         BGTaskSchedulerPermittedIdentifiers: [com.clearcontrol.app.clearsign]
         UIBackgroundModes: [processing]
         NSBonjourServices: ['_remotepairing-pairable-host._tcp']
-        NSLocalNetworkUsageDescription: "ClearSign usa el emparejamiento local autorizado para renovar los perfiles de esta instalación."
+        NSLocalNetworkUsageDescription: "Grimoire usa el emparejamiento local autorizado para renovar los perfiles de esta instalación."
     dependencies:
       - target: ClearControlExtension
         embed: true
@@ -51,8 +51,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.6.1'
-        CFBundleVersion: '29'
+        CFBundleShortVersionString: '0.6.2'
+        CFBundleVersion: '30'
         NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

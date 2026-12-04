@@ -308,7 +308,7 @@ private struct SignReceipt:Codable {
         case "profile_readback_missing":return "ninguno de los dos perfiles nuevos se encontró en el dispositivo."
         case "profile_readback_unavailable","profile_readback_refused","profile_readback_invalid":return "no se pudo comprobar la lista de perfiles del dispositivo."
         case "device_install_uncertain","device_install_unconfirmed","device_install_failed":return "instalación incierta; no se registró un nuevo vencimiento."
-        case "portal:team_not_authorized":return "la cuenta de ClearSign no pertenece al equipo que firmó esta copia. Usá la instalación con otra cuenta."
+        case "portal:team_not_authorized":return "la cuenta de firma no pertenece al equipo que firmó esta copia. Usá la instalación con otra cuenta."
         case "update_newer_build_required":return "el IPA debe tener un build superior al instalado."
         case "update_installed_app_missing":return "no se encontró la instalación original; no se reemplazó ninguna app."
         case "bootstrap_same_team_use_renew":return "esta cuenta ya pertenece al equipo de la instalación. Usá Renovar ahora."
@@ -328,7 +328,7 @@ struct SigningPanel:View {
     @State private var showAdvanced=false
     @ObservedObject private var signing=ClearSign.shared
     var body:some View{
-        Text("ClearSign").font(.headline)
+        Text("Estado de la firma").font(.headline)
         PlumpyLabel(signing.configured ? "Sesión guardada" : "Sin configurar", icon: signing.configured ? "checkmark.circle" : "info.circle").foregroundStyle(.secondary)
         if let expiry=signing.expiry {
             LabeledContent("Vencimiento de perfiles",value:expiry.formatted(date:.abbreviated,time:.shortened))

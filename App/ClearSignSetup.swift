@@ -161,7 +161,7 @@ struct ClearSignSetupPanel: View {
     @State private var server = ClearSignSetup.providers[0]
     @State private var consent = false
     var body: some View {
-        Text("Configurar ClearSign").font(.headline)
+        Text("Configurar firma").font(.headline)
         if setup.running { ProgressView().controlSize(.small) }
         Text(setup.status).font(.footnote)
         if !setup.notified { Button { Task { await setup.enablePairNotification() } } label: { PlumpyLabel("Permitir aviso del código local", icon: "bell") }.disabled(setup.running) }

@@ -116,9 +116,17 @@ private struct NativeButton {
                 Label {
                     Text(id == "brillo_min" ? "Ejecutar" : "Abrir")
                 } icon: {
-                    Image(spec.off)
-                        .renderingMode(.original)
-                        .symbolRenderingMode(.multicolor)
+                    if id == "chatgpt" {
+                        // The coffee glyph has two separate solid paths (cup and lid/face).
+                        // Use the explicit palette technique already used by the Wi-Fi symbol.
+                        Image(spec.off)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(Color(white: 0.40), Color.white)
+                    } else {
+                        Image(spec.off)
+                            .renderingMode(.original)
+                            .symbolRenderingMode(.multicolor)
+                    }
                 }
             }
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))

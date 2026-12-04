@@ -61,8 +61,9 @@ struct SetupView: View {
                         Spacer()
                         if let url = Bundle.main.url(forResource: "brand-frieren", withExtension: "jpg"),
                            let picture = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: picture).resizable().scaledToFit().frame(width: 44, height: 44)
-                                .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
+                            Image(uiImage: picture).resizable().scaledToFit().frame(width: 36, height: 36)
+                                .brightness(colorScheme == .dark ? -0.12 : 0)
+                                .clipShape(RoundedRectangle(cornerRadius: 9)).accessibilityHidden(true)
                         }
                     }
                     editorialCard("Tu iPhone,\na tu manera.", subtitle: "PERSONALIZACIÓN", image: "header-home")
@@ -70,7 +71,7 @@ struct SetupView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         link(.design, "Diseño", "paintpalette", false, "Packs y estilos")
                         link(.controls, "Controles y atajos", "slider.horizontal.3", true, "Tus acciones")
-                        link(.signature, "Firma", "shield.checkered", true, "ClearSign")
+                        link(.signature, "Firma", "shield.checkered", true, "Renovación de perfiles")
                         link(.help, "Ayuda", "questionmark.circle", false, "Configuración")
                     }
                     Text("Versión " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
@@ -112,11 +113,13 @@ struct SetupView: View {
     // The JPEG is bundled byte-for-byte. Keep the displayed image at or below
     // its native pixel density instead of magnifying a portrait to screen width.
     private func editorialCard(_ title: String, subtitle: String, image: String) -> some View {
-        GeometryReader { g in
+        let cardInk = colorScheme == .dark ? Color(white: 0.07) : Color.white
+        let cardBackground = colorScheme == .dark ? Color(white: 0.90) : Color(white: 0.08)
+        return GeometryReader { g in
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(subtitle).font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(.white.opacity(0.72))
-                    Text(title).font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
+                    Text(subtitle).font(.system(size: 10, weight: .semibold)).tracking(1.2).foregroundStyle(cardInk.opacity(0.72))
+                    Text(title).font(.system(size: 23, weight: .bold)).foregroundStyle(cardInk)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     // Editorial decoration is not a button.
@@ -129,26 +132,32 @@ struct SetupView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .background(Color(white: 0.08))
+            .background(cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 21))
         }.frame(height: 188)
     }
 
     private func link(_ page: Page, _ title: String, _ symbol: String, _ dark: Bool, _ subtitle: String) -> some View {
-        NavigationLink(value: page) {
+        let darkSurface = colorScheme == .dark ? !dark : dark
+        let cardInk = darkSurface ? Color.white : Color(white: 0.07)
+        let cardBackground = darkSurface
+            ? Color(white: colorScheme == .dark ? 0.14 : 0.10)
+            : Color(white: colorScheme == .dark ? 0.90 : 1.0)
+        return NavigationLink(value: page) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    PlumpyIcon(symbol, size: 31, lightInk: dark || colorScheme == .dark)
+                    PlumpyIcon(symbol, size: 31, lightInk: darkSurface)
                     Spacer()
-                    PlumpyIcon("arrow.up.right", size: 15, lightInk: dark || colorScheme == .dark).opacity(0.7)
+                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(cardInk.opacity(0.72))
                 }
                 Spacer(minLength: 4)
                 Text(title).font(.system(size: 17, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                 Text(subtitle).font(.caption).opacity(0.68)
-            }.foregroundStyle(dark ? Color.white : ink)
+            }.foregroundStyle(cardInk)
                 .frame(maxWidth: .infinity, minHeight: 126, alignment: .leading)
                 .padding(16)
-                .background(dark ? Color(white: 0.10) : surface, in: RoundedRectangle(cornerRadius: 20))
+                .background(cardBackground, in: RoundedRectangle(cornerRadius: 20))
         }.buttonStyle(.plain)
     }
 
@@ -199,7 +208,7 @@ struct SetupView: View {
                 if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
                    let picture = UIImage(contentsOfFile: url.path) {
                     Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).frame(height: 224)
                         .accessibilityLabel("Colección " + mode.title)
                 }
                 HStack {
@@ -321,7 +330,7 @@ struct SetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header("Firma")
-                editorialCard("Todo en orden.", subtitle: "CLEARSIGN", image: "header-signature-crop")
+                editorialCard("Todo en orden.", subtitle: "FIRMA", image: "header-help")
                 panel { SigningPanel() }
                 if !signing.configured {
                     panel { ClearSignSetupPanel(setup: setup) }
@@ -344,7 +353,7 @@ struct SetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header("Ayuda")
-                editorialCard("A tu ritmo.", subtitle: "GUÍA", image: "header-help")
+                editorialCard("A tu ritmo.", subtitle: "GUÍA", image: "header-signature-crop")
                 panel {
                     Text("Permisos").font(.headline)
                     LabeledContent("Notificaciones", value: permission)
