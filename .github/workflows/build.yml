@@ -1,7 +1,7 @@
 name: Build ClearControl
 on:
   push:
-    branches: [test/icon-tint-scale-0.4.2]
+    branches: [test/pastel-size-0.4.3]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,20 +29,21 @@ jobs:
           test -s "$ext/ClearControlExtension"
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
-          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; t={"cc_test_wifi_tint_on","cc_test_wifi_85_on","cc_test_wifi_85_off","cc_test_wifi_75_on","cc_test_wifi_75_off"}; assert len(e)==37 and (e|t)<=a, (e|t)-a'
+          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; t={"cc_pastel_wifi_"+str(n)+"_"+s for n in [80,65,50] for s in ["on","off"]}; assert len(e)==37 and (e|t)<=a, (e|t)-a'
+          python3 -c 'import json; a=json.load(open("build/control-assets.json")); print(json.dumps([r for r in a if r.get("Name","").startswith(("cc_pastel_wifi_","cc_wifi_"))],indent=2))'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.2
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 21
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.4.3
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 22
           done
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry ClearControl-v0.4.2.ipa Payload
-          unzip -t ClearControl-v0.4.2.ipa
+          zip -qry ClearControl-v0.4.3.ipa Payload
+          unzip -t ClearControl-v0.4.3.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: ClearControl-v0.4.2
-          path: ClearControl-v0.4.2.ipa
+          name: ClearControl-v0.4.3
+          path: ClearControl-v0.4.3.ipa
           if-no-files-found: error
