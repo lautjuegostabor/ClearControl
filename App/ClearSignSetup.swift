@@ -58,6 +58,7 @@ private struct SetupSnapshot: Decodable {
     }
     func enablePairNotification() async {
         notified = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        status = notified ? "Aviso del código autorizado." : "Aviso no autorizado. Revisá Ajustes."
     }
     func beginPair() {
         guard !running else { return }
@@ -78,9 +79,10 @@ private struct SetupSnapshot: Decodable {
         let ok = directory.path.withCString { d in email.withCString { e in password.withCString { p in server.withCString { s in setupAuth(d,e,p,s) } } } }
         launch(ok, text: "Autenticando en una sola ruta…", pairing: false)
     }
-    func submit(_ code: String) {
-        guard needsCode, code.count == 6 else { return }
-        if code.withCString({ setupCode($0) }) { needsCode = false; status = "Verificando el código una sola vez…" }
+    func submit(_ code: String) -> Bool {
+        guard needsCode, code.count == 6 else { status = "Ingresá seis dígitos."; return false }
+        if code.withCString({ setupCode($0) }) { needsCode = false; status = "Verificando el código una sola vez…"; return true }
+        status = "El motor no aceptó el código."; return false
     }
     private func launch(_ ok: Bool, text: String, pairing: Bool) {
         guard ok else { if pairing { ClearSign.shared.setSetupActive(false) }; status = "El motor está ocupado o no pudo iniciar. No se reintentó."; return }
@@ -151,7 +153,7 @@ private struct SetupSnapshot: Decodable {
 }
 
 struct ClearSignSetupPanel: View {
-    @StateObject private var setup = ClearSignSetup()
+    @ObservedObject var setup: ClearSignSetup
     @ObservedObject private var signing = ClearSign.shared
     @State private var email = ""
     @State private var password = ""
@@ -177,7 +179,7 @@ struct ClearSignSetupPanel: View {
         }
         if setup.needsCode {
             SecureField("Código de seis dígitos", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode)
-            Button("Validar una vez") { setup.submit(code); code = "" }.disabled(code.count != 6)
+            Button("Validar una vez") { if setup.submit(code) { code = "" } }.disabled(code.count != 6)
         }
         Button("Cancelar configuración") { setup.cancel(); email = ""; password = ""; code = ""; consent = false }.disabled(!setup.running && !setup.paired && !signing.setupActive)
     }

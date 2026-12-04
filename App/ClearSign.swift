@@ -203,7 +203,7 @@ private struct SignReceipt:Codable {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:alertIDs)
     }
     func enableAlerts() async {
-        do{_ = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]);await notifications()}
+        do{let granted = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]); if granted { await notifications(); status="Permiso de avisos concedido." } else { status="Avisos no autorizados. Revisá Ajustes." }}
         catch{status="No se pudo habilitar avisos."}
     }
     private func notifications() async {
@@ -323,6 +323,7 @@ private struct SignReceipt:Codable {
 }
 
 struct SigningPanel:View {
+    @State private var confirmForget=false
     @ObservedObject private var signing=ClearSign.shared
     var body:some View{
         Text("ClearSign · experimental").font(.headline)
@@ -333,7 +334,8 @@ struct SigningPanel:View {
         Toggle("Renovación preventiva",isOn:$signing.automatic).disabled(!signing.configured || signing.running || signing.setupActive)
         Button("Renovar ahora"){Task{_ = await signing.renew()}}.disabled(!signing.configured || signing.running || signing.setupActive)
         Button("Habilitar avisos de vencimiento"){Task{await signing.enableAlerts()}}
-        Button("Eliminar sesión de firma",role:.destructive){signing.forget()}.disabled(!signing.configured || signing.running || signing.setupActive)
+        Button("Eliminar sesión de firma",role:.destructive){confirmForget=true}.disabled(!signing.configured || signing.running || signing.setupActive)
+            .confirmationDialog("¿Eliminar la sesión local de firma?",isPresented:$confirmForget,titleVisibility:.visible){Button("Eliminar sesión",role:.destructive){signing.forget()}}
         Text("Configuración y sesión dentro de ClearControl; requiere LocalDevVPN y conexión válida. iOS decide cuándo ejecuta tareas en segundo plano. Si vence, recuperá con el firmador original. No se solicitan certificados nuevos ni se reinstala la app. No se guarda la contraseña.")
             .font(.caption).foregroundStyle(.secondary)
     }
