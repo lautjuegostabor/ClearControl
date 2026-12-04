@@ -10,6 +10,7 @@ mod hash;
 mod siphash;
 mod srp;
 mod state;
+mod setup;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use plist::{Dictionary,Value};
