@@ -21,13 +21,15 @@ private enum ControlState {
 struct ControlSnapshot {
     let enabled: Bool
     let charging: Bool
+    let appearance: AppearanceMode
 }
 struct NativeValueProvider: ControlValueProvider {
     let id: String
-    var previewValue: ControlSnapshot { .init(enabled: false, charging: false) }
+    var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
         let charging = id == "ahorro" ? await BatteryEventState.current() : false
-        return .init(enabled: ControlState.read(id), charging: charging)
+        let appearance = await AppearancePreference.current()
+        return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
@@ -54,7 +56,8 @@ private enum ControlPalette {
     static let green = Color(red: 0.45, green: 0.73, blue: 0.62)
     static let red = Color(red: 0.79, green: 0.49, blue: 0.52)
     static let yellow = Color(red: 0.80, green: 0.69, blue: 0.42)
-    static func tint(_ id: String, charging: Bool) -> Color {
+    static func tint(_ id: String, charging: Bool, appearance: AppearanceMode) -> Color {
+        if appearance == .black { return .black }
         if id == "ahorro" && charging { return green }
         switch id {
         case "wifi": return .black
@@ -81,7 +84,7 @@ private struct NativeToggle {
                         .renderingMode(.original)
                         .symbolRenderingMode(.multicolor)
                 }
-            }.tint(ControlPalette.tint(id, charging: snapshot.charging))
+            }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
         .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
     }
