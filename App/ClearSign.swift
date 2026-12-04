@@ -349,3 +349,46 @@ struct SigningPanel:View {
             .font(.caption).foregroundStyle(.secondary)
     }
 }
+
+@_silgen_name("clearcontrol_diagnose_states")
+private func nativeDiagnoseStates(_ directory: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+
+// Only the pairing files are copied into a protected, temporary directory.
+// No Apple account, Anisette, certificate or renewal action participates.
+@MainActor enum PairingStateDiagnostic {
+    static func run() async -> String {
+        guard let vault = ClearSignVault.load(), let pair = vault["pairing.plist"] else {
+            return "{\"connection\":\"pairing_missing\"}"
+        }
+        var files = ["pairing.plist": pair]
+        for name in ["host-uuid", "device-port"] { if let data = vault[name] { files[name] = data } }
+        let snapshot = files
+        return await Task.detached(priority: .userInitiated) { Self.invoke(snapshot) }.value
+    }
+    nonisolated private static func invoke(_ files: [String: Data]) -> String {
+        do {
+            let fm = FileManager.default
+            let root = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            var dir = root.appendingPathComponent("ClearControl-Diagnostic-\(UUID().uuidString)", isDirectory: true)
+            try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .posixPermissions: 0o700])
+            defer { try? fm.removeItem(at: dir) }
+            var values = URLResourceValues(); values.isExcludedFromBackup = true
+            try dir.setResourceValues(values)
+            for (name, data) in files {
+                let target = dir.appendingPathComponent(name)
+                try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+            }
+            guard let pointer = dir.path.withCString({ nativeDiagnoseStates($0) }) else { return "{\"connection\":\"engine_unavailable\"}" }
+            defer { nativeFree(pointer) }
+            return String(cString: pointer)
+        } catch { return "{\"connection\":\"protected_storage_failed\"}" }
+    }
+    static func purgeAbandoned() {
+        guard let root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false),
+              let contents = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
+        for item in contents where item.lastPathComponent.hasPrefix("ClearControl-Diagnostic-") {
+            try? FileManager.default.removeItem(at: item)
+        }
+    }
+}

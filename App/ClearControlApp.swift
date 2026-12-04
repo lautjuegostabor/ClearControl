@@ -20,6 +20,7 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     init() {
         UNUserNotificationCenter.current().delegate = AppearanceNotificationDelegate.shared
         ClearSignSetup.purgeAbandonedSetup()
+        PairingStateDiagnostic.purgeAbandoned()
         ClearSign.shared.register()
     }
     var body: some Scene { WindowGroup { SetupView() } }
@@ -198,6 +199,10 @@ struct SetupView: View {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     }
                     if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
+                }
+                panel {
+                    NavigationLink { StateDiagnosticView() } label: { Label("Diagnóstico de estados (prueba)", systemImage: "stethoscope") }
+                    Text("Solo lectura; no sincroniza los iconos.").font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(groups, id: \.0) { group in
                     panel {

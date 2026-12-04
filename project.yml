@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.5.0'
-    CURRENT_PROJECT_VERSION: '26'
+    MARKETING_VERSION: '0.5.1'
+    CURRENT_PROJECT_VERSION: '27'
     CODE_SIGNING_ALLOWED: 'NO'
 targets:
   ClearControl:
@@ -24,9 +24,10 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.5.0'
-        CFBundleVersion: '26'
+        CFBundleShortVersionString: '0.5.1'
+        CFBundleVersion: '27'
         UILaunchScreen: {}
+        NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         BGTaskSchedulerPermittedIdentifiers: [com.clearcontrol.app.clearsign]
         UIBackgroundModes: [processing]
         NSBonjourServices: ['_remotepairing-pairable-host._tcp']
@@ -49,8 +50,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: ClearControl
-        CFBundleShortVersionString: '0.5.0'
-        CFBundleVersion: '26'
+        CFBundleShortVersionString: '0.5.1'
+        CFBundleVersion: '27'
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
