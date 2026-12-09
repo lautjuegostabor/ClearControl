@@ -23,10 +23,11 @@ struct ControlSnapshot {
     let enabled: Bool
     let charging: Bool
     let appearance: AppearanceMode
+    let probeLabel: String?
 }
 struct NativeValueProvider: ControlValueProvider {
     let id: String
-    var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
+    var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel, probeLabel: nil) }
     func currentValue() async throws -> ControlSnapshot {
         await ProviderSnapshot.read(id)
     }
@@ -37,7 +38,10 @@ struct NativeValueProvider: ControlValueProvider {
         GlobalStateStore.consume(delivered)
         let charging = id == "ahorro" ? BatteryEventState.consume(delivered) : false
         let appearance = AppearancePreference.consume(delivered)
-        return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
+        // Test only: no timer, no shortcut query, no synthetic reload. Read on actual provider calls.
+        let live = await IntegrationProbe.read(id)
+        return .init(enabled: live?.value ?? ControlState.read(id), charging: charging,
+                     appearance: appearance, probeLabel: live?.label)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
@@ -88,7 +92,7 @@ private struct NativeToggle {
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
             ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: NativeToggleIntent(id: id)) { enabled in
                 Label {
-                    Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
+                    Text(snapshot.charging && id == "ahorro" ? "Cargando" : (snapshot.probeLabel ?? (enabled ? "Activado" : "Desactivado")))
                 } icon: {
                     if id == "wifi" && enabled {
                         Image("cc_wifi_on")
