@@ -61,6 +61,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         }
         return result
     }
+    nonisolated static func airplaneRaw() -> Int32 { ccAirplane() }
     static func ringerRaw() -> UInt64? {
         var raw: UInt64 = 0
         return ccRinger(&raw) == 0 && raw <= 1 ? raw : nil
