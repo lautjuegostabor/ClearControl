@@ -8,7 +8,7 @@ permissions:
 jobs:
   firmware:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check official firmware URL and disk capacity
         shell: bash
@@ -47,64 +47,138 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apple-control-audit"
           ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
           find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
-      - name: Inspect exact WidgetKit function by resolved virtual address
+      - name: Consolidated lifecycle, state cache, permission and daemon audit
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 29
         run: |
           set -euo pipefail
-          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
-          test -n "$DSC"
-          SYMBOL='_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF'
-          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL" | tee "$RUNNER_TEMP/control-symbol.txt"
-          ADDR=$(awk '/export/ {sub(/:$/, "", $1); print $1; exit}' "$RUNNER_TEMP/control-symbol.txt")
-          [[ "$ADDR" =~ ^0x[0-9a-fA-F]+$ ]]
-          echo "Verified symbol address: $ADDR"
-          ipsw dyld disass "$DSC" --vaddr "$ADDR" --count 48 --quiet --no-color
-      - name: Read descriptor declarations independently
-        if: success()
-        shell: bash
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
-          test -n "$DSC"
-          ipsw class-dump "$DSC" ChronoServices --no-color > "$RUNNER_TEMP/control-descriptors.txt"
-          grep -i -B 2 -A 2 'disablesControlStateCaching' "$RUNNER_TEMP/control-descriptors.txt" || echo 'Descriptor not printed by class-dump'
-
-      - name: Map control state lifecycle references in relevant Apple libraries
-        shell: bash
-        timeout-minutes: 7
-        run: |
-          set -euo pipefail
-          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
-          test -n "$DSC"
-          mkdir -p "$RUNNER_TEMP/lifecycle"
-          for LIB in WidgetKit ChronoCore ChronoServices ChronoUIServices ControlCenterUI; do
-            echo "=== $LIB ==="
-            if ipsw dyld macho "$DSC" "$LIB" --objc-refs --no-color > "$RUNNER_TEMP/lifecycle/$LIB.refs" 2>&1; then
-              grep -iE 'disablesControlStateCaching|setDisablesControlStateCaching:|subscribeToSessionWithRequest:|setVisibility:|reloadControlsForExtension:|getControlState' "$RUNNER_TEMP/lifecycle/$LIB.refs" | sed -n '1,100p' || true
-            else
-              tail -n 5 "$RUNNER_TEMP/lifecycle/$LIB.refs"
-            fi
-            if ipsw dyld macho "$DSC" "$LIB" --symbols --demangle --no-color > "$RUNNER_TEMP/lifecycle/$LIB.symbols" 2>&1; then
-              grep -iE 'disablesControlStateCaching|Control.*(cache|visibility|session|reload|currentValue)|ControlState' "$RUNNER_TEMP/lifecycle/$LIB.symbols" | sed -n '1,100p' || true
-            else
-              tail -n 5 "$RUNNER_TEMP/lifecycle/$LIB.symbols"
-            fi
-          done
-      - name: Locate consumers of cache policy by cross reference
-        shell: bash
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
-          test -n "$DSC"
-          ipsw dyld objc sel "$DSC" disablesControlStateCaching --no-color | tee "$RUNNER_TEMP/lifecycle/cache-selector.txt"
-          ADDR=$(awk '/disablesControlStateCaching/ && $1 ~ /^0x[0-9a-fA-F]+:$/ {sub(/:$/, "", $1); print $1; exit}' "$RUNNER_TEMP/lifecycle/cache-selector.txt")
-          if [[ ! "$ADDR" =~ ^0x[0-9a-fA-F]+$ ]]; then echo "Selector address not resolved; no cross-reference conclusion"; exit 1; fi
-          echo "Selector address: $ADDR"
-          for LIB in ChronoCore ChronoUIServices WidgetKit; do
-            echo "=== Cross references in $LIB ==="
-            ipsw dyld xref "$DSC" "$ADDR" --image "$LIB" --no-color > "$RUNNER_TEMP/lifecycle/$LIB.xrefs" 2>&1 || echo "Cross-reference command failed for $LIB"
-            sed -n '1,180p' "$RUNNER_TEMP/lifecycle/$LIB.xrefs"
-          done
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess, time, json
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          report = root / "control-audit-report"
+          report.mkdir(exist_ok=True)
+          dsc = next((root / "apple-control-audit").rglob("dyld_shared_cache_arm64e_x1"))
+          url = "https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw"
+          images = {n: "/System/Library/" + ("Frameworks/" if n == "WidgetKit" else "PrivateFrameworks/") + n + ".framework/" + n for n in ["WidgetKit","ChronoServices","ChronoCore","ChronoUIServices","ControlCenterUI"]}
+          policy = re.compile(r"disablesControlStateCaching|disableControlStateCaching|setDisablesControlStateCaching",re.I)
+          life = re.compile(r"control.{0,80}(cache|visibility|session|reload|currentValue|state|activation|provider|descriptor)|(?:cache|visibility|session|reload|currentValue|activation|provider).{0,80}control|subscribeToSessionWithRequest|setVisibility:|getControlState|reloadControlsForExtension",re.I)
+          permissions = re.compile(r"entitlement|audit.?token|sandbox|client.{0,25}(authoriz|allow|denied|permission)|control.{0,30}(privilege|denied|not allowed|permission|entitlement)|chrono\.controlcenter|chronoservices",re.I)
+          results = []
+          def run(name, args, limit=90, pattern=None, max_lines=150):
+              print("\n=== " + name + " ===", flush=True)
+              started=time.monotonic()
+              try:
+                  p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=limit)
+                  out=p.stdout.decode("utf-8","replace")
+                  code=p.returncode
+              except subprocess.TimeoutExpired as e:
+                  out=(e.stdout or b"").decode("utf-8","replace")
+                  code=124
+              except OSError as e:
+                  out=str(e)
+                  code=127
+              lines=out.splitlines()
+              selected=lines if pattern is None else [l for l in lines if pattern.search(l)]
+              if code!=0:
+                  selected=selected+lines[-12:]
+              selected=list(dict.fromkeys(selected))
+              body="\n".join(selected[:max_lines])
+              if len(selected)>max_lines: body+="\n[additional matching lines omitted from display]"
+              state={"name":name,"exit":code,"matched":len(selected),"elapsed_s":round(time.monotonic()-started,2)}
+              results.append(state)
+              print(json.dumps(state),flush=True)
+              if body: print(body,flush=True)
+              (report/(name+".txt")).write_text(json.dumps(state)+"\n"+body+"\n")
+              (report/"status.json").write_text(json.dumps(results,indent=2))
+              return out,code
+          def disass(name,addr,count=80):
+              return run(name,["ipsw","dyld","disass",str(dsc),"--vaddr",addr,"--count",str(count),"--quiet","--no-color"],limit=35,max_lines=count+5)
+          base=["ipsw","dyld"]
+          sym="_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF"
+          out,rc=run("widgetkit-modifier-export",base+["symaddr","--image",images["WidgetKit"],str(dsc),sym],limit=45)
+          m=re.search(r"(?m)^(0x[0-9a-fA-F]+):.*export",out)
+          if m and rc==0: disass("widgetkit-modifier-implementation",m.group(1),24)
+          else: print("Primary modifier was not resolved in this run.",flush=True)
+          run("descriptor",["ipsw","class-dump",str(dsc),images["ChronoServices"],"--no-color"],limit=45,pattern=policy,max_lines=50)
+          # Each command is independent, so failure in one cannot discard other evidence.
+          seldata={}
+          symboldata={}
+          for n,image in images.items():
+              out,rc=run(n+"-selectors",base+["objc","sel",str(dsc),"--image",image,"--no-color"],limit=65,pattern=re.compile(policy.pattern+"|"+life.pattern,re.I),max_lines=100)
+              if rc==0: seldata[n]=out
+              out,rc=run(n+"-symbols",base+["macho",str(dsc),image,"--symbols","--demangle","--no-color","-V"],limit=100,pattern=re.compile(policy.pattern+"|"+life.pattern+"|"+permissions.pattern,re.I),max_lines=180)
+              if rc==0: symboldata[n]=out
+              run(n+"-objc",base+["macho",str(dsc),image,"--objc","--objc-refs","--no-color"],limit=65,pattern=re.compile(policy.pattern+"|"+life.pattern,re.I),max_lines=110)
+              run(n+"-strings",base+["macho",str(dsc),image,"--strings","--no-color"],limit=65,pattern=re.compile(policy.pattern+"|"+life.pattern+"|"+permissions.pattern,re.I),max_lines=100)
+          # Read the independent system daemon rather than assuming it lives in the shared cache.
+          daemonroot=root/"control-audit-daemon"
+          daemonroot.mkdir(exist_ok=True)
+          for dmg in ("fs","sys"):
+              run("chronod-extract-"+dmg,["ipsw","extract","--remote","--files","--ranged","--ranged-dmg",dmg,"--device","iPhone19,7","--pattern",r"(^|/)System/Library/PrivateFrameworks/ChronoCore\.framework/Support/chronod$","--output",str(daemonroot),url],limit=135,max_lines=30)
+              found=list(daemonroot.rglob("chronod"))
+              if any(p.is_file() for p in found): break
+          found=[p for p in daemonroot.rglob("chronod") if p.is_file()]
+          if found:
+              daemon=str(found[0])
+              run("chronod-entitlements",["ipsw","macho","info",daemon,"--ent","--no-color"],limit=40,max_lines=220)
+              run("chronod-loads",["ipsw","macho","info",daemon,"--loads","--no-color"],limit=40,pattern=re.compile(r"ChronoCore|ChronoServices|WidgetKit|ControlCenter|LC_MAIN|LC_CODE_SIGNATURE",re.I),max_lines=45)
+              out,rc=run("chronod-symbols",["ipsw","macho","info",daemon,"--symbols","--demangle","--no-color"],limit=60,pattern=re.compile(policy.pattern+"|"+life.pattern+"|"+permissions.pattern,re.I),max_lines=160)
+              run("chronod-strings",["ipsw","macho","info",daemon,"--strings","--no-color"],limit=60,pattern=re.compile(policy.pattern+"|"+life.pattern+"|"+permissions.pattern,re.I),max_lines=150)
+              if rc==0:
+                  candidates=[l for l in out.splitlines() if policy.search(l) and re.search(r"\b0x[0-9a-fA-F]+",l) and "__text" in l]
+                  for i,l in enumerate(candidates[:3]):
+                      addr=re.search(r"\b0x[0-9a-fA-F]+",l).group(0)
+                      run("chronod-candidate-"+str(i),["ipsw","macho","disass",daemon,"--vaddr",addr,"--count","80","--quiet","--no-color"],limit=45,max_lines=86)
+          else:
+              print("chronod not extracted. Its permissions and implementation remain unverified.",flush=True)
+          # Resolve selector addresses using the supported one-argument subcommand.
+          # Reuse the analysis index between xref calls; bound the total cross-reference work.
+          xref_deadline=time.monotonic()+540
+          first=True
+          count=0
+          cache=str(root/"control-audit.a2s")
+          for n in ("ChronoCore","ChronoUIServices","WidgetKit","ChronoServices","ControlCenterUI"):
+              if n not in seldata: continue
+              targets=[]
+              for l in seldata[n].splitlines():
+                  if policy.search(l):
+                      m=re.match(r"^\s*(0x[0-9a-fA-F]+):",l)
+                      if m and m.group(1) not in targets: targets.append(m.group(1))
+              for addr in targets[:2]:
+                  remain=int(xref_deadline-time.monotonic())
+                  if remain<20: break
+                  count+=1
+                  out,rc=run(n+"-policy-xref-"+str(count),base+["xref",str(dsc),addr,"--image",images[n],"--cache",cache,"--no-color"],limit=min(remain,360 if first else 80),max_lines=100)
+                  first=False
+                  if rc!=0: continue
+                  starts=[]
+                  for l in out.splitlines():
+                      m=re.match(r"^\s*(0x[0-9a-fA-F]+):.*\+\s*(\d+)\s*$",l)
+                      if m:
+                          start=hex(int(m.group(1),16)-int(m.group(2)))
+                          if start not in starts: starts.append(start)
+                  for j,start in enumerate(starts[:5]):
+                      if xref_deadline-time.monotonic()<12: break
+                      disass(n+"-consumer-"+str(count)+"-"+str(j),start,100)
+          # Include the most relevant named lifecycle implementations even if xrefs are unavailable.
+          for n in ("ChronoCore","ChronoUIServices","WidgetKit"):
+              candidates=[]
+              for l in symboldata.get(n,"").splitlines():
+                  if not re.search(r"disablesControlStateCaching|control.{0,60}(getControlState|subscribe|setVisibility|reload|currentValue|cache)",l,re.I): continue
+                  if "__text" not in l: continue
+                  m=re.match(r"^\s*(0x[0-9a-fA-F]+):",l)
+                  if m and m.group(1) not in candidates: candidates.append(m.group(1))
+              for j,addr in enumerate(candidates[:4]): disass(n+"-lifecycle-"+str(j),addr,80)
+          print("\n=== FINAL EVIDENCE COVERAGE ===",flush=True)
+          print(json.dumps(results,indent=2),flush=True)
+          if not any(x["name"]=="widgetkit-modifier-implementation" and x["exit"]==0 for x in results):
+              raise SystemExit("Mandatory modifier disassembly did not complete")
+          PY
+      - name: Preserve targeted evidence and command outcomes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-control-audit-24B156
+          path: ${{ runner.temp }}/control-audit-report/
+          if-no-files-found: warn
+          retention-days: 14
