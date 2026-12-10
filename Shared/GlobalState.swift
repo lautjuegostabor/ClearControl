@@ -75,6 +75,26 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
               let raw = ringerRaw() else { return nil }
         return raw == 0 ? zeroIsSilent : !zeroIsSilent
     }
+    // CoreBluetooth reports the adapter, not the stock Control Center's
+    // temporary-disconnect presentation. Grimoire's action toggles the adapter.
+    // No permission prompt, scanning, connection or restoration in providers.
+    static func bluetoothAdapterState(allowPrompt: Bool = false, waitSteps: Int = 6) async -> (value: Bool?, detail: String) {
+        let authorization = CBCentralManager.authorization
+        guard authorization == .allowedAlways || (allowPrompt && authorization == .notDetermined) else {
+            return (nil, "Permiso Bluetooth no concedido")
+        }
+        let observer = RadioObserver()
+        let manager = CBCentralManager(delegate: observer, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+        defer { withExtendedLifetime(observer) {} }
+        for _ in 0..<waitSteps {
+            if manager.state != .unknown && manager.state != .resetting { break }
+            if Task.isCancelled { return (nil, "Consulta cancelada") }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let state = manager.state
+        let value: Bool? = state == .poweredOn ? true : state == .poweredOff ? false : nil
+        return (value, "Adaptador CoreBluetooth: " + String(state.rawValue))
+    }
     static func ringerRaw() -> UInt64? {
         var raw: UInt64 = 0
         return ccRinger(&raw) == 0 && raw <= 1 ? raw : nil
@@ -88,19 +108,8 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let counts = networkCounts()
         rows.append(observation("wifi", counts.map { $0.awdl > 0 }, false, "getifaddrs", counts.map { "awdl0=\($0.awdl); en0=\($0.wifi); no distingue con certeza radio y desconexión de CC" } ?? "sin interfaces"))
         rows.append(observation("datos", nil, false, "Atajos / CoreTelephony", "La disponibilidad de red no equivale al interruptor general."))
-        if CBCentralManager.authorization == .allowedAlways || (allowBluetoothPrompt && CBCentralManager.authorization == .notDetermined) {
-            let observer = RadioObserver()
-            let manager = CBCentralManager(delegate: observer, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: false])
-            for _ in 0..<15 {
-                if manager.state != .unknown && manager.state != .resetting { break }
-                try? await Task.sleep(nanoseconds: 100_000_000)
-            }
-            let value: Bool? = manager.state == .poweredOn ? true : manager.state == .poweredOff ? false : nil
-            rows.append(observation("bluetooth", value, true, "CoreBluetooth", "Estado del adaptador: \(manager.state.rawValue); no equivale siempre a conexión temporal."))
-            withExtendedLifetime(observer) {}
-        } else {
-            rows.append(observation("bluetooth", nil, false, "CoreBluetooth", "Permiso no concedido; habilitar desde diagnóstico."))
-        }
+        let bluetooth = await bluetoothAdapterState(allowPrompt: allowBluetoothPrompt, waitSteps: 30)
+        rows.append(observation("bluetooth", bluetooth.value, bluetooth.value != nil, "CoreBluetooth", bluetooth.detail + "; no equivale a desconexión temporal."))
         rows.append(observation("hotspot", nil, false, "getifaddrs", counts.map { "bridge100=\($0.hotspot); no equivale a permitir conexiones." } ?? "sin interfaces"))
         rows.append(observation("vpn", nil, false, "getifaddrs / Atajos", counts.map { "utun=\($0.vpn); incluye túneles del sistema y LocalDevVPN." } ?? "sin interfaces"))
         rows.append(observation("linterna", nil, false, "AVFoundation", "Lector anterior descartado en dispositivo real."))
