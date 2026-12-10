@@ -35,8 +35,20 @@ struct NativeValueProvider: ControlValueProvider {
     static func read(_ id: String) async -> ControlSnapshot {
         let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
         GlobalStateStore.consume(delivered)
-        let charging = id == "ahorro" ? BatteryEventState.consume(delivered) : false
+        ConnectivityBridge.removeStaleRequests(delivered)
         let appearance = AppearancePreference.consume(delivered)
+        var charging = false
+        if id == "ahorro" {
+            let fallback = BatteryEventState.consume(delivered)
+            if let live = await BatteryEventState.nativeCharging() {
+                charging = live
+                UserDefaults.standard.set(live, forKey: BatteryEventState.key)
+            } else {
+                charging = fallback
+            }
+        }
+        // Only previously validated sources are used as authoritative. Other
+        // switches keep their existing state until a real reader is verified.
         return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
@@ -102,7 +114,7 @@ private struct NativeToggle {
                     }
                 }
             }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
-        }.displayName(LocalizedStringResource(stringLiteral: spec.name))
+        }.disablesControlStateCaching().displayName(LocalizedStringResource(stringLiteral: spec.name))
         .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
     }
 }
