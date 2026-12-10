@@ -47,21 +47,21 @@ struct LabEnvelope: Codable, Identifiable, Sendable {
     let events: [LabEvent]
     var id: String { snapshot.lane }
     var exportURL: URL? {
-        guard let data = try? JSONEncoder().encode(self), data.count <= 8000 else { return nil }
+        guard let data = try? JSONEncoder().encode(self), data.count <= 14000 else { return nil }
         let payload = data.base64EncodedString().replacingOccurrences(of:"+",with:"-").replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"=",with:"")
         return URL(string:"grimoirelab://report?payload="+payload)
     }
     static func decode(_ url: URL) -> LabEnvelope? {
         guard url.scheme == "grimoirelab", url.host == "report",
               let payload = URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="payload"})?.value,
-              payload.count <= 12000 else { return nil }
+              payload.count <= 20000 else { return nil }
         var base = payload.replacingOccurrences(of:"-",with:"+").replacingOccurrences(of:"_",with:"/")
         base += String(repeating:"=",count:(4-base.count%4)%4)
-        guard let data = Data(base64Encoded:base), data.count <= 8000,
+        guard let data = Data(base64Encoded:base), data.count <= 14000,
               let result = try? JSONDecoder().decode(LabEnvelope.self,from:data),
               LabStore.lanes.contains(result.snapshot.lane),
               result.snapshot.bundle.hasPrefix("com.clearcontrol.lab"),
-              result.snapshot.rows.count <= 50, result.events.count <= 12 else { return nil }
+              result.snapshot.rows.count <= 70, result.events.count <= 12 else { return nil }
         return result
     }
 }
@@ -196,6 +196,11 @@ private final class LabBluetoothDelegate: NSObject, CBCentralManagerDelegate {
         ("cellular.c","Datos · interfaz C (disponibilidad)"),
         ("hotspot","Compartir internet · CTTetheringStatus"),
         ("airdrop","AirDrop · SharingUI"),
+        ("notice.cell","Datos · aviso candidato"),
+        ("notice.bt","Bluetooth · aviso candidato"),
+        ("notice.tether","Hotspot · aviso candidato"),
+        ("notice.vpn","VPN · aviso candidato"),
+        ("ent.airdrop","Firma · ajustes AirDrop"),
         ("ent.wifi","Firma · acceso Wi-Fi"),
         ("ent.vpn","Firma · VPN"),
         ("ent.ne","Firma · NetworkExtension")
@@ -206,6 +211,13 @@ private final class LabBluetoothDelegate: NSObject, CBCentralManagerDelegate {
         ("focus","No molestar · DNDState"),
         ("ringer","Silencio · estado publicado (bruto)"),
         ("rotation","Bloqueo rotación · SpringBoard"),
+        ("white.helper","Punto blanco · AXTripleClick"),
+        ("dark.meta","Oscuro · lector UIKitServices (ABI)"),
+        ("torch.meta","Linterna · AVFlashlight (ABI)"),
+        ("notice.dark","Oscuro · aviso candidato"),
+        ("notice.power","Ahorro · aviso candidato"),
+        ("notice.ringer","Silencio · aviso candidato"),
+        ("notice.night","Night Shift · aviso candidato"),
         ("ent.group","Firma · App Groups")
     ]
     static func item(_ key:String,_ name:String,_ value:String) -> LabRow {
@@ -244,8 +256,11 @@ private final class LabBluetoothDelegate: NSObject, CBCentralManagerDelegate {
         rows.append(item("charger","Cargador · UIDevice",battery == .unknown ? "unknown:UIDevice" : "raw:\(battery.rawValue)"))
         let effective=style ?? UITraitCollection.current.userInterfaceStyle
         rows.append(item("appearance","Apariencia · UIKit","raw:\(effective.rawValue) (proceso; no interruptor global)"))
+        rows.append(item("appearance.screen","Apariencia · pantalla","raw:\(UIScreen.main.traitCollection.userInterfaceStyle.rawValue)"))
+        rows.append(item("orientation.device","Rotación · orientación observada","raw:\(device.orientation.rawValue); no equivale al bloqueo"))
+        rows.append(item("screen.brightness","Pantalla · brillo","raw:\(UIScreen.main.brightness)"))
         if let camera=AVCaptureDevice.default(for:.video), camera.hasTorch {
-            rows.append(item("torch","Linterna · AVFoundation","raw:active=\(camera.isTorchActive) mode=\(camera.torchMode.rawValue)"))
+            rows.append(item("torch","Linterna · AVFoundation","raw:active=\(camera.isTorchActive) mode=\(camera.torchMode.rawValue) available=\(camera.isTorchAvailable) level=\(camera.torchLevel)"))
         } else {
             rows.append(item("torch","Linterna · AVFoundation","unknown:sin dispositivo con linterna"))
         }
@@ -277,11 +292,17 @@ private final class LabBluetoothDelegate: NSObject, CBCentralManagerDelegate {
         case "connect":
             async let privateResult=privateRows(connectReaders)
             async let vpn=LabWorkers.vpn()
+            async let wifiPath=LabPassive.path(true)
+            async let cellPath=LabPassive.path(false)
             let bt=await bluetooth(prompt:promptBluetooth)
             let data=CTCellularData().restrictedState
             rows=[bt,item("cellular.public","Datos · permiso de esta app","raw:\(data.rawValue) (no interruptor global)")]
             rows += await privateResult
             rows.append(await vpn)
+            rows += LabPassive.interfaces()
+            rows.append(LabPassive.scopes())
+            rows.append(await wifiPath)
+            rows.append(await cellPath)
         case "system":
             async let privateResult=privateRows(systemReaders)
             rows=await publicSystem(style:style)

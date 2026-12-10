@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.1.0'
-    CURRENT_PROJECT_VERSION: '1'
+    MARKETING_VERSION: '0.2.0'
+    CURRENT_PROJECT_VERSION: '3'
     CODE_SIGNING_ALLOWED: 'NO'
     SWIFT_OBJC_BRIDGING_HEADER: '$(PROJECT_DIR)/Shared/LabReaders.h'
 targets:
@@ -25,8 +25,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Grimoire Lab
-        CFBundleShortVersionString: '0.1.0'
-        CFBundleVersion: '1'
+        CFBundleShortVersionString: '0.2.0'
+        CFBundleVersion: '3'
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: "Grimoire Lab compara el estado del adaptador Bluetooth con el Centro de Control. No busca dispositivos."
         CFBundleURLTypes:
@@ -50,8 +50,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Grimoire Lab
-        CFBundleShortVersionString: '0.1.0'
-        CFBundleVersion: '1'
+        CFBundleShortVersionString: '0.2.0'
+        CFBundleVersion: '3'
         NSBluetoothAlwaysUsageDescription: "Grimoire Lab compara el estado del adaptador Bluetooth. No busca dispositivos."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

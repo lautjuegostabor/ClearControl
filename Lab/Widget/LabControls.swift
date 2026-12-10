@@ -60,13 +60,22 @@ struct LabNoCacheControl:ControlWidget {
     }
 }
 #endif
+private extension ControlWidgetConfiguration {
+    @MainActor func labLive() -> some ControlWidgetConfiguration {
+        #if LAB_NATIVE_NOCACHE
+        self.disablesControlStateCaching()
+        #else
+        self
+        #endif
+    }
+}
 struct LabConnectControl:ControlWidget {
     var body:some ControlWidgetConfiguration {
         StaticControlConfiguration(kind:"com.clearcontrol.lab.connect",provider:LabProvider(lane:"connect")) { s in
             ControlWidgetButton(action:LabDiagnosticIntent("connect")) {
                 Label {Text(s.compact+" · "+s.summary)} icon:{Image(systemName:probeIcon("connect"))}
             }
-        }.displayName("Lab · Conectividad").description("Consulta real de lectores de conectividad y permisos, sin cambiar ajustes.")
+        }.labLive().displayName("Lab · Conectividad").description("Consulta real de lectores de conectividad y permisos, sin cambiar ajustes.")
     }
 }
 struct LabSystemControl:ControlWidget {
@@ -75,7 +84,7 @@ struct LabSystemControl:ControlWidget {
             ControlWidgetButton(action:LabDiagnosticIntent("system")) {
                 Label {Text(s.compact+" · "+s.summary)} icon:{Image(systemName:probeIcon("system"))}
             }
-        }.displayName("Lab · Sistema").description("Consulta batería, pantalla, foco, silencio y demás lectores.")
+        }.labLive().displayName("Lab · Sistema").description("Consulta batería, pantalla, foco, silencio y demás lectores.")
     }
 }
 

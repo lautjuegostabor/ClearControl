@@ -9,12 +9,39 @@ struct GrimoireLabApp: App {
 struct LabHome: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var report:LabSnapshot?
+    @State private var samples:[LabSnapshot]=[]
+    @State private var sampleLabels:[String]=[]
+    @State private var sampleLabel=""
+    @State private var expected:[String:String]=[:]
+    private let settings:[(String,String)]=[
+        ("wifi","Wi-Fi"),("bluetooth","Bluetooth"),("data","Datos móviles"),("airplane","Modo avión"),
+        ("airdrop","AirDrop"),("vpn","VPN"),("hotspot","Compartir internet"),("torch","Linterna"),
+        ("rotation","Bloquear rotación"),("night","Night Shift"),("white","Punto blanco"),("dark","Modo oscuro"),
+        ("silent","Silencio"),("focus","No molestar"),("power","Ahorro de batería"),("charger","Cargador")
+    ]
+    private var expectedText:String {
+        settings.compactMap { pair in
+            guard let value=expected[pair.0],value != "?" else{return nil}
+            return pair.1+"="+value
+        }.joined(separator:", ")
+    }
     @State private var imported:[LabEnvelope]=[]
     @State private var busy=false
     @State private var importMessage=""
     private var reportText:String {
-        var lines=["Grimoire Lab · 0.1.0","Los valores brutos no constituyen estados verificados."]
-        if let report=report { lines += text(report) }
+        var lines=["Grimoire Lab · 0.2.0","Valores brutos; no constituyen estados verificados."]
+        for (i,sample) in samples.enumerated() {
+            lines.append("\nMUESTRA \(i+1): "+(sampleLabels.indices.contains(i) ? sampleLabels[i]:""))
+            lines += text(sample)
+            if i>0 {
+                let old=Dictionary(uniqueKeysWithValues:samples[i-1].rows.map{($0.key,$0.result)})
+                lines.append("Cambios frente a muestra anterior:")
+                for row in sample.rows where old[row.key] != row.result {
+                    lines.append("\(row.key): \(old[row.key] ?? "ausente") -> \(row.result)")
+                }
+            }
+        }
+        if samples.isEmpty,let report=report { lines += text(report) }
         for e in imported.sorted(by:{$0.id<$1.id}) {
             lines += text(e.snapshot)
             lines += e.events.map{"evento #\($0.count) \($0.date.ISO8601Format()) pid=\($0.pid) \($0.phase)"}
@@ -27,6 +54,8 @@ struct LabHome: View {
     }
     private func load() {
         report=LabStore.read("app")
+        if let d=UserDefaults.standard.data(forKey:"lab.integral.samples"),let v=try? JSONDecoder().decode([LabSnapshot].self,from:d){samples=v}
+        sampleLabels=UserDefaults.standard.stringArray(forKey:"lab.integral.labels") ?? []
         if let data=UserDefaults.standard.data(forKey:"lab.imported"),
            let list=try? JSONDecoder().decode([LabEnvelope].self,from:data) { imported=list }
     }
@@ -44,7 +73,14 @@ struct LabHome: View {
         guard !busy else{return}
         busy=true
         Task {
-            report=await LabRunner.snapshot("app",promptBluetooth:prompt,style:colorScheme == .dark ? .dark:.light)
+            let label=sampleLabel+" | ajustes declarados: "+expectedText
+            let captured=await LabRunner.snapshot("app",promptBluetooth:prompt,style:colorScheme == .dark ? .dark:.light)
+            report=captured
+            samples.append(captured);sampleLabels.append(label)
+            if samples.count>8 {samples.removeFirst();sampleLabels.removeFirst()}
+            if let bytes=try? JSONEncoder().encode(samples){UserDefaults.standard.set(bytes,forKey:"lab.integral.samples")}
+            UserDefaults.standard.set(sampleLabels,forKey:"lab.integral.labels")
+            sampleLabel=""
             busy=false
         }
     }
@@ -64,7 +100,28 @@ struct LabHome: View {
                         #endif
                     }.padding(.vertical,8)
                 }
-                Section("1 · Lectura desde la aplicación") {
+                Section("1 · Sesión comparativa") {
+                    Text("Tomá una muestra base; cambiá ajustes desde iOS y tomá otra. Volvé a cambiar o restaurar y tomá una tercera si es posible. No hace falta cambiar todos a la vez. Marcá solo los estados conocidos; '?' significa no informado.")
+                        .font(.footnote)
+                    TextField("Etiqueta (ej. base, cambios, restaurado)",text:$sampleLabel)
+                    DisclosureGroup("Estados reales observados (opcional)") {
+                        ForEach(settings,id:\.0) { pair in
+                            Picker(pair.1,selection:Binding(get:{expected[pair.0] ?? "?"},set:{expected[pair.0]=$0})) {
+                                Text("?").tag("?")
+                                Text("OFF").tag("OFF")
+                                Text("ON").tag("ON")
+                            }.pickerStyle(.segmented)
+                        }
+                        Button("Limpiar estados declarados"){expected=[:]}
+                    }
+                    Text("\(samples.count) muestras conservadas (máximo 8)").font(.caption)
+                    if !samples.isEmpty {
+                        Button("Borrar muestras",role:.destructive){
+                            samples=[];sampleLabels=[];report=nil
+                            UserDefaults.standard.removeObject(forKey:"lab.integral.samples")
+                            UserDefaults.standard.removeObject(forKey:"lab.integral.labels")
+                        }.disabled(busy)
+                    }
                     Button {run(prompt:false)} label:{
                         HStack {
                             Label("Ejecutar diagnóstico integral",systemImage:"stethoscope")
@@ -79,8 +136,8 @@ struct LabHome: View {
                     }
                 }
                 Section("2 · Comparación en Centro de Control") {
-                    Text("Añadí Estático, Configurable, Conectividad y Sistema. Si existe, añadí también Sin caché.").font(.subheadline)
-                    Text("Cerrá el Centro de Control y cambiá varios ajustes originales desde Ajustes o los botones de Apple. Volvé a abrirlo sin pulsar los controles Lab. Compará los contadores y horas. Repetí con la app suspendida.").font(.subheadline)
+                    Text("Añadí solo Conectividad y Sistema. Ambos usan el mecanismo sin caché validado si está compilado.").font(.subheadline)
+                    Text("Abrí el Centro de Control tras cada fase de cambios, sin pulsar los botones Lab. Los informes permiten contrastar la extensión con la app.").font(.subheadline)
                     Text("Al terminar, añadí el widget grande Informe Lab a Inicio. Pulsá Actualizar informe una vez y tocá cada fila para importarla aquí. No actualices el informe durante la prueba pasiva.").font(.subheadline)
                 }
                 Section("3 · Informes de la extensión") {

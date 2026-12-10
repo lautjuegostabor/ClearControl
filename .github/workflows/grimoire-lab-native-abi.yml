@@ -1,8 +1,8 @@
-name: Lab native cache ABI experiment
+name: Build Grimoire Lab 0.2.0 integral
 on:
   push:
-    branches: [research/grimoire-lab]
-    paths: ['.github/workflows/grimoire-lab-native-abi.yml']
+    branches: [research/grimoire-lab-integral]
+    paths: ['Lab/**', '.github/workflows/grimoire-lab-native-abi.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -84,20 +84,14 @@ jobs:
           set -euo pipefail
           command -v xcodegen || brew install xcodegen
           python3 Tools/icon.py
-          python3 - <<'PY'
-          import pathlib
-          p=pathlib.Path("project.yml")
-          s=p.read_text().replace("'0.1.0'","'0.1.1'").replace("CURRENT_PROJECT_VERSION: '1'","CURRENT_PROJECT_VERSION: '2'").replace("CFBundleVersion: '1'","CFBundleVersion: '2'")
-          p.write_text(s)
-          p=pathlib.Path("App/LabApp.swift")
-          p.write_text(p.read_text().replace("Grimoire Lab · 0.1.0","Grimoire Lab · 0.1.1").replace("Modificador sin caché: compilado","Modificador sin caché: enlace experimental"))
-          PY
           xcodegen generate
           xcodebuild -project GrimoireLab.xcodeproj -scheme GrimoireLab -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=LAB_NATIVE_NOCACHE SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" build 2>&1 | tee native-abi/build.log
           app=build/Build/Products/Release-iphoneos/GrimoireLab.app
           ext="$app/PlugIns/GrimoireLabExtension.appex"
           test -s "$app/GrimoireLab"
           test -s "$ext/GrimoireLabExtension"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist" | grep -Fx 0.2.0
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ext/Info.plist" | grep -Fx 0.2.0
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.clearcontrol.lab
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx com.clearcontrol.lab.controls
           # Only the known firmware family is eligible for this experimental package.
@@ -113,9 +107,9 @@ jobs:
           test -z "$(find "$app" -name WidgetKit.framework -o -name probe.dylib)"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry Grimoire-Lab-0.1.1-NativeCache.ipa Payload
-          unzip -t Grimoire-Lab-0.1.1-NativeCache.ipa
-          shasum -a 256 Grimoire-Lab-0.1.1-NativeCache.ipa | tee native-abi/ipa.sha256
+          zip -qry Grimoire-Lab-0.2.0-Integral.ipa Payload
+          unzip -t Grimoire-Lab-0.2.0-Integral.ipa
+          shasum -a 256 Grimoire-Lab-0.2.0-Integral.ipa | tee native-abi/ipa.sha256
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,6 +124,6 @@ jobs:
       - name: Publish IPA only after both real symbols link
         uses: actions/upload-artifact@v4
         with:
-          name: Grimoire-Lab-0.1.1-NativeCache
-          path: Lab/Grimoire-Lab-0.1.1-NativeCache.ipa
+          name: Grimoire-Lab-0.2.0-Integral
+          path: Lab/Grimoire-Lab-0.2.0-Integral.ipa
           if-no-files-found: error

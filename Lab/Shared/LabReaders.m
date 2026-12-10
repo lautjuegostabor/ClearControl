@@ -107,11 +107,11 @@ static NSString *nightShift(void) {
     const char *fields=strchr(arg,'=');
     if(!fields || (strncmp(fields+1,"BBB",3)!=0 && strncmp(fields+1,"ccc",3)!=0)) return @"unavailable:estructura Night Shift";
     NSUInteger size=0,align=0; NSGetSizeAndAlignment(arg+1,&size,&align);
-    if((size!=32 && size!=40)||align>8) return @"unavailable:tamaño Night Shift";
+    if(size!=40||align>8) return @"unavailable:tamaño Night Shift";
     union { uint64_t alignment; unsigned char bytes[64]; } buffer={0};
     void *ptr=buffer.bytes; [inv setArgument:&ptr atIndex:2]; [inv invoke]; BOOL ok=NO; [inv getReturnValue:&ok];
     if(!ok || buffer.bytes[0]>1 || buffer.bytes[1]>1) return @"unknown:respuesta Night Shift";
-    return [NSString stringWithFormat:@"ok:active=%u enabled=%u",buffer.bytes[0],buffer.bytes[1]];
+    return [NSString stringWithFormat:@"raw:b0=%u b1=%u (40 bytes; active/enabled candidatos)",buffer.bytes[0],buffer.bytes[1]];
 }
 static NSString *telephony(BOOL tethering) {
     Class cls=loadClass(F("CoreTelephony"),@"CoreTelephonyClient");
@@ -149,6 +149,25 @@ static NSString *airdrop(void) {
     if([v hasPrefix:@"unavailable:"]) v=scalar(service,@"discoveryMode");
     return v;
 }
+
+static NSString *noticeState(const char *name) {
+    int token=0; uint64_t state=0;
+    uint32_t reg=notify_register_check(name,&token);
+    if(reg!=NOTIFY_STATUS_OK) return [NSString stringWithFormat:@"error:register=%u",reg];
+    uint32_t st=notify_get_state(token,&state);
+    notify_cancel(token);
+    if(st!=NOTIFY_STATUS_OK) return [NSString stringWithFormat:@"error:get=%u",st];
+    // Registration and zero do not prove a publisher or a Boolean state.
+    return [NSString stringWithFormat:@"raw:%llu (publicador no acreditado)",(unsigned long long)state];
+}
+static NSString *describeReader(Class cls, NSString *name) {
+    if(!cls) return @"unavailable:clase";
+    Method m=class_getInstanceMethod(cls,NSSelectorFromString(name));
+    if(!m) return @"unavailable:selector";
+    const char *types=method_getTypeEncoding(m);
+    return [NSString stringWithFormat:@"raw:ABI=%s (no invocado)",types?types:"?"];
+}
+
 NSString *LabReadPrivate(NSString *key) {
     @try {
         if([key isEqualToString:@"airplane"]) return scalar(newObject(loadClass(P("AppSupport"),@"RadiosPreferences")),@"airplaneMode");
@@ -174,6 +193,18 @@ NSString *LabReadPrivate(NSString *key) {
             status=notify_get_state(token,&state); notify_cancel(token);
             return status==NOTIFY_STATUS_OK?[NSString stringWithFormat:@"raw:%llu",(unsigned long long)state]:[NSString stringWithFormat:@"error:notify_get_state/%u",status];
         }
+        if([key isEqualToString:@"white.helper"]) return scalar(loadClass(P("AccessibilityUtilities"),@"AXTripleClickHelpers"),@"isReduceWhitePointEnabled");
+        if([key isEqualToString:@"dark.meta"]) return describeReader(loadClass(P("UIKitServices"),@"UISUserInterfaceStyleMode"),@"modeValue");
+        if([key isEqualToString:@"torch.meta"]) return describeReader(loadClass(P("AVFCapture"),@"AVFlashlight"),@"flashlightLevel");
+        if([key isEqualToString:@"notice.cell"]) return noticeState("com.apple.ControlCenter.CellularDataState");
+        if([key isEqualToString:@"notice.bt"]) return noticeState("com.apple.bluetooth.power-changed");
+        if([key isEqualToString:@"notice.tether"]) return noticeState("com.apple.backboardd.tetherStateChanged");
+        if([key isEqualToString:@"notice.vpn"]) return noticeState("com.apple.networkextension.statuschanged");
+        if([key isEqualToString:@"notice.dark"]) return noticeState("com.apple.darkmode.changed");
+        if([key isEqualToString:@"notice.power"]) return noticeState("com.apple.system.lowpowermode");
+        if([key isEqualToString:@"notice.ringer"]) return noticeState("com.apple.springboard.RingerSwitchState");
+        if([key isEqualToString:@"notice.night"]) return noticeState("com.apple.CoreBrightness.NightShift");
+        if([key isEqualToString:@"ent.airdrop"]) return entitlement(@"com.apple.private.airdrop.settings");
         if([key isEqualToString:@"ent.wifi"]) return entitlement(@"com.apple.wifi.manager-access");
         if([key isEqualToString:@"ent.vpn"]) return entitlement(@"com.apple.developer.networking.vpn.api");
         if([key isEqualToString:@"ent.ne"]) return entitlement(@"com.apple.developer.networking.networkextension");
