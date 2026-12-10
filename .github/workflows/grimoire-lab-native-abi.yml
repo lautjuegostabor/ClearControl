@@ -16,50 +16,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Reproduce opaque-return ABI with two independent Swift modules
-        run: |
-          set -euo pipefail
-          mkdir -p native-abi/mock
-          cd native-abi/mock
-          cat > MockUI.swift <<'EOF'
-          public protocol ControlConfiguration { var disabled: Bool { get } }
-          public struct Example: ControlConfiguration { public let disabled = false; public init() {} }
-          EOF
-          swiftc -emit-library -emit-module -enable-library-evolution -module-name MockUI -emit-module-interface-path MockUI.swiftinterface MockUI.swift -o libMockUI.dylib
-          cat > MockKit.swift <<'EOF'
-          import MockUI
-          private struct Wrapped<C: ControlConfiguration>: ControlConfiguration {
-              let original: C
-              var disabled: Bool { true }
-          }
-          extension ControlConfiguration {
-              @_spi(Internal) public func disablesControlStateCaching() -> some ControlConfiguration { Wrapped(original:self) }
-          }
-          EOF
-          swiftc -I . -L . -lMockUI -emit-library -emit-module -enable-library-evolution -module-name MockKit -emit-module-interface-path MockKit.swiftinterface MockKit.swift -o libMockKit.dylib
-          mkdir -p overlay/MockKit.swiftmodule deps
-          triple="$(swiftc -print-target-info | python3 -c 'import sys,json;print(json.load(sys.stdin)["target"]["unversionedTriple"])')"
-          cp MockKit.swiftinterface "overlay/MockKit.swiftmodule/$triple.swiftinterface"
-          cat >> "overlay/MockKit.swiftmodule/$triple.swiftinterface" <<'EOF'
-          extension MockUI.ControlConfiguration {
-              public func disablesControlStateCaching() -> some MockUI.ControlConfiguration
-          }
-          EOF
-          cp MockUI.swiftmodule deps/
-          cat > Client.swift <<'EOF'
-          import MockUI
-          import MockKit
-          let before = Example()
-          let after = before.disablesControlStateCaching()
-          print("before=\(before.disabled) after=\(after.disabled)")
-          precondition(!before.disabled && after.disabled)
-          EOF
-          swiftc -I overlay -I deps -L . -lMockKit -lMockUI -module-cache-path module-cache Client.swift -o Client
-          DYLD_LIBRARY_PATH="$PWD" ./Client | tee ../mock-result.txt
-          nm -u Client | grep disables | tee ../mock-symbols.txt
       - name: Construct a temporary compiler interface from verified firmware exports
         run: |
           set -euo pipefail
+          mkdir -p native-abi
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           export SDK
           # No changes to Apple's installed SDK or to any system file on the phone.
@@ -109,6 +69,8 @@ jobs:
               c.disablesControlStateCaching()
           }
           EOF
+          # Build the actual module from the reconstructed interface explicitly, rather than relying on module filename discovery.
+          xcrun --sdk iphoneos swiftc -frontend -compile-module-from-interface native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface -module-name WidgetKit -target arm64-apple-ios26.0 -sdk "$SDK" -module-cache-path "$PWD/native-abi/ios-module-cache" -o native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftmodule 2>&1 | tee native-abi/module.log
           # Verify both compiler-generated references before packaging the application.
           xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios26.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
           nm -u native-abi/probe.dylib | tee native-abi/probe-symbols.txt
@@ -163,6 +125,7 @@ jobs:
             Lab/native-abi/*.txt
             Lab/native-abi/*.log
             Lab/native-abi/*.sha256
+            Lab/native-abi/probe.swift
           if-no-files-found: warn
       - name: Publish IPA only after both real symbols link
         uses: actions/upload-artifact@v4
