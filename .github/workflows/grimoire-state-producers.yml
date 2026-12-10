@@ -1,0 +1,196 @@
+name: Grimoire system state producers 24B156
+on:
+  push:
+    branches: [research/grimoire-0.6.6-completion]
+    paths: ['.github/workflows/grimoire-state-producers.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - name: Check official firmware URL and disk capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          curl --fail --silent --show-error --location --head --max-time 30 "$URL"
+          df -h .
+      - name: Install public firmware inspection tool
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          BASE='https://github.com/blacktop/ipsw/releases/download/v3.1.761'
+          mkdir -p "$RUNNER_TEMP/ipsw-bin" "$RUNNER_TEMP/ipsw-download"
+          cd "$RUNNER_TEMP/ipsw-download"
+          curl --fail --location --silent --show-error --retry 2 --max-time 60 "$BASE/checksums.txt" -o checksums.txt
+          ASSET=$(awk '$2 ~ /^ipsw_3[.]1[.]761_macOS_(x86_64|amd64)[.]tar[.]gz$/ {print $2;exit}' checksums.txt)
+          test -n "$ASSET"
+          curl --fail --location --silent --show-error --retry 2 --max-time 90 "$BASE/$ASSET" -o "$ASSET"
+          awk -v asset="$ASSET" '$2 == asset {print $1 "  " $2}' checksums.txt > selected.sha256
+          shasum -a 256 -c selected.sha256
+          tar -xzf "$ASSET" -C "$RUNNER_TEMP/ipsw-download"
+          BIN=$(find "$RUNNER_TEMP/ipsw-download" -type f -name ipsw -print -quit)
+          test -n "$BIN"
+          install -m 755 "$BIN" "$RUNNER_TEMP/ipsw-bin/ipsw"
+          echo "$RUNNER_TEMP/ipsw-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ipsw-bin/ipsw" version
+          "$RUNNER_TEMP/ipsw-bin/ipsw" extract --help
+      - name: Extract only the matching device shared cache from official IPSW
+        shell: bash
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          mkdir -p "$RUNNER_TEMP/apple-control-audit"
+          ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
+          find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
+      - name: Audit state publishers and exact reader implementations
+        shell: bash
+        timeout-minutes: 19
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess,json,concurrent.futures,time
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          report=root/"grimoire-state-producers";report.mkdir(exist_ok=True)
+          dsc=next((root/"apple-control-audit").rglob("dyld_shared_cache_arm64e_x1"))
+          def run(args,timeout):
+              try:
+                  p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
+                  return p.returncode,p.stdout.decode("utf-8","replace")
+              except subprocess.TimeoutExpired as e:
+                  return 124,(e.stdout or b"").decode("utf-8","replace")
+              except OSError as e:return 127,str(e)
+          code,inventory=run(["ipsw","dyld","info",str(dsc),"--dylibs","--no-color"],60)
+          assert code==0,inventory[-2000:]
+          (report/"inventory.txt").write_text(inventory)
+          paths=list(dict.fromkeys(re.findall(r"/(?:System/Library|usr/lib)/[^\s\"']+",inventory)))
+          modules={
+            "avion":["AppSupport","SpringBoard","CoreTelephony","ControlCenterUI"],
+            "airdrop":["SharingUI","Sharing","SpringBoard","ControlCenterUI"],
+            "wifi":["WiFiKit","CoreWiFi","MobileWiFi","SpringBoard","ControlCenterUI","Network"],
+            "datos":["CoreTelephony","Network","ControlCenterUI"],
+            "bluetooth":["CoreBluetooth","BluetoothManager","SpringBoard","ControlCenterUI"],
+            "hotspot":["CoreTelephony","libnetrb.dylib","NetworkExtension","SpringBoard","ControlCenterUI"],
+            "vpn":["NetworkExtension","SystemConfiguration","SpringBoard","ControlCenterUI"],
+            "linterna":["AVFCapture","AVFoundation","SpringBoard","ControlCenterUI"],
+            "rotacion":["SpringBoard","SpringBoardServices","FrontBoardServices","ControlCenterUI"],
+            "ahorro":["PowerlogCore","CoreDuet","AppSupport","SpringBoard","Foundation"],
+            "Cargador":["UIKitCore","IOKit","SpringBoard","PowerlogCore"],
+            "nocturna":["CoreBrightness","SpringBoard","ControlCenterUI"],
+            "punto_blanco":["AccessibilityUtilities","AccessibilitySharedSupport","SpringBoard","ControlCenterUI"],
+            "oscuro":["UIKitCore","UIKitServices","SpringBoard","ControlCenterUI"],
+            "silencio":["SpringBoard","SpringBoardServices","MediaToolbox","AVFAudio","ControlCenterUI"],
+            "no_molestar":["DoNotDisturb","Focus","SpringBoard","ControlCenterUI"]
+          }
+          image_names=set(sum(modules.values(),[]))
+          images={pathlib.PurePosixPath(p).name:p for p in paths if pathlib.PurePosixPath(p).name in image_names}
+          # Match only names relating to these settings, not arbitrary data or private files.
+          predicates={
+             "avion":r"airplane|airplanemode|flightmode",
+             "airdrop":r"airdrop|discoverablemode|discoverymode",
+             "wifi":r"wi.?fi|wlan|airport",
+             "datos":r"cellulardata|cellular.data|dataplan|data.enabled",
+             "bluetooth":r"bluetooth|bthost|btpower",
+             "hotspot":r"hotspot|tether|netrb|internetsharing",
+             "vpn":r"vpn|networkextension",
+             "linterna":r"flashlight|torch",
+             "rotacion":r"orientation.?lock|rotation.?lock|user.?locked.?orientation",
+             "ahorro":r"batterysaver|low.?power.?mode|power.?mode",
+             "Cargador":r"charging|charger|externalpower|battery.?state",
+             "nocturna":r"night.?shift|blue.?light|night.?mode",
+             "punto_blanco":r"white.?point",
+             "oscuro":r"appearance|dark.?mode|interface.?style",
+             "silencio":r"ringer|silent.?mode|mute.?switch",
+             "no_molestar":r"do.?not.?disturb|focus.?mode|dnd.?state|quiet.?mode"
+          }
+          target=re.compile(r"(?:CTCellularDataPlanGetIsEnabled|CTServerConnectionGetCellularDataSettings|SFAirDropDiscoveryController (?:init|.*[Dd]iscoverable.*|.*[Vv]isibility.*)|AVFlashlight (?:flashlightLevel|isAvailable|init)|AXSettings reduceWhitePointEnabled|AXTripleClickHelpers isReduceWhitePointEnabled|CBBlueLightClient getBlueLightStatus:|DNDStateService queryCurrentStateWithError:|DNDStateService queryCurrentStateWithCompletionHandler:|CCUIControlCenterSystemAgent isOrientationLocked|SBOrientationLockManager isUserLocked|RadiosPreferences airplaneMode|WFClient _updatePowerState|WFClient _setupDefaultInterfaceWithManager:coreWiFiInterface:|WFClient initWithCallbackRunLoop:|WFClient powered\]|WFClient asyncPowered:|CBController bluetoothState\]|CoreTelephonyClient getTetheringStatusSync:\]|CPNetworkObserver isWiFiEnabled|UISUserInterfaceStyleMode (?:mode|currentStyle|style)|NETRB.*getState:|SCNetworkConnectionGetStatus|SCDynamicStoreCopyValue|SBMediaController isRingerMuted)",re.I)
+          state_import=re.compile(r"notify_(?:get|set)_state|notify_post|notify_register_(?:check|dispatch)|CFPreferences(?:Copy|Get)|SCDynamicStoreCopyValue|CTCellularDataPlanGetIsEnabled",re.I)
+          print("Inventory images:",json.dumps(images,indent=2),flush=True)
+          def inspect(item):
+              name,p=item
+              status,symbols=run(["ipsw","dyld","macho",str(dsc),p,"--symbols","--demangle","--no-color","-V"],70)
+              sc,strings=run(["ipsw","dyld","macho",str(dsc),p,"--strings","--no-color"],55)
+              relevant=[c for c,imgs in modules.items() if name in imgs]
+              imports=[l for l in symbols.splitlines() if state_import.search(l)]
+              methods=[l for l in symbols.splitlines() if target.search(l)]
+              notices=[]
+              # Names, not log prose. A name alone is NOT proof it has a current state.
+              for line in strings.splitlines():
+                  match=re.search(r'(0x[0-9a-fA-F]+):\s*"([^"]+)"',line)
+                  if not match:continue
+                  address,value=match.groups()
+                  if len(value)>180 or not re.fullmatch(r"(?:com\.apple\.[a-zA-Z0-9_.:/-]+|[A-Za-z0-9_]+(?:Notification|DidChange|ChangedNotification|StateChanged))",value):continue
+                  ids=[c for c in relevant if re.search(predicates[c],value,re.I)]
+                  if ids:notices.append({"address":address,"name":value,"controls":ids})
+              notices=list({(n["address"],n["name"]):n for n in notices}.values())
+              (report/(name+"-symbols.txt")).write_text("\n".join(imports+methods)+"\n")
+              (report/(name+"-names.json")).write_text(json.dumps(notices,indent=2))
+              return {"image":name,"path":p,"symbols_exit":status,"strings_exit":sc,"imports":imports,"methods":methods,"names":notices,"controls":relevant}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              scans=list(pool.map(inspect,sorted(images.items())))
+          (report/"scans.json").write_text(json.dumps(scans,indent=2))
+          for s in scans:
+              print("\n=== IMAGE "+s["image"]+" symbols="+str(s["symbols_exit"])+" strings="+str(s["strings_exit"])+" ===",flush=True)
+              print("\n".join((s["imports"]+s["methods"])[:50]))
+              print("\n".join(n["address"]+" "+n["name"]+" "+",".join(n["controls"]) for n in s["names"][:40]),flush=True)
+          # Resolve real function addresses from this build, not guessed offsets.
+          functions={}
+          for s in scans:
+              for line in s["methods"]:
+                  m=re.match(r"\s*(0x[0-9a-f]+):\s+\(__TEXT,__text\).*?\t(.+?)(?:\t|$)",line,re.I)
+                  if m:
+                      address,method=m.groups()
+                      if target.search(method):functions.setdefault(address,(s["image"],method))
+          # Symbolic annotations are required to identify which accessor/service is called.
+          # Keep the expensive address/symbol index in one process at a time.
+          coverage=[]
+          for address,(image,method) in list(functions.items())[:25]:
+              code,out=run(["ipsw","dyld","disass",str(dsc),"--vaddr",address,"--count","75","--no-color"],55)
+              key=image+"-"+address
+              (report/(key+".txt")).write_text(method+"\nexit="+str(code)+"\n"+out)
+              coverage.append({"image":image,"method":method,"address":address,"exit":code})
+              print("\n=== TRACE "+image+" "+method+" "+address+" exit="+str(code)+" ===\n"+out[:12000],flush=True)
+          # Candidate names associated with actual state publishers get image-scoped xrefs.
+          # Prioritize exact state/lock/power names; don't query the device or write notifications.
+          traced=set();xref_results=[]
+          for control in modules:
+              ranked=[]
+              for s in scans:
+                  if control not in s["controls"]:continue
+                  if not any("notify_set_state" in line for line in s["imports"]):continue
+                  for n in s["names"]:
+                      if control not in n["controls"]:continue
+                      if not n["name"].startswith("com.apple."):continue
+                      if not re.search(r"state|enabled|lock|power|mode|charging|level|status",n["name"],re.I):continue
+                      ranked.append((s,n))
+              ranked.sort(key=lambda x: (not bool(re.search(r"(?:state|enabled|lock|power|mode|status)$",x[1]["name"],re.I)),len(x[1]["name"])))
+              for s,n in ranked[:1]:
+                  key=(s["image"],n["address"])
+                  if key in traced:continue
+                  traced.add(key)
+                  rc,body=run(["ipsw","dyld","xref",str(dsc),n["address"],"--image",s["path"],"--no-color"],35)
+                  (report/(s["image"]+"-xref-"+n["address"]+".txt")).write_text(n["name"]+"\nexit="+str(rc)+"\n"+body)
+                  xref_results.append({"control":control,"image":s["image"],"name":n["name"],"exit":rc})
+                  print("\n=== XREF "+control+" "+n["name"]+" exit="+str(rc)+" ===\n"+body[:4500],flush=True)
+          matrix={}
+          for control in modules:
+              matrix[control]={"images_scanned":[s["image"] for s in scans if control in s["controls"] and s["symbols_exit"]==0 and s["strings_exit"]==0],
+                              "publisher_candidates":[{"image":s["image"],"name":n["name"]} for s in scans if any("notify_set_state" in l for l in s["imports"]) for n in s["names"] if control in n["controls"]],
+                              "runtime_verified":False}
+          (report/"matrix.json").write_text(json.dumps(matrix,indent=2))
+          (report/"trace-coverage.json").write_text(json.dumps({"functions":coverage,"xrefs":xref_results},indent=2))
+          assert len(matrix)==16 and len([s for s in scans if s["symbols_exit"]==0])>=8
+          print("All 15 toggles excluding screen recording plus charger are represented where applicable; the matrix records 16 categories including charger. Static names/imports are candidates, not verified runtime state.",flush=True)
+          PY
+      - name: Preserve state producer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grimoire-state-producers-24B156
+          path: ${{ runner.temp }}/grimoire-state-producers/
+          if-no-files-found: warn
