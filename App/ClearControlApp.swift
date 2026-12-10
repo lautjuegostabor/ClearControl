@@ -12,7 +12,9 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
         if request.identifier == "clearsign.warning48" || request.identifier == "clearsign.warning24" {
             return [.list, .banner, .sound]
         }
-        if (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
+        if ConnectivityBridge.isActionRequest(request) ||
+           (request.identifier == BatteryEventState.marker && request.content.title == BatteryEventState.title) ||
+           (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
            (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") ||
            (request.identifier.hasPrefix("clearcontrol.refresh.config.") && request.content.title == "ClearControl configuración") ||
            (request.identifier.hasPrefix("clearcontrol.external.") && request.content.title == "ClearControl") {
@@ -373,7 +375,7 @@ struct SetupView: View {
                             if !ok { Task { @MainActor in helpStatus = "No se pudo abrir Ajustes." } }
                         }
                     }
-                    Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para ClearControl.").font(.footnote)
+                    Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para Grimoire. El título interno ClearControl se conserva para no romper los filtros de Atajos.").font(.footnote)
                 }
                 panel {
                     Text("Manual de configuración").font(.headline)
@@ -395,7 +397,7 @@ struct SetupView: View {
                     Text("Solución de problemas").font(.headline)
                     action("Reaplicar apariencia", symbol: "paintpalette", busy: appearanceBusy) { applyAppearance(appearance) }
                     if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.caption).foregroundStyle(.secondary) }
-                    action("Limpiar avisos de ClearControl", symbol: "bell.slash", busy: cleaning) {
+                    action("Limpiar avisos de Grimoire", symbol: "bell.slash", busy: cleaning) {
                         cleaning = true
                         Task { @MainActor in
                             await ConnectivityBridge.clearDeliveredRequests()
