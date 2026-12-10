@@ -39,10 +39,16 @@ jobs:
         timeout-minutes: 3
         run: |
           set -euo pipefail
-          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e' -print -quit)
-          test -n "$DSC"
+          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
+          if [[ -z "$DSC" ]]; then DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e' -print -quit); fi
+          if [[ -z "$DSC" ]]; then echo 'No main cache found'; exit 1; fi
+          ls -lh "$DSC"
+          ipsw dyld disass --help
+          ipsw dyld symaddr --help
           echo "CACHE: $DSC"
           SYMBOL='_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF'
-          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL"
-          ipsw dyld disass "$DSC" --image WidgetKit --symbol "$SYMBOL" --no-color
+          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL" || echo 'Symbol lookup failed; trying disassembly directly'
+          if ! ipsw dyld disass "$DSC" --image WidgetKit --symbol "$SYMBOL" --no-color; then
+            ipsw dyld disass "$DSC" --symbol "$SYMBOL" --no-color
+          fi
           ipsw class-dump "$DSC" ChronoServices --no-color | grep -i -C 4 'disablesControlStateCaching' || true
