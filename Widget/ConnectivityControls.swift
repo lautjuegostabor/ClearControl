@@ -51,19 +51,12 @@ struct NativeValueProvider: ControlValueProvider {
     static func read(_ id: String) async -> ControlSnapshot {
         let delivered = await readNotifications()
         let appearance = AppearancePreference.saved
-        var charging = false
-        if id == "ahorro" {
-            let fallback = BatteryEventState.consume(delivered)
-            if let live = await BatteryEventState.nativeCharging() {
-                charging = live
-                UserDefaults.standard.set(live, forKey: BatteryEventState.key)
-            } else {
-                charging = fallback
-            }
-        }
+        let charging = id == "ahorro" ? await BatteryEventState.resolve(delivered) : false
         // The same source policy used by the full state audit. Do not
         // perform every diagnostic query for each individual control.
+        let started = Date().timeIntervalSince1970
         let live = await LocalStateReaders.liveState(id)
+        if let live { GlobalStateStore.recordObservation(id, value: live, started: started) }
         return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
