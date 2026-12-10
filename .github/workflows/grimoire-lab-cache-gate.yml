@@ -1,0 +1,150 @@
+name: Grimoire Lab native cache gate
+on:
+  push:
+    branches: [research/grimoire-lab]
+    paths: ['.github/workflows/grimoire-lab-cache-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache-gate:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate genuine callable WidgetKit declaration across installed iOS SDKs
+        id: gate
+        working-directory: Lab
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p cache-gate/graphs
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess, json
+          root=pathlib.Path("cache-gate")
+          def run(args, env, limit=45):
+              try:
+                  p=subprocess.run(args,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=limit)
+                  return p.returncode,p.stdout.decode("utf-8","replace")
+              except subprocess.TimeoutExpired as e:
+                  return 124,(e.stdout or b"").decode("utf-8","replace")
+              except OSError as e:
+                  return 127,str(e)
+          candidates=[]
+          for x in sorted(pathlib.Path("/Applications").glob("Xcode*.app")):
+              developer=x/"Contents/Developer"
+              env={**os.environ,"DEVELOPER_DIR":str(developer)}
+              rc,sdk=run(["xcrun","--sdk","iphoneos","--show-sdk-path"],env,15)
+              if rc: continue
+              sdk=sdk.strip()
+              path=pathlib.Path(sdk)
+              if path.is_dir(): candidates.append((x.name,developer,path,env))
+          print("Available installed SDKs:",[(n,str(s)) for n,d,s,e in candidates],flush=True)
+          (root/"inventory.json").write_text(json.dumps([(n,str(s)) for n,d,s,e in candidates],indent=2))
+          # Prefer newest SDK. Limit to distinct SDK versions to avoid repeated equivalent checks.
+          seen=set(); accepted=None
+          def version(c):
+              return tuple(int(v) for v in re.findall(r"\d+",c[2].name))
+          for i,(name,developer,sdk,env) in enumerate(sorted(candidates,key=version,reverse=True)):
+              if sdk.name in seen: continue
+              seen.add(sdk.name)
+              if len(seen)>3:break
+              prefix=root/f"sdk-{i}"
+              prefix.mkdir(exist_ok=True)
+              module=sdk/"System/Library/Frameworks/WidgetKit.framework/Modules/WidgetKit.swiftmodule"
+              interfaces=list(module.glob("*.swiftinterface"))
+              print(f"\n=== {name} {sdk.name} ===",flush=True)
+              print("Module files:",[p.name for p in module.glob("*")],flush=True)
+              groups=set()
+              for p in interfaces:
+                  lines=p.read_text(errors="replace").splitlines()
+                  for index,line in enumerate(lines):
+                      if "disablesControlStateCaching" in line:
+                          snippet="\n".join(lines[max(0,index-6):index+2])
+                          print(p.name,snippet,flush=True)
+                          with (prefix/"declaration.txt").open("a") as f:f.write(p.name+"\n"+snippet+"\n")
+                  if p.name.endswith(".private.swiftinterface"):
+                      groups.update(re.findall(r"@_spi\(([A-Za-z_][A-Za-z0-9_]*)\)", "\n".join(lines)))
+              # The API digester reports genuine SPI group names from module declarations.
+              rc,out=run(["xcrun","swift-api-digester","-dump-sdk","-abi","-module","WidgetKit","-sdk",str(sdk),"-target","arm64-apple-ios26.0","-o",str(prefix/"abi.json")],env,60)
+              (prefix/"digester.log").write_text(out)
+              print("API digester exit:",rc,flush=True)
+              def walk(node):
+                  if isinstance(node,list):
+                      for v in node:walk(v)
+                  elif isinstance(node,dict):
+                      names=[str(node.get(k,"")) for k in ("name","printedName","usr","mangledName")]
+                      if any("disablesControlStateCaching" in v or "disablesC12StateCaching" in v for v in names):
+                          print("Declaration:",json.dumps(node)[:4000],flush=True)
+                          for k,v in node.items():
+                              if "spi" in k.lower() and isinstance(v,list):
+                                  groups.update(s for s in v if isinstance(s,str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",s))
+                      for k,v in node.items():
+                          if isinstance(v,(dict,list)):walk(v)
+              if (prefix/"abi.json").exists():
+                  try:walk(json.loads((prefix/"abi.json").read_text()))
+                  except Exception as ex:print("ABI parse:",ex,flush=True)
+              # Direct compilation is the test, never infer callability from an export alone.
+              for group in [""]+sorted(groups)[:12]:
+                  imports=f"@_spi({group}) import WidgetKit" if group else "import WidgetKit"
+                  src=prefix/"probe.swift"
+                  src.write_text("import SwiftUI\n"+imports+"\n@MainActor func probe<C: ControlWidgetConfiguration>(_ c: C) -> some ControlWidgetConfiguration { c.disablesControlStateCaching() }\n")
+                  rc,out=run(["xcrun","--sdk","iphoneos","swiftc","-typecheck","-target","arm64-apple-ios26.0","-sdk",str(sdk),str(src)],env,25)
+                  (prefix/f"probe-{group or 'public'}.log").write_text(out)
+                  print(f"Probe {group or 'public'}: {rc} {out[:400]}",flush=True)
+                  if rc==0:
+                      accepted=(developer,imports,str(sdk));break
+              if accepted:break
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("callable="+("true" if accepted else "false")+"\n")
+          if accepted:
+              developer,imports,sdk=accepted
+              p=pathlib.Path("Widget/LabControls.swift")
+              old=p.read_text()
+              assert old.count("import WidgetKit")==1
+              p.write_text(old.replace("import WidgetKit",imports,1))
+              with open(os.environ["GITHUB_ENV"],"a") as f:f.write("DEVELOPER_DIR="+str(developer)+"\n")
+              (root/"result.txt").write_text("CALLABLE: "+sdk+"; "+imports+"\n")
+              print("Native modifier typechecked. Building Lab with required control.",flush=True)
+          else:
+              (root/"result.txt").write_text("NOT CALLABLE: no verified declaration in available installed SDKs. No replacement IPA built.\n")
+              print("No verified callable declaration; stop before build.",flush=True)
+          PY
+      - name: Compile Lab only if native cache modifier was accepted
+        if: steps.gate.outputs.callable == 'true'
+        working-directory: Lab
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -eo pipefail
+          command -v xcodegen || brew install xcodegen
+          python3 Tools/icon.py
+          xcodegen generate
+          xcodebuild -project GrimoireLab.xcodeproj -scheme GrimoireLab -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=LAB_NATIVE_NOCACHE build 2>&1 | tee cache-gate/build.log
+          app=build/Build/Products/Release-iphoneos/GrimoireLab.app
+          ext="$app/PlugIns/GrimoireLabExtension.appex"
+          test -s "$app/GrimoireLab"
+          test -s "$ext/GrimoireLabExtension"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.clearcontrol.lab
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx com.clearcontrol.lab.controls
+          nm -u "$ext/GrimoireLabExtension" > cache-gate/undefined-symbols.txt
+          grep -F 'disablesC12StateCaching' cache-gate/undefined-symbols.txt
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry Grimoire-Lab-NativeCache.ipa Payload
+          unzip -t Grimoire-Lab-NativeCache.ipa
+          shasum -a 256 Grimoire-Lab-NativeCache.ipa
+      - name: Preserve gate results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Lab-native-cache-gate
+          path: Lab/cache-gate/
+          if-no-files-found: warn
+      - name: Publish IPA only with actual cache modifier
+        if: steps.gate.outputs.callable == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Lab-NativeCache
+          path: Lab/Grimoire-Lab-NativeCache.ipa
+          if-no-files-found: error
