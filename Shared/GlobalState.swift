@@ -4,6 +4,8 @@ import WidgetKit
 import AppIntents
 import UserNotifications
 import CoreBluetooth
+import CoreTelephony
+import Intents
 import Darwin
 
 @_silgen_name("cc_local_airplane") private func ccAirplane() -> Int32
@@ -110,6 +112,25 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         var raw: UInt64 = 0
         return ccRinger(&raw) == 0 && raw <= 1 ? raw : nil
     }
+    // One authoritative selection policy for both the provider and explicit
+    // refreshes. A candidate, unavailable result or ambiguous result must
+    // never replace a previously known value.
+    static func liveState(_ id: String) async -> Bool? {
+        switch id {
+        case "avion": return airplaneState()
+        case "bluetooth": return (await bluetoothAdapterState()).value
+        case "ahorro": return ProcessInfo.processInfo.isLowPowerModeEnabled
+        case "silencio": return calibratedSilentState()
+        // The following are deliberately not promoted from diagnostic
+        // evidence until their exact semantics are established in a provider.
+        case "wifi", "datos", "airdrop", "hotspot", "vpn", "linterna",
+             "rotacion", "nocturna", "punto_blanco", "oscuro", "no_molestar",
+             "grabacion":
+            return nil
+        default: return nil
+        }
+    }
+
     static func collect(style: UIUserInterfaceStyle? = nil, allowBluetoothPrompt: Bool = false, origin: String, zeroIsSilent: Bool?) async -> StateReport {
         let started = Date().timeIntervalSince1970
         var rows: [StateObservation] = []
@@ -117,9 +138,14 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         rows.append(observation("avion", airplane >= 0 ? airplane == 1 : nil, true, "RadiosPreferences", airplane >= 0 ? "Validado en iOS 27.2.1 (app); acceso desde extensión pendiente." : "Sin acceso"))
         rows.append(observation("airdrop", nil, false, "Sharing", "No hay un lector acreditado de los tres modos."))
         let counts = networkCounts()
-        let wifi = await WiFiRadioEvidence.read()
-        rows.append(observation("wifi", wifi.value, false, "Network / política Wi-Fi", wifi.detail + " · " + WiFiRadioEvidence.linkFlags() + " · contraste en dispositivo pendiente; sin ruta no significa apagado"))
-        rows.append(observation("datos", nil, false, "Atajos / CoreTelephony", "La disponibilidad de red no equivale al interruptor general."))
+        // Both paths are passive and bounded. Run together, not serially.
+        async let wifiRead = NetworkRadioEvidence.read(.wifi)
+        async let cellularRead = NetworkRadioEvidence.read(.cellular)
+        let links = NetworkRadioEvidence.linkFlags()
+        let (wifi, cellular) = await (wifiRead, cellularRead)
+        rows.append(observation("wifi", wifi.value, false, "Network / política Wi-Fi", wifi.detail + " · " + links + " · contraste encendido sin asociación y desconexión temporal pendiente"))
+        let permission = CTCellularData().restrictedState
+        rows.append(observation("datos", cellular.value, false, "Network / política celular", cellular.detail + " · permiso local=" + String(describing: permission) + " · la restricción de esta app no acredita el interruptor general"))
         let bluetooth = await bluetoothAdapterState(allowPrompt: allowBluetoothPrompt, waitSteps: 30)
         rows.append(observation("bluetooth", bluetooth.value, bluetooth.value != nil, "CoreBluetooth", bluetooth.detail + "; no equivale a desconexión temporal."))
         rows.append(observation("hotspot", nil, false, "getifaddrs", counts.map { "bridge100=\($0.hotspot); no equivale a permitir conexiones." } ?? "sin interfaces"))
@@ -138,7 +164,13 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let status = ccRinger(&raw)
         let silent: Bool? = status == 0 && raw <= 1 ? (raw == 0 ? (zeroIsSilent ?? true) : !(zeroIsSilent ?? true)) : nil
         rows.append(observation("silencio", silent, zeroIsSilent != nil, "Darwin ringerstate", "status=\(status); bruto=\(raw). " + (zeroIsSilent == nil ? "Sin calibrar: 0=silencio según referencia histórica." : "Correspondencia calibrada por el usuario.")))
-        rows.append(observation("no_molestar", nil, false, "Atajos", "Se necesita el modo específico, no solo concentración genérica."))
+        // Read the already-authorized public signal only. Never ask for
+        // permission in a provider and never equate generic Focus with DND.
+        let focus = INFocusStatusCenter.default
+        let focusDetail = focus.authorizationStatus == .authorized
+            ? (focus.focusStatus.isFocused.map { String($0) } ?? "desconocido")
+            : "no autorizado"
+        rows.append(observation("no_molestar", nil, false, "Intents / estado compartido de Focus", "Focus genérico=" + focusDetail + " · no identifica el modo No molestar"))
         return StateReport(started: started, observations: rows, origin: origin)
     }
 }
