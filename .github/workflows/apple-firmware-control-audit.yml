@@ -8,7 +8,7 @@ permissions:
 jobs:
   firmware:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check official firmware URL and disk capacity
         shell: bash
@@ -70,3 +70,41 @@ jobs:
           test -n "$DSC"
           ipsw class-dump "$DSC" ChronoServices --no-color > "$RUNNER_TEMP/control-descriptors.txt"
           grep -i -B 2 -A 2 'disablesControlStateCaching' "$RUNNER_TEMP/control-descriptors.txt" || echo 'Descriptor not printed by class-dump'
+
+      - name: Map control state lifecycle references in relevant Apple libraries
+        shell: bash
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
+          test -n "$DSC"
+          mkdir -p "$RUNNER_TEMP/lifecycle"
+          for LIB in WidgetKit ChronoCore ChronoServices ChronoUIServices ControlCenterUI; do
+            echo "=== $LIB ==="
+            if ipsw dyld macho "$DSC" "$LIB" --objc-refs --no-color > "$RUNNER_TEMP/lifecycle/$LIB.refs" 2>&1; then
+              grep -iE 'disablesControlStateCaching|setDisablesControlStateCaching:|subscribeToSessionWithRequest:|setVisibility:|reloadControlsForExtension:|getControlState' "$RUNNER_TEMP/lifecycle/$LIB.refs" | sed -n '1,100p' || true
+            else
+              tail -n 5 "$RUNNER_TEMP/lifecycle/$LIB.refs"
+            fi
+            if ipsw dyld macho "$DSC" "$LIB" --symbols --demangle --no-color > "$RUNNER_TEMP/lifecycle/$LIB.symbols" 2>&1; then
+              grep -iE 'disablesControlStateCaching|Control.*(cache|visibility|session|reload|currentValue)|ControlState' "$RUNNER_TEMP/lifecycle/$LIB.symbols" | sed -n '1,100p' || true
+            else
+              tail -n 5 "$RUNNER_TEMP/lifecycle/$LIB.symbols"
+            fi
+          done
+      - name: Locate consumers of cache policy by cross reference
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
+          test -n "$DSC"
+          ipsw dyld objc sel "$DSC" disablesControlStateCaching --no-color | tee "$RUNNER_TEMP/lifecycle/cache-selector.txt"
+          ADDR=$(awk '/disablesControlStateCaching/ && $1 ~ /^0x[0-9a-fA-F]+:$/ {sub(/:$/, "", $1); print $1; exit}' "$RUNNER_TEMP/lifecycle/cache-selector.txt")
+          if [[ ! "$ADDR" =~ ^0x[0-9a-fA-F]+$ ]]; then echo "Selector address not resolved; no cross-reference conclusion"; exit 1; fi
+          echo "Selector address: $ADDR"
+          for LIB in ChronoCore ChronoUIServices WidgetKit; do
+            echo "=== Cross references in $LIB ==="
+            ipsw dyld xref "$DSC" "$ADDR" --image "$LIB" --no-color > "$RUNNER_TEMP/lifecycle/$LIB.xrefs" 2>&1 || echo "Cross-reference command failed for $LIB"
+            sed -n '1,180p' "$RUNNER_TEMP/lifecycle/$LIB.xrefs"
+          done
