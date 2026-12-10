@@ -25,10 +25,11 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Grimoire
+        CFBundleName: Grimoire
         CFBundleShortVersionString: '0.6.6'
         CFBundleVersion: '34'
         UILaunchScreen: {}
-        NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
+        NSBluetoothAlwaysUsageDescription: "Grimoire consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         BGTaskSchedulerPermittedIdentifiers: [com.clearcontrol.app.clearsign]
         UIBackgroundModes: [processing]
         NSBonjourServices: ['_remotepairing-pairable-host._tcp']
@@ -59,7 +60,7 @@ targets:
             UIPrerenderedIcon: true
         CFBundleShortVersionString: '0.6.6'
         CFBundleVersion: '34'
-        NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
+        NSBluetoothAlwaysUsageDescription: "Grimoire consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
