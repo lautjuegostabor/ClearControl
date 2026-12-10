@@ -9,7 +9,7 @@ permissions:
 jobs:
   firmware:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Check official firmware URL and disk capacity
         shell: bash
@@ -50,7 +50,7 @@ jobs:
           find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
       - name: Audit state publishers and exact reader implementations
         shell: bash
-        timeout-minutes: 45
+        timeout-minutes: 70
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -182,6 +182,40 @@ jobs:
           check_rc,check_out=run(warm,120)
           (report/"symbol-index-reopen.txt").write_text(check_out)
           assert check_rc==0 and "failed to load" not in check_out.lower(), "Symbol index cannot be reopened"
+          # With a verified index, inspect full symbolized reader entry points.
+          # The prior raw 90-instruction excerpts are not semantic evidence.
+          # Keep exact function bounds (no --count), symbol annotations and calls.
+          help_rc,help_text=run(["ipsw","dyld","disass","--help"],30)
+          (report/"disass-help.txt").write_text(help_text)
+          assert help_rc==0 and "--cache" in help_text and "--vaddr" in help_text
+          annotated=[]
+          def annotated_trace(address,image,method):
+              rc,body=run(["ipsw","dyld","disass",str(dsc),"--vaddr",address,"--cache",str(index),"--no-color"],120)
+              (report/(image+"-"+address+"-symbolic.txt")).write_text(method+"\nexit="+str(rc)+"\n"+body)
+              instructions=[line for line in body.splitlines() if re.search(r"0x[0-9a-f]+:\s+[0-9a-f]{2}\s+[0-9a-f]{2}",line,re.I)]
+              calls=[line for line in instructions if re.search(r"\b(?:bl|blr|b)\s+",line)]
+              ok=rc==0 and bool(instructions) and "failed to load addr2sym" not in body.lower()
+              row={"image":image,"method":method,"address":address,"exit":rc,"instruction_count":len(instructions),"call_sites":calls,"symbolic_output":ok}
+              print("SYMBOLIC "+json.dumps(row),flush=True)
+              return row
+          for address,image,method in selected:
+              annotated.append(annotated_trace(address,image,method))
+          (report/"symbolic-readers.json").write_text(json.dumps(annotated,indent=2))
+          assert annotated and all(row["symbolic_output"] for row in annotated), "Incomplete symbolic reader evidence"
+          # Capture additional Objective-C API declarations for the remaining
+          # candidates; this is read-only metadata, not an entitlement grant.
+          metadata=[]
+          meta_targets={"SharingUI":r"SFAirDropDiscoveryController|discoverableMode","Sharing":r"discoverableMode|SFAirDropDiscovery","CoreTelephony":r"getTetheringStatusSync|CTTetheringStatus|CellularDataSettings|CellularDataPlanGetIsEnabled","AccessibilityUtilities":r"reduceWhitePointEnabled|AXSettings","ControlCenterUI":r"isOrientationLocked|CCUIControlCenterSystemAgent","UIKitServices":r"UISUserInterfaceStyleMode","DoNotDisturb":r"DNDStateService|activeModeIdentifier","CoreBrightness":r"CBBlueLightClient|getBlueLightStatus"}
+          for image,pattern in meta_targets.items():
+              if image not in images:
+                  metadata.append({"image":image,"exit":-1,"matches":[]})
+                  continue
+              rc,body=run(["ipsw","dyld","macho",str(dsc),images[image],"--objc","--no-color"],100)
+              matches=[line for line in body.splitlines() if re.search(pattern,line,re.I)]
+              (report/(image+"-objc-readers.txt")).write_text("\n".join(matches))
+              metadata.append({"image":image,"exit":rc,"matches":matches})
+              print("OBJC "+json.dumps({"image":image,"exit":rc,"matches":len(matches)}),flush=True)
+          (report/"objc-readers.json").write_text(json.dumps(metadata,indent=2))
           # Prioritize state-oriented names. A string xref alone is not proof
           # that notify_set_state writes that key or that a client may read it.
           def relevance(name):
