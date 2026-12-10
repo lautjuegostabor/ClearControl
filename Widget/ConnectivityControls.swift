@@ -61,19 +61,9 @@ struct NativeValueProvider: ControlValueProvider {
                 charging = fallback
             }
         }
-        // Read only the current control, not an entire diagnostic report.
-        // RadiosPreferences was validated in the app; extension behavior remains
-        // subject to runtime verification. Silence requires explicit calibration.
-        let live: Bool?
-        switch id {
-        case "avion": live = LocalStateReaders.airplaneState()
-        case "bluetooth": live = (await LocalStateReaders.bluetoothAdapterState()).value
-        case "silencio": live = LocalStateReaders.calibratedSilentState()
-        // Do not promote the white-point candidate to an authoritative
-        // state on the strength of a single OFF result from Lab.
-        case "punto_blanco": live = nil
-        default: live = nil
-        }
+        // The same source policy used by the full state audit. Do not
+        // perform every diagnostic query for each individual control.
+        let live = await LocalStateReaders.liveState(id)
         return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
