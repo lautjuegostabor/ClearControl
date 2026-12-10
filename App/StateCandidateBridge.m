@@ -63,9 +63,13 @@ int32_t cc_candidate_hotspot(void) {
 }
 int32_t cc_candidate_data(void) {
     @try {
-        id status=cc_telephony_read(@"getInternetConnectionAvailabilitySync:");
-        if (!status) return -1;
-        return cc_bool(status,@"available");
+        // Connectivity availability is not the global cellular-data switch.
+        // Retain the settings-specific read as a candidate only; nil/error/ABI
+        // mismatch stays unknown. No production promotion without device evidence.
+        id status=cc_telephony_read(@"getDataSettingsSync:");
+        Class expected=NSClassFromString(@"CTDataSettings");
+        if (!status || !expected || ![status isKindOfClass:expected]) return -1;
+        return cc_bool(status,@"isCellularDataEnabled");
     } @catch (__unused NSException *e) { return -1; }
 }
 int32_t cc_candidate_airdrop(void) {
@@ -98,7 +102,9 @@ int32_t cc_candidate_nightshift(void) {
             const char *fields=strchr(arg,'=');
             ok=fields && ((strncmp(fields+1,"BBB",3)==0)||(strncmp(fields+1,"ccc",3)==0));
             if(ok) NSGetSizeAndAlignment(arg+1,&size,&align);
-            ok=ok && (size==32 || size==40) && align<=8;
+            // Exact 24B156 trace copies 32 + 8 bytes on success.
+            // A 32-byte declared layout must not be accepted as compatible.
+            ok=ok && size==40 && align<=8;
         }
         free(ret);free(arg);
         if(!ok) return -1;
