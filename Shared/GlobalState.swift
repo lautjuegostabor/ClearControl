@@ -7,6 +7,7 @@ import CoreBluetooth
 import Darwin
 
 @_silgen_name("cc_local_airplane") private func ccAirplane() -> Int32
+@_silgen_name("cc_local_whitepoint") private func ccWhitePoint() -> Int32
 @_silgen_name("cc_local_ringer") private func ccRinger(_ state: UnsafeMutablePointer<UInt64>) -> Int32
 
 struct StateObservation: Codable, Sendable {
@@ -70,6 +71,16 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         default: return nil
         }
     }
+    // The actual AXSettings setting, unlike a screen-brightness heuristic.
+    // Lab returned a boolean in the app; correctness in the extension
+    // still needs the on/off contrast before it can be called validated.
+    static func whitePointState() -> Bool? {
+        switch ccWhitePoint() {
+        case 0: return false
+        case 1: return true
+        default: return nil
+        }
+    }
     static func calibratedSilentState() -> Bool? {
         guard let zeroIsSilent = RefreshPreferences.saved.zeroIsSilent,
               let raw = ringerRaw() else { return nil }
@@ -115,19 +126,10 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         rows.append(observation("linterna", nil, false, "AVFoundation", "Lector anterior descartado en dispositivo real."))
         rows.append(observation("rotacion", nil, false, "CoreDevice", "getDisplayInfo descartado; no girar el dispositivo."))
         rows.append(observation("ahorro", ProcessInfo.processInfo.isLowPowerModeEnabled, true, "ProcessInfo", "Bajo consumo."))
-        let device = UIDevice.current
-        let prior = device.isBatteryMonitoringEnabled
-        device.isBatteryMonitoringEnabled = true
-        var battery = device.batteryState
-        for _ in 0..<3 where battery == .unknown {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            battery = device.batteryState
-        }
-        device.isBatteryMonitoringEnabled = prior
-        let charging: Bool? = battery == .unknown ? nil : battery == .charging || battery == .full
-        rows.append(observation("Cargador", charging, false, "UIDevice", "Conectado todavía pendiente de contrastar; se conserva el sistema actual de eventos."))
+        let charging = await BatteryEventState.nativeCharging()
+        rows.append(observation("Cargador", charging, false, "UIDevice", "Lectura directa; validación de ambos estados desde extensión pendiente."))
         rows.append(observation("nocturna", nil, false, "CoreBrightness", "Consulta segura del estado binario pendiente."))
-        rows.append(observation("punto_blanco", nil, false, "AXSettings / RSD", "Lector adicional en diagnóstico ampliado."))
+        rows.append(observation("punto_blanco", whitePointState(), false, "AXSettings", "Lector directo candidato; contraste encendido/apagado y acceso desde extensión pendientes."))
         let effective = style ?? UITraitCollection.current.userInterfaceStyle
         let dark: Bool? = effective == .dark ? true : effective == .light ? false : nil
         rows.append(observation("oscuro", dark, style != nil, "UITraitCollection", style != nil ? "Apariencia efectiva de la app sin override." : "Apariencia del proceso; no se asume igual al ajuste global."))
