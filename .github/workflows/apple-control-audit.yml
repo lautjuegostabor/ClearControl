@@ -1,0 +1,77 @@
+name: Read-only Apple control API audit
+on:
+  push:
+    branches: [research/apple-control-sdk-audit]
+    paths: ['.github/workflows/apple-control-audit.yml']
+permissions:
+  contents: read
+jobs:
+  indexed-firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query public Ravel catalogue (metadata only)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request, urllib.error, json
+          URL = "https://ravel.dbg.re/mcp"
+          headers = {"Content-Type":"application/json", "Accept":"application/json, text/event-stream"}
+          def rpc(obj):
+              req=urllib.request.Request(URL,data=json.dumps(obj).encode(),headers=headers,method="POST")
+              with urllib.request.urlopen(req,timeout=25) as response:
+                  if response.headers.get("Mcp-Session-Id"):
+                      headers["Mcp-Session-Id"]=response.headers["Mcp-Session-Id"]
+                  raw=response.read().decode()
+                  if not raw.strip(): return {}
+                  if raw.lstrip().startswith("{"): return json.loads(raw)
+                  for line in raw.splitlines():
+                      if line.startswith("data:"):
+                          val=json.loads(line[5:].strip())
+                          if val.get("id")==obj.get("id"): return val
+                  raise RuntimeError("No matching JSON-RPC reply")
+          def show(obj):
+              print(json.dumps(obj,ensure_ascii=False)[:40000],flush=True)
+          init=rpc({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"control-api-audit","version":"1.0"}}})
+          show(init)
+          if "error" in init: raise RuntimeError(init)
+          headers["MCP-Protocol-Version"]=init.get("result",{}).get("protocolVersion","2025-03-26")
+          rpc({"jsonrpc":"2.0","method":"notifications/initialized"})
+          for i,q in enumerate(["disablesControlStateCaching","disableControlStateCaching","CHSControlDescriptor"],2):
+              print("QUERY",q,flush=True)
+              try:
+                  show(rpc({"jsonrpc":"2.0","id":i,"method":"tools/call","params":{"name":"search_records","arguments":{"query":q,"mode":"contains","build":"24B156","limit":30}}}))
+              except Exception as e: print("QUERY ERROR",str(e),flush=True)
+          PY
+  sdk:
+    runs-on: macos-26-intel
+    timeout-minutes: 8
+    steps:
+      - name: Read installed Apple SDK interfaces (no application build)
+        shell: bash
+        run: |
+          set -eu
+          xcodebuild -version
+          xcodebuild -showsdks
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          printf 'SDK path: %s\n' "$SDK"
+          python3 - "$SDK" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1])
+          pat=re.compile(r'disabl\w*(?:ControlState|StateCaching|ControlCaching)|(?:ControlState|StateCaching|ControlCaching)\w*|ControlWidgetConfiguration|ControlValueProvider|controlPushHandler',re.I)
+          for fw in ["WidgetKit","SwiftUI","AppIntents"]:
+              path=root/"System/Library/Frameworks"/(fw+".framework")
+              if not path.exists():
+                  print(fw,"not present"); continue
+              files=[p for p in path.rglob("*.swiftinterface") if "arm64e" not in p.name]
+              print("FRAMEWORK",fw,"interfaces",len(files))
+              for p in files:
+                  if "arm64-apple-ios" not in p.name: continue
+                  print("FILE",p)
+                  count=0
+                  for i,line in enumerate(p.read_text(errors="replace").splitlines(),1):
+                      if pat.search(line):
+                          print(f"{i}: {line[:700]}")
+                          count+=1
+                          if count>=140: print("OUTPUT LIMIT");break
+          PY
