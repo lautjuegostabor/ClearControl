@@ -1,0 +1,48 @@
+name: Apple firmware 24B156 read-only control audit
+on:
+  push:
+    branches: [research/apple-control-sdk-audit]
+    paths: ['.github/workflows/apple-firmware-control-audit.yml']
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - name: Check official firmware URL and disk capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          curl --fail --silent --show-error --location --head --max-time 30 "$URL"
+          df -h .
+      - name: Install public firmware inspection tool
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          command -v ipsw || brew install blacktop/tap/ipsw
+          ipsw version
+          ipsw extract --help
+      - name: Extract only the matching device shared cache from official IPSW
+        shell: bash
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          mkdir -p "$RUNNER_TEMP/apple-control-audit"
+          ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
+          find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
+      - name: Inspect WidgetKit cache policy and descriptor (no app or device modification)
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e' -print -quit)
+          test -n "$DSC"
+          echo "CACHE: $DSC"
+          SYMBOL='_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF'
+          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL"
+          ipsw dyld disass "$DSC" --image WidgetKit --symbol "$SYMBOL" --no-color
+          ipsw class-dump "$DSC" ChronoServices --no-color | grep -i -C 4 'disablesControlStateCaching' || true
