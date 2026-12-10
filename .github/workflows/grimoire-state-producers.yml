@@ -9,7 +9,7 @@ permissions:
 jobs:
   firmware:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check official firmware URL and disk capacity
         shell: bash
@@ -50,7 +50,7 @@ jobs:
           find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
       - name: Audit state publishers and exact reader implementations
         shell: bash
-        timeout-minutes: 19
+        timeout-minutes: 45
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -165,10 +165,58 @@ jobs:
               for row,out in pool.map(trace,selected):
                   coverage.append(row)
                   print("\n=== TRACE "+row["image"]+" "+row["method"]+" "+row["address"]+" exit="+str(row["exit"])+" ===\n"+out[:10000],flush=True)
-          # Quiet mode cannot establish symbolic cross-references. Do not
-          # misrepresent names or import co-occurrence as a publisher match.
+          # Build a fresh, explicitly named symbol index once, before any xref.
+          # Never allow several processes to create the same index or reuse a
+          # partially written file after a timeout.
+          index=root/"grimoire-24B156-symbols.a2s"
+          index.unlink(missing_ok=True)
+          assert selected, "No exact-build function addresses available"
+          seed=selected[0][0]
+          warm=["ipsw","dyld","a2s",str(dsc),seed,"--cache",str(index),"--no-color"]
+          warm_rc,warm_out=run(warm,600)
+          (report/"symbol-index-build.txt").write_text(warm_out)
+          print("SYMBOL INDEX BUILD exit="+str(warm_rc)+" bytes="+str(index.stat().st_size if index.exists() else 0),flush=True)
+          if warm_rc!=0 or not index.exists() or index.stat().st_size==0:
+              index.unlink(missing_ok=True)
+              raise RuntimeError("Symbol index initialization failed; xrefs not attempted")
+          check_rc,check_out=run(warm,120)
+          (report/"symbol-index-reopen.txt").write_text(check_out)
+          assert check_rc==0 and "failed to load" not in check_out.lower(), "Symbol index cannot be reopened"
+          # Prioritize state-oriented names. A string xref alone is not proof
+          # that notify_set_state writes that key or that a client may read it.
+          def relevance(name):
+              score=0
+              if re.search(r"state|enabled|locked|powered|mode|status",name,re.I):score+=5
+              if re.search(r"changed|change|switch",name,re.I):score+=3
+              if re.search(r"analytics|entitlement|private\.|service|module|configuration|diagnostic",name,re.I):score-=7
+              return score
           xref_results=[]
-          (report/"xref-limit.txt").write_text("The previous symbolic xref pass failed because the address-to-symbol index was corrupt. This pass deliberately uses raw instructions; named publisher relationships remain unproven.\n")
+          chosen=set()
+          for control in modules:
+              candidates=[]
+              for scan in scans:
+                  if not any("notify_set_state" in line for line in scan["imports"]):continue
+                  for n in scan["names"]:
+                      if control in n["controls"]:
+                          candidates.append((scan,n))
+              candidates.sort(key=lambda item:(-relevance(item[1]["name"]),item[0]["image"],item[1]["name"]))
+              # Scan the two highest-ranked distinct names per control; preserve
+              # remaining candidates in scans.json, not silently declare them solved.
+              count=0
+              for scan,n in candidates:
+                  key=(scan["image"],n["address"])
+                  if key in chosen:continue
+                  chosen.add(key)
+                  rc,body=run(["ipsw","dyld","xref",str(dsc),n["address"],"--image",scan["path"],"--cache",str(index),"--no-color"],90)
+                  (report/(scan["image"]+"-xref-"+n["address"]+".txt")).write_text(n["name"]+"\nexit="+str(rc)+"\n"+body)
+                  row={"control":control,"image":scan["image"],"name":n["name"],"address":n["address"],"exit":rc,"query_completed":rc==0}
+                  xref_results.append(row)
+                  print("XREF "+json.dumps(row)+"\n"+body[:5000],flush=True)
+                  if "failed to load addr2sym cache" in body.lower():
+                      raise RuntimeError("Symbol index failed during xref; no successful audit claimed")
+                  count+=1
+                  if count>=2:break
+          (report/"xref-limit.txt").write_text("Ranked string xrefs are evidence only. Publisher call chains, permissions, unselected candidates and runtime semantics remain unproven.\n")
           matrix={}
           for control in modules:
               matrix[control]={"images_scanned":[s["image"] for s in scans if control in s["controls"] and s["symbols_exit"]==0 and s["strings_exit"]==0],
@@ -179,6 +227,8 @@ jobs:
           successful=[r for r in coverage if r["instruction_evidence"]]
           assert len(matrix)==16 and len([s for s in scans if s["symbols_exit"]==0])>=8
           assert len(successful)>=8 and any(r["image"]=="CoreTelephony" for r in successful) and any(r["image"]=="CoreBrightness" for r in successful), "Insufficient actual instruction evidence; not a successful trace audit"
+          assert xref_results and any(row["query_completed"] for row in xref_results), "No xref query completed"
+          print("Xref queries completed: "+str(sum(row["query_completed"] for row in xref_results))+"/"+str(len(xref_results))+"; query success is not a publisher match.",flush=True)
           print("Instruction evidence: "+str(len(successful))+"/"+str(len(coverage))+"; 15 stateful toggles plus charger represented in the inventory. Runtime validity and publisher relationships remain unproven.",flush=True)
           PY
       - name: Preserve state producer evidence
