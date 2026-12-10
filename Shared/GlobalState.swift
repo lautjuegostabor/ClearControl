@@ -5,6 +5,7 @@ import AppIntents
 import UserNotifications
 import CoreBluetooth
 import CoreTelephony
+import CFNetwork
 import Intents
 import Darwin
 
@@ -64,6 +65,36 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         }
         return result
     }
+    // Passive, scoped VPN evidence. An older published Actions implementation
+    // uses CFNetwork proxy scope names rather than counting all kernel tunnels.
+    // Scope presence does not identify the user's chosen VPN, and absence
+    // is inconclusive (e.g. some WireGuard configurations). Never expose proxy
+    // addresses, credentials, hostnames or values in the diagnostic report.
+    static func vpnScopeEvidence() -> String {
+        guard let raw = CFNetworkCopySystemProxySettings()?.takeRetainedValue(),
+              let settings = raw as? [String: Any],
+              let scopes = settings["__SCOPED__"] as? [String: Any] else {
+            return "ámbitos de red no disponibles"
+        }
+        let prefixes = ["tap", "tun", "ppp", "ipsec", "utun"]
+        let matches = scopes.keys.filter { name in
+            prefixes.contains(where: { name.hasPrefix($0) })
+        }.sorted()
+        // Include counts, not arbitrary interface labels, in shared reports.
+        return "ámbitos de túnel=" + String(matches.count) + "; no identifica una VPN particular ni excluye falsos negativos"
+    }
+
+    // The screen trait has precedent in a non-jailbroken third-party intent
+    // extension. It is a candidate for system appearance; the effective
+    // presentation can still differ by host or override.
+    static func screenAppearanceEvidence() -> Bool? {
+        switch UIScreen.main.traitCollection.userInterfaceStyle {
+        case .light: return false
+        case .dark: return true
+        default: return nil
+        }
+    }
+
     // Return only an explicit, supported boolean. A failed private call is nil.
     static func airplaneState() -> Bool? {
         let value = ccAirplane()
@@ -149,7 +180,8 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let bluetooth = await bluetoothAdapterState(allowPrompt: allowBluetoothPrompt, waitSteps: 30)
         rows.append(observation("bluetooth", bluetooth.value, bluetooth.value != nil, "CoreBluetooth", bluetooth.detail + "; no equivale a desconexión temporal."))
         rows.append(observation("hotspot", nil, false, "getifaddrs", counts.map { "bridge100=\($0.hotspot); no equivale a permitir conexiones." } ?? "sin interfaces"))
-        rows.append(observation("vpn", nil, false, "getifaddrs / Atajos", counts.map { "utun=\($0.vpn); incluye túneles del sistema y LocalDevVPN." } ?? "sin interfaces"))
+        let tunnelCount = counts.map { "utun con direcciones=" + String($0.vpn) } ?? "sin interfaces"
+        rows.append(observation("vpn", nil, false, "CFNetwork / ámbitos de red", vpnScopeEvidence() + " · " + tunnelCount + "; LocalDevVPN y túneles del sistema pueden contaminar ambas señales."))
         rows.append(observation("linterna", nil, false, "AVFoundation", "Lector anterior descartado en dispositivo real."))
         rows.append(observation("rotacion", nil, false, "CoreDevice", "getDisplayInfo descartado; no girar el dispositivo."))
         rows.append(observation("ahorro", ProcessInfo.processInfo.isLowPowerModeEnabled, true, "ProcessInfo", "Bajo consumo."))
@@ -159,7 +191,9 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         rows.append(observation("punto_blanco", whitePointState(), false, "AXSettings", "Lector directo candidato; contraste encendido/apagado y acceso desde extensión pendientes."))
         let effective = style ?? UITraitCollection.current.userInterfaceStyle
         let dark: Bool? = effective == .dark ? true : effective == .light ? false : nil
-        rows.append(observation("oscuro", dark, style != nil, "UITraitCollection", style != nil ? "Apariencia efectiva de la app sin override." : "Apariencia del proceso; no se asume igual al ajuste global."))
+        let screen = screenAppearanceEvidence()
+        let screenDetail = screen.map { $0 ? "oscuro" : "claro" } ?? "desconocido"
+        rows.append(observation("oscuro", style != nil ? dark : screen, style != nil && dark != nil, "UIKit / rasgos de pantalla", "pantalla=" + screenDetail + " · " + (style != nil ? "Apariencia efectiva de la app sin override." : "Candidato desde extensión; no se asume igual al ajuste global.")))
         var raw: UInt64 = 0
         let status = ccRinger(&raw)
         let silent: Bool? = status == 0 && raw <= 1 ? (raw == 0 ? (zeroIsSilent ?? true) : !(zeroIsSilent ?? true)) : nil
