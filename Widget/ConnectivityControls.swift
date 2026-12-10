@@ -32,8 +32,21 @@ struct NativeValueProvider: ControlValueProvider {
     }
 }
 @MainActor private enum ProviderSnapshot {
+    // Share an in-flight notification fetch between concurrently evaluated
+    // controls. Do not cache native state, or reuse a completed fetch.
+    private static var notificationRead: Task<[UNNotification], Never>?
+    private static func readNotifications() async -> [UNNotification] {
+        if let pending = notificationRead { return await pending.value }
+        let pending = Task { @MainActor in
+            let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+            notificationRead = nil
+            return delivered
+        }
+        notificationRead = pending
+        return await pending.value
+    }
     static func read(_ id: String) async -> ControlSnapshot {
-        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        let delivered = await readNotifications()
         GlobalStateStore.consume(delivered)
         ConnectivityBridge.removeStaleRequests(delivered)
         let appearance = AppearancePreference.consume(delivered)
@@ -53,6 +66,7 @@ struct NativeValueProvider: ControlValueProvider {
         let live: Bool?
         switch id {
         case "avion": live = LocalStateReaders.airplaneState()
+        case "bluetooth": live = (await LocalStateReaders.bluetoothAdapterState()).value
         case "silencio": live = LocalStateReaders.calibratedSilentState()
         default: live = nil
         }
