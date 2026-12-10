@@ -75,9 +75,34 @@ enum BatteryEventState {
         ControlCenter.shared.reloadControls(ofKind: ControlSpec.spec("ahorro").kind)
     }
 
+    // A native read takes precedence over historical charger events.
+    // Unknown is not interpreted as unplugged.
+    @MainActor static func nativeCharging() async -> Bool? {
+        let device = UIDevice.current
+        let previous = device.isBatteryMonitoringEnabled
+        device.isBatteryMonitoringEnabled = true
+        defer { device.isBatteryMonitoringEnabled = previous }
+        var state = device.batteryState
+        for _ in 0..<2 where state == .unknown {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            state = device.batteryState
+        }
+        switch state {
+        case .charging, .full: return true
+        case .unplugged: return false
+        case .unknown: return nil
+        @unknown default: return nil
+        }
+    }
+
     @MainActor static func current() async -> Bool {
         let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
-        return consume(delivered)
+        let fallback = consume(delivered)
+        if let live = await nativeCharging() {
+            UserDefaults.standard.set(live, forKey: key)
+            return live
+        }
+        return fallback
     }
 
     @MainActor static func consume(_ delivered: [UNNotification]) -> Bool {
@@ -134,12 +159,19 @@ enum ConnectivityBridge {
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
         if fast { return }
-        // Early completion only for an actual correlated callback in this process.
-        // Cross-process callbacks still clean the exact request and reload independently.
+        // A completion running in another process can remove this exact
+        // notification without updating our in-memory acknowledgement table.
+        // Its disappearance after observed delivery ends the wait, but does
+        // not establish that the OS setting really changed.
         let deadline = Date().addingTimeInterval(2.5)
+        var observedDelivery = false
         while Date() < deadline {
             if acknowledgements.removeValue(forKey: token) != nil { return }
-            do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
+            let delivered = await center.deliveredNotifications()
+            let present = delivered.contains { $0.request.identifier == identifier }
+            if observedDelivery && !present { return }
+            observedDelivery = observedDelivery || present
+            do { try await Task.sleep(nanoseconds: 150_000_000) } catch { return }
         }
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
         let delivered = await center.deliveredNotifications()
@@ -152,6 +184,23 @@ enum ConnectivityBridge {
         if !residual.isEmpty { center.removeDeliveredNotifications(withIdentifiers: residual) }
         // Low-power uses the real value, so check again after the grace period.
         if setting.hasPrefix("ahorro_"), let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+    }
+    // The QR fast path returns before cleanup. Remove only old requests
+    // matching our own exact correlation protocol on the next provider read.
+    // Never remove an in-flight request or unrelated notification.
+    @MainActor static func removeStaleRequests(_ delivered: [UNNotification]) {
+        let expired = delivered.filter { item in
+            let request = item.request
+            let token = request.content.subtitle
+            return UUID(uuidString: token) != nil &&
+                request.identifier == "clearcontrol." + token.lowercased() &&
+                request.content.title == "ClearControl" &&
+                ControlSpec.allowedTokens.contains(request.content.body) &&
+                Date().timeIntervalSince(item.date) > staleAge
+        }.map { $0.request.identifier }
+        if !expired.isEmpty {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: expired)
+        }
     }
     @MainActor static func clearDeliveredRequests() async {
         let center = UNUserNotificationCenter.current()
