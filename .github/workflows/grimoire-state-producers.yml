@@ -146,37 +146,29 @@ jobs:
                   if m:
                       address,method=m.groups()
                       if target.search(method):functions.setdefault(address,(s["image"],method))
-          # Symbolic annotations are required to identify which accessor/service is called.
-          # Keep the expensive address/symbol index in one process at a time.
+          # Symbolic disassembly failed because the addr2sym index was truncated.
+          # The previously successful exact-firmware trace uses --quiet and
+          # does not require that index. Skip block helpers and cold paths;
+          # prioritize one entry point for each distinct state interface.
+          selected=[]
+          for address,(image,method) in functions.items():
+              if "block_invoke" in method or ".cold." in method or method.startswith("___"):continue
+              selected.append((address,image,method))
+          def trace(item):
+              address,image,method=item
+              code,out=run(["ipsw","dyld","disass",str(dsc),"--vaddr",address,"--count","90","--quiet","--no-color"],65)
+              ok=code==0 and bool(re.search(r"0x[0-9a-f]+:\s+[0-9a-f]{2}\s+[0-9a-f]{2}",out,re.I))
+              (report/(image+"-"+address+".txt")).write_text(method+"\nexit="+str(code)+"\n"+out)
+              return {"image":image,"method":method,"address":address,"exit":code,"instruction_evidence":ok},out
           coverage=[]
-          for address,(image,method) in list(functions.items())[:25]:
-              code,out=run(["ipsw","dyld","disass",str(dsc),"--vaddr",address,"--count","75","--no-color"],55)
-              key=image+"-"+address
-              (report/(key+".txt")).write_text(method+"\nexit="+str(code)+"\n"+out)
-              coverage.append({"image":image,"method":method,"address":address,"exit":code})
-              print("\n=== TRACE "+image+" "+method+" "+address+" exit="+str(code)+" ===\n"+out[:12000],flush=True)
-          # Candidate names associated with actual state publishers get image-scoped xrefs.
-          # Prioritize exact state/lock/power names; don't query the device or write notifications.
-          traced=set();xref_results=[]
-          for control in modules:
-              ranked=[]
-              for s in scans:
-                  if control not in s["controls"]:continue
-                  if not any("notify_set_state" in line for line in s["imports"]):continue
-                  for n in s["names"]:
-                      if control not in n["controls"]:continue
-                      if not n["name"].startswith("com.apple."):continue
-                      if not re.search(r"state|enabled|lock|power|mode|charging|level|status",n["name"],re.I):continue
-                      ranked.append((s,n))
-              ranked.sort(key=lambda x: (not bool(re.search(r"(?:state|enabled|lock|power|mode|status)$",x[1]["name"],re.I)),len(x[1]["name"])))
-              for s,n in ranked[:1]:
-                  key=(s["image"],n["address"])
-                  if key in traced:continue
-                  traced.add(key)
-                  rc,body=run(["ipsw","dyld","xref",str(dsc),n["address"],"--image",s["path"],"--no-color"],35)
-                  (report/(s["image"]+"-xref-"+n["address"]+".txt")).write_text(n["name"]+"\nexit="+str(rc)+"\n"+body)
-                  xref_results.append({"control":control,"image":s["image"],"name":n["name"],"exit":rc})
-                  print("\n=== XREF "+control+" "+n["name"]+" exit="+str(rc)+" ===\n"+body[:4500],flush=True)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              for row,out in pool.map(trace,selected):
+                  coverage.append(row)
+                  print("\n=== TRACE "+row["image"]+" "+row["method"]+" "+row["address"]+" exit="+str(row["exit"])+" ===\n"+out[:10000],flush=True)
+          # Quiet mode cannot establish symbolic cross-references. Do not
+          # misrepresent names or import co-occurrence as a publisher match.
+          xref_results=[]
+          (report/"xref-limit.txt").write_text("The previous symbolic xref pass failed because the address-to-symbol index was corrupt. This pass deliberately uses raw instructions; named publisher relationships remain unproven.\n")
           matrix={}
           for control in modules:
               matrix[control]={"images_scanned":[s["image"] for s in scans if control in s["controls"] and s["symbols_exit"]==0 and s["strings_exit"]==0],
@@ -184,8 +176,10 @@ jobs:
                               "runtime_verified":False}
           (report/"matrix.json").write_text(json.dumps(matrix,indent=2))
           (report/"trace-coverage.json").write_text(json.dumps({"functions":coverage,"xrefs":xref_results},indent=2))
+          successful=[r for r in coverage if r["instruction_evidence"]]
           assert len(matrix)==16 and len([s for s in scans if s["symbols_exit"]==0])>=8
-          print("All 15 toggles excluding screen recording plus charger are represented where applicable; the matrix records 16 categories including charger. Static names/imports are candidates, not verified runtime state.",flush=True)
+          assert len(successful)>=8 and any(r["image"]=="CoreTelephony" for r in successful) and any(r["image"]=="CoreBrightness" for r in successful), "Insufficient actual instruction evidence; not a successful trace audit"
+          print("Instruction evidence: "+str(len(successful))+"/"+str(len(coverage))+"; 15 stateful toggles plus charger represented in the inventory. Runtime validity and publisher relationships remain unproven.",flush=True)
           PY
       - name: Preserve state producer evidence
         if: always()
