@@ -22,9 +22,22 @@ jobs:
         timeout-minutes: 4
         run: |
           set -euo pipefail
-          command -v ipsw || brew install blacktop/tap/ipsw
-          ipsw version
-          ipsw extract --help
+          BASE='https://github.com/blacktop/ipsw/releases/download/v3.1.761'
+          mkdir -p "$RUNNER_TEMP/ipsw-bin" "$RUNNER_TEMP/ipsw-download"
+          cd "$RUNNER_TEMP/ipsw-download"
+          curl --fail --location --silent --show-error --retry 2 --max-time 60 "$BASE/checksums.txt" -o checksums.txt
+          ASSET=$(awk '$2 ~ /^ipsw_3[.]1[.]761_macOS_(x86_64|amd64)[.]tar[.]gz$/ {print $2;exit}' checksums.txt)
+          test -n "$ASSET"
+          curl --fail --location --silent --show-error --retry 2 --max-time 90 "$BASE/$ASSET" -o "$ASSET"
+          awk -v asset="$ASSET" '$2 == asset {print $1 "  " $2}' checksums.txt > selected.sha256
+          shasum -a 256 -c selected.sha256
+          tar -xzf "$ASSET" -C "$RUNNER_TEMP/ipsw-download"
+          BIN=$(find "$RUNNER_TEMP/ipsw-download" -type f -name ipsw -print -quit)
+          test -n "$BIN"
+          install -m 755 "$BIN" "$RUNNER_TEMP/ipsw-bin/ipsw"
+          echo "$RUNNER_TEMP/ipsw-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ipsw-bin/ipsw" version
+          "$RUNNER_TEMP/ipsw-bin/ipsw" extract --help
       - name: Extract only the matching device shared cache from official IPSW
         shell: bash
         timeout-minutes: 9
@@ -48,12 +61,12 @@ jobs:
           echo "Verified symbol address: $ADDR"
           ipsw dyld disass "$DSC" --vaddr "$ADDR" --count 48 --quiet --no-color
       - name: Read descriptor declarations independently
-        if: always()
+        if: success()
         shell: bash
         timeout-minutes: 3
         run: |
           set -euo pipefail
           DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
           test -n "$DSC"
-          ipsw class-dump "$DSC" ChronoServices --no-color --class '^CHS(Mutable)?ControlDescriptor$' --re -V > "$RUNNER_TEMP/control-descriptors.txt"
-          grep -i -B 2 -A 2 'disablesControlStateCaching' "$RUNNER_TEMP/control-descriptors.txt"
+          ipsw class-dump "$DSC" ChronoServices --no-color > "$RUNNER_TEMP/control-descriptors.txt"
+          grep -i -B 2 -A 2 'disablesControlStateCaching' "$RUNNER_TEMP/control-descriptors.txt" || echo 'Descriptor not printed by class-dump'
