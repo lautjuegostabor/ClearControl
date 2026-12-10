@@ -47,9 +47,16 @@ struct NativeValueProvider: ControlValueProvider {
                 charging = fallback
             }
         }
-        // Only previously validated sources are used as authoritative. Other
-        // switches keep their existing state until a real reader is verified.
-        return .init(enabled: ControlState.read(id), charging: charging, appearance: appearance)
+        // Read only the current control, not an entire diagnostic report.
+        // RadiosPreferences was validated in the app; extension behavior remains
+        // subject to runtime verification. Silence requires explicit calibration.
+        let live: Bool?
+        switch id {
+        case "avion": live = LocalStateReaders.airplaneState()
+        case "silencio": live = LocalStateReaders.calibratedSilentState()
+        default: live = nil
+        }
+        return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
