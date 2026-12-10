@@ -1,16 +1,78 @@
-name: Build ClearControl
+name: Build Grimoire native cache
 on:
   push:
-    branches: [development/grimoire-0.6.1]
+    branches: [development/grimoire-0.6.6-native-cache]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Construct a temporary compiler interface from verified firmware exports
+        run: |
+          set -euo pipefail
+          mkdir -p native-abi
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export SDK
+          # No changes to Apple's installed SDK or to any system file on the phone.
+          # The two symbols below are present in iOS 27.2 WidgetKit.tbd
+          # Git blob a0c9497f08422cd85f5e1e5856119b39f4d03501.
+          # Function also verified in the exact 24B156 firmware, 0x18bb0d33c.
+          # The return constraint is an experimental declaration, not an Apple-published header.
+          python3 - <<'PY'
+          import os,pathlib,shutil,re,json
+          root=pathlib.Path("native-abi").resolve()
+          original=pathlib.Path(os.environ["SDK"])/"System/Library/Frameworks/WidgetKit.framework"
+          frameworks=root/"frameworks"
+          framework=frameworks/"WidgetKit.framework"
+          shutil.copytree(original,framework,symlinks=False)
+          modules=root/"modules"/"WidgetKit.swiftmodule"
+          modules.mkdir(parents=True)
+          src=original/"Modules/WidgetKit.swiftmodule/arm64e-apple-ios.swiftinterface"
+          if not src.exists():
+              src=original/"Modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface"
+          s=src.read_text()
+          assert "-module-name WidgetKit" in s
+          assert "disablesControlStateCaching" not in s
+          declaration="\n@available(iOS 18.0, *)\nextension SwiftUI.ControlWidgetConfiguration {\n  @_Concurrency.MainActor @preconcurrency public func disablesControlStateCaching() -> some SwiftUI.ControlWidgetConfiguration\n}\n"
+          for name in ["arm64e-apple-ios.swiftinterface","arm64-apple-ios.swiftinterface"]:
+              (modules/name).write_text(s+declaration)
+              (framework/"Modules/WidgetKit.swiftmodule"/name).write_text(s+declaration)
+          # Do not let a serialized prebuilt module override the experimental declaration.
+          for p in (framework/"Modules/WidgetKit.swiftmodule").glob("*.swiftmodule"):
+              if p.is_file(): p.unlink()
+          fn="_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF"
+          desc=fn+"QOMQ"
+          stub=framework/"WidgetKit.tbd"
+          t=stub.read_text()
+          assert "/System/Library/Frameworks/WidgetKit.framework/WidgetKit" in t
+          if fn not in t:
+              t,n=re.subn(r"(symbols:\s*\[)",lambda m:m.group(1)+" '"+fn+"', '"+desc+"', ",t,count=1)
+              assert n==1
+          assert fn in t and desc in t
+          stub.write_text(t)
+          (root/"declaration.txt").write_text(declaration+"\n"+fn+"\n"+desc+"\n")
+          print("Temporary framework:",framework)
+          PY
+          cat > native-abi/probe.swift <<'EOF'
+          import SwiftUI
+          import WidgetKit
+          @MainActor public func probe<C:ControlWidgetConfiguration>(_ c:C) -> some ControlWidgetConfiguration {
+              c.disablesControlStateCaching()
+          }
+          EOF
+          # Build the actual module from the reconstructed interface explicitly, rather than relying on module filename discovery.
+          xcrun --sdk iphoneos swiftc -frontend -compile-module-from-interface native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface -module-name WidgetKit -target arm64-apple-ios26.0 -sdk "$SDK" -module-cache-path "$PWD/native-abi/ios-module-cache" -o native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftmodule 2>&1 | tee native-abi/module.log
+          # Verify both compiler-generated references before packaging the application.
+          xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios26.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
+          nm -u native-abi/probe.dylib | tee native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' native-abi/probe-symbols.txt
+          otool -L native-abi/probe.dylib | tee native-abi/probe-loads.txt
+          grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit' native-abi/probe-loads.txt
       - name: Generate and audit symbols
         run: |
           command -v xcodegen || brew install xcodegen
@@ -37,7 +99,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
+          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,6 +108,8 @@ jobs:
           path: |
             build.log
             build-result.xcresult
+            native-abi/*.txt
+            native-abi/*.log
           if-no-files-found: warn
       - name: Package
         run: |
@@ -68,13 +132,21 @@ jobs:
             cmp "App/$image" "$app/$image"
           done
           test -s "$ext/ClearControlExtension"
+          nm -u "$ext/ClearControlExtension" > build/native-cache-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' build/native-cache-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' build/native-cache-symbols.txt
+          otool -L "$ext/ClearControlExtension" | grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit'
+          test -z "$(find "$app" -name WidgetKit.framework -o -name probe.dylib)"
+          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 27.2.1' "$plist"
+          done
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
           python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==40 and e<=a, e-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.5
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 33
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.6
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 34
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
           test -s Signing/Native/libclearsign.a
@@ -99,10 +171,11 @@ jobs:
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry Grimoire-v0.6.5-base.ipa Payload
-          unzip -t Grimoire-v0.6.5-base.ipa
+          zip -qry Grimoire-v0.6.6-native-cache.ipa Payload
+          unzip -t Grimoire-v0.6.6-native-cache.ipa
+          shasum -a 256 Grimoire-v0.6.6-native-cache.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Grimoire-v0.6.5-base
-          path: Grimoire-v0.6.5-base.ipa
+          name: Grimoire-v0.6.6-native-cache
+          path: Grimoire-v0.6.6-native-cache.ipa
           if-no-files-found: error
