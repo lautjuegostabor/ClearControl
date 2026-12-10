@@ -8,7 +8,7 @@ permissions:
 jobs:
   firmware:
     runs-on: macos-26-intel
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check official firmware URL and disk capacity
         shell: bash
@@ -34,21 +34,26 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apple-control-audit"
           ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
           find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
-      - name: Inspect WidgetKit cache policy and descriptor (no app or device modification)
+      - name: Inspect exact WidgetKit function by resolved virtual address
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
+          test -n "$DSC"
+          SYMBOL='_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF'
+          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL" | tee "$RUNNER_TEMP/control-symbol.txt"
+          ADDR=$(awk '/export/ {sub(/:$/, "", $1); print $1; exit}' "$RUNNER_TEMP/control-symbol.txt")
+          [[ "$ADDR" =~ ^0x[0-9a-fA-F]+$ ]]
+          echo "Verified symbol address: $ADDR"
+          ipsw dyld disass "$DSC" --vaddr "$ADDR" --count 48 --quiet --no-color
+      - name: Read descriptor declarations independently
+        if: always()
         shell: bash
         timeout-minutes: 3
         run: |
           set -euo pipefail
           DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e_x1' -print -quit)
-          if [[ -z "$DSC" ]]; then DSC=$(find "$RUNNER_TEMP/apple-control-audit" -type f -name 'dyld_shared_cache_arm64e' -print -quit); fi
-          if [[ -z "$DSC" ]]; then echo 'No main cache found'; exit 1; fi
-          ls -lh "$DSC"
-          ipsw dyld disass --help
-          ipsw dyld symaddr --help
-          echo "CACHE: $DSC"
-          SYMBOL='_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF'
-          ipsw dyld symaddr --image WidgetKit "$DSC" "$SYMBOL" || echo 'Symbol lookup failed; trying disassembly directly'
-          if ! ipsw dyld disass "$DSC" --image WidgetKit --symbol "$SYMBOL" --no-color; then
-            ipsw dyld disass "$DSC" --symbol "$SYMBOL" --no-color
-          fi
-          ipsw class-dump "$DSC" ChronoServices --no-color | grep -i -C 4 'disablesControlStateCaching' || true
+          test -n "$DSC"
+          ipsw class-dump "$DSC" ChronoServices --no-color --class '^CHS(Mutable)?ControlDescriptor$' --re -V > "$RUNNER_TEMP/control-descriptors.txt"
+          grep -i -B 2 -A 2 'disablesControlStateCaching' "$RUNNER_TEMP/control-descriptors.txt"
