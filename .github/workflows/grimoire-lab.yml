@@ -1,0 +1,81 @@
+name: Build Grimoire Lab
+on:
+  push:
+    branches: [research/grimoire-lab]
+    paths: ['Lab/**', '.github/workflows/grimoire-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated project
+        working-directory: Lab
+        run: |
+          set -euo pipefail
+          command -v xcodegen || brew install xcodegen
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 Tools/icon.py
+          xcodegen generate
+      - name: Check if the SDK exposes the native cache modifier
+        working-directory: Lab
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          cat > diagnostics/cache-probe.swift <<'SWIFT'
+          import SwiftUI
+          import WidgetKit
+          @MainActor func probe<C: ControlWidgetConfiguration>(_ c: C) -> some ControlWidgetConfiguration {
+              c.disablesControlStateCaching()
+          }
+          SWIFT
+          if xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios26.0 -sdk "$SDK" diagnostics/cache-probe.swift > diagnostics/cache-probe.log 2>&1; then
+            echo "LAB_NOCACHE=LAB_NATIVE_NOCACHE" >> "$GITHUB_ENV"
+            echo "SDK exposes callable modifier" | tee diagnostics/cache-result.txt
+          else
+            echo "LAB_NOCACHE=" >> "$GITHUB_ENV"
+            echo "Modifier not callable through this SDK; no ABI guess, comparison omitted" | tee diagnostics/cache-result.txt
+            cat diagnostics/cache-probe.log
+          fi
+      - name: Compile diagnostic application and extension
+        working-directory: Lab
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild -project GrimoireLab.xcodeproj -scheme GrimoireLab -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO "SWIFT_ACTIVE_COMPILATION_CONDITIONS=$LAB_NOCACHE" -resultBundlePath diagnostics/build-result.xcresult build 2>&1 | tee diagnostics/build.log
+      - name: Package and audit distinct IPA
+        working-directory: Lab
+        run: |
+          set -euo pipefail
+          app=build/Build/Products/Release-iphoneos/GrimoireLab.app
+          ext="$app/PlugIns/GrimoireLabExtension.appex"
+          test -s "$app/GrimoireLab"
+          test -s "$ext/GrimoireLabExtension"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.clearcontrol.lab
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx com.clearcontrol.lab.controls
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist" | grep -Fx 'Grimoire Lab'
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
+          test -s "$app/Assets.car"
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry Grimoire-Lab-0.1.0.ipa Payload
+          unzip -t Grimoire-Lab-0.1.0.ipa
+          shasum -a 256 Grimoire-Lab-0.1.0.ipa | tee diagnostics/ipa.sha256
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Lab-diagnostics
+          path: Lab/diagnostics/
+          if-no-files-found: warn
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Lab-0.1.0
+          path: Lab/Grimoire-Lab-0.1.0.ipa
+          if-no-files-found: error
