@@ -115,9 +115,10 @@ enum BatteryEventState {
         }
         if let explicit = UserDefaults.standard.object(forKey: key) as? Bool { return explicit }
         let device = UIDevice.current
+        let previous = device.isBatteryMonitoringEnabled
         device.isBatteryMonitoringEnabled = true
+        defer { device.isBatteryMonitoringEnabled = previous }
         let state = device.batteryState
-        device.isBatteryMonitoringEnabled = false
         return state == .charging || state == .full
     }
 }
@@ -148,6 +149,9 @@ enum ConnectivityBridge {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
+        // Also clean expired requests when executing a button, even if the
+        // user has no toggle provider visible in Control Center.
+        removeStaleRequests(await center.deliveredNotifications())
         let token = UUID().uuidString.lowercased()
         let content = UNMutableNotificationContent()
         content.title = "ClearControl"
