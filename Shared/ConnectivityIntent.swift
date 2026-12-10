@@ -57,13 +57,23 @@ enum BatteryEventState {
     static let key = "clearcontrol.battery.event.v1"
     static let marker = "clearcontrol.battery.state"
     static let title = "ClearControl batería"
+    private static let timestampKey = "clearcontrol.battery.observation.timestamp.v1"
+
+    @MainActor private static func save(_ value: Bool, at timestamp: Double) {
+        let defaults = UserDefaults.standard
+        guard timestamp.isFinite, timestamp >= defaults.double(forKey: timestampKey) else { return }
+        defaults.set(value, forKey: key)
+        defaults.set(timestamp, forKey: timestampKey)
+    }
 
     @MainActor static func update(_ charging: Bool) async throws {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
-        UserDefaults.standard.set(charging, forKey: key)
+        let timestamp = Date().timeIntervalSince1970
+        save(charging, at: timestamp)
         let content = UNMutableNotificationContent()
+        content.userInfo = ["observedAt": timestamp]
         content.title = title
         content.body = charging ? "conectado" : "desconectado"
         content.sound = nil
@@ -109,26 +119,35 @@ enum BatteryEventState {
 
     @MainActor static func current() async -> Bool {
         let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
-        let fallback = consume(delivered)
+        return await resolve(delivered)
+    }
+
+    @MainActor static func resolve(_ delivered: [UNNotification]) async -> Bool {
+        _ = consume(delivered)
+        let started = Date().timeIntervalSince1970
         if let live = await nativeCharging() {
-            UserDefaults.standard.set(live, forKey: key)
+            save(live, at: started)
             return live
         }
-        return fallback
+        // Read the current fallback, not an earlier captured event: another
+        // actor invocation might have accepted a newer observation while awaiting.
+        return UserDefaults.standard.object(forKey: key) as? Bool ?? false
     }
 
     @MainActor static func consume(_ delivered: [UNNotification]) -> Bool {
         let center = UNUserNotificationCenter.current()
-        if let event = delivered.first(where: { $0.request.identifier == marker && $0.request.content.title == title }) {
-            let value = event.request.content.body == "conectado"
-            UserDefaults.standard.set(value, forKey: key)
+        if let event = delivered.first(where: {
+            $0.request.identifier == marker && $0.request.content.title == title &&
+            ["conectado", "desconectado"].contains($0.request.content.body)
+        }) {
+            let now = Date().timeIntervalSince1970
+            let stamp = (event.request.content.userInfo["observedAt"] as? NSNumber)?.doubleValue ?? event.date.timeIntervalSince1970
+            if stamp <= now + 1 {
+                save(event.request.content.body == "conectado", at: stamp)
+            }
             center.removeDeliveredNotifications(withIdentifiers: [marker])
-            return value
         }
-        if let explicit = UserDefaults.standard.object(forKey: key) as? Bool { return explicit }
-        // The async native read is responsible for enabling monitoring.
-        // Do not interfere with another provider's concurrent read.
-        return false
+        return UserDefaults.standard.object(forKey: key) as? Bool ?? false
     }
 }
 
