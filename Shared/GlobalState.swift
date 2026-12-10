@@ -188,16 +188,23 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         d.set(value, forKey: "clearcontrol.native." + id)
         d.set(Date().timeIntervalSince1970, forKey: stamp + id)
     }
+    // Persist only an actual non-nil read. A provider that started before a
+    // more recent action or snapshot cannot replace that newer fallback.
+    static func recordObservation(_ id: String, value: Bool, started: Double) {
+        guard id != "ahorro", id != "grabacion",
+              ControlSpec.find(id)?.isToggle == true, started.isFinite else { return }
+        let d = UserDefaults.standard
+        guard started >= d.double(forKey: stamp + id) else { return }
+        d.set(value, forKey: "clearcontrol.native." + id)
+        d.set(started, forKey: stamp + id)
+    }
     private static func apply(_ report: StateReport) {
         let d = UserDefaults.standard
         guard report.started >= d.double(forKey: appliedKey) else { return }
         if let prior = latest, prior.isNewer(than: report) { return }
         for row in report.observations where row.verified {
-            guard let value = row.value,
-                  ControlSpec.find(row.id)?.isToggle == true, row.id != "grabacion", row.id != "ahorro",
-                  report.started >= d.double(forKey: stamp + row.id) else { continue }
-            d.set(value, forKey: "clearcontrol.native." + row.id)
-            d.set(report.started, forKey: stamp + row.id)
+            guard let value = row.value else { continue }
+            recordObservation(row.id, value: value, started: report.started)
         }
         d.set(report.started, forKey: appliedKey)
         if let data = try? JSONEncoder().encode(report) { d.set(data, forKey: reportKey) }
