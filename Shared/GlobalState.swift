@@ -61,6 +61,20 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         }
         return result
     }
+    // Return only an explicit, supported boolean. A failed private call is nil.
+    static func airplaneState() -> Bool? {
+        let value = ccAirplane()
+        switch value {
+        case 0: return false
+        case 1: return true
+        default: return nil
+        }
+    }
+    static func calibratedSilentState() -> Bool? {
+        guard let zeroIsSilent = RefreshPreferences.saved.zeroIsSilent,
+              let raw = ringerRaw() else { return nil }
+        return raw == 0 ? zeroIsSilent : !zeroIsSilent
+    }
     static func ringerRaw() -> UInt64? {
         var raw: UInt64 = 0
         return ccRinger(&raw) == 0 && raw <= 1 ? raw : nil
