@@ -50,7 +50,13 @@ targets:
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: ClearControl
+        CFBundleDisplayName: Grimoire
+        CFBundleName: Grimoire
+        CFBundleIconFiles: [GrimoireNotificationIcon]
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [GrimoireNotificationIcon]
+            UIPrerenderedIcon: true
         CFBundleShortVersionString: '0.6.6'
         CFBundleVersion: '34'
         NSBluetoothAlwaysUsageDescription: "ClearControl consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
