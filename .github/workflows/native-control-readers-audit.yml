@@ -1,0 +1,138 @@
+name: Native state readers and stock control permissions 24B156
+on:
+  push:
+    branches: [research/apple-control-sdk-audit]
+    paths: ['.github/workflows/native-control-readers-audit.yml']
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - name: Check official firmware URL and disk capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          curl --fail --silent --show-error --location --head --max-time 30 "$URL"
+          df -h .
+      - name: Install public firmware inspection tool
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          BASE='https://github.com/blacktop/ipsw/releases/download/v3.1.761'
+          mkdir -p "$RUNNER_TEMP/ipsw-bin" "$RUNNER_TEMP/ipsw-download"
+          cd "$RUNNER_TEMP/ipsw-download"
+          curl --fail --location --silent --show-error --retry 2 --max-time 60 "$BASE/checksums.txt" -o checksums.txt
+          ASSET=$(awk '$2 ~ /^ipsw_3[.]1[.]761_macOS_(x86_64|amd64)[.]tar[.]gz$/ {print $2;exit}' checksums.txt)
+          test -n "$ASSET"
+          curl --fail --location --silent --show-error --retry 2 --max-time 90 "$BASE/$ASSET" -o "$ASSET"
+          awk -v asset="$ASSET" '$2 == asset {print $1 "  " $2}' checksums.txt > selected.sha256
+          shasum -a 256 -c selected.sha256
+          tar -xzf "$ASSET" -C "$RUNNER_TEMP/ipsw-download"
+          BIN=$(find "$RUNNER_TEMP/ipsw-download" -type f -name ipsw -print -quit)
+          test -n "$BIN"
+          install -m 755 "$BIN" "$RUNNER_TEMP/ipsw-bin/ipsw"
+          echo "$RUNNER_TEMP/ipsw-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ipsw-bin/ipsw" version
+          "$RUNNER_TEMP/ipsw-bin/ipsw" extract --help
+      - name: Extract only the matching device shared cache from official IPSW
+        shell: bash
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          mkdir -p "$RUNNER_TEMP/apple-control-audit"
+          ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
+          find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
+      - name: Audit native reader interfaces and stock control permission evidence
+        shell: bash
+        timeout-minutes: 29
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess,json,concurrent.futures
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          report=root/"native-control-readers-report"
+          report.mkdir(exist_ok=True)
+          dsc=next((root/"apple-control-audit").rglob("dyld_shared_cache_arm64e_x1"))
+          url="https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw"
+          results=[]
+          def run(name,args,pattern=None,limit=70,cap=100):
+              try:
+                  p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=limit)
+                  out=p.stdout.decode("utf-8","replace");code=p.returncode
+              except subprocess.TimeoutExpired as e:
+                  out=(e.stdout or b"").decode("utf-8","replace");code=124
+              except OSError as e:
+                  out=str(e);code=127
+              ls=out.splitlines()
+              hits=ls if pattern is None else [l for l in ls if pattern.search(l)]
+              if code: hits+=ls[-10:]
+              hits=list(dict.fromkeys(hits))
+              body="\n".join(hits[:cap])
+              (report/(name+".txt")).write_text(f"exit={code}; matches={len(hits)}\n"+body+"\n")
+              return (name,code,len(hits),body,out)
+          def emit(result):
+              name,code,count,body,_=result
+              results.append({"name":name,"exit":code,"matches":count})
+              print(f"\n=== {name} exit={code} matches={count} ===\n{body}",flush=True)
+              (report/"coverage.json").write_text(json.dumps(results,indent=2))
+              return result[-1]
+          # Enumerate actual firmware image paths before looking for specific classes.
+          base=["ipsw","dyld"]
+          catalog=run("image-inventory",base+["info",str(dsc),"--dylibs","--no-color"],re.compile(r"ControlCenter|Connectivity|WiFi|MobileWiFi|Bluetooth|CoreTelephony|NetworkExtension|Sharing|DoNotDisturb|Focus|SpringBoard|CoreBrightness|AccessibilityUtilities|AVFoundation|Flashlight|MediaServices|AudioToolbox|AppSupport|ChronoKit",re.I),limit=65,cap=300)
+          raw=emit(catalog)
+          paths=list(dict.fromkeys(re.findall(r"/(?:System/Library|usr/lib)/[^\s\"']+",raw)))
+          relevant=re.compile(r"(ControlCenter|ConnectivityModule|WiFiKit|MobileWiFi|BluetoothManager|CoreBluetooth|CoreTelephony|NetworkExtension|Sharing|DoNotDisturb|Focus|SpringBoardServices|SpringBoard|CoreBrightness|AccessibilityUtilities|AVFoundation|Flashlight|AppSupport|ChronoKit)(?:\.framework/[^/]+|\.bundle/[^/]+|\.dylib)$",re.I)
+          chosen=[p for p in paths if relevant.search(p) and "/AccessibilityBundles/" not in p and not p.endswith(".tbd")]
+          # Include known framework paths when inventory output uses a different format.
+          for n in ["ControlCenterUI","ControlCenterServices","WiFiKit","BluetoothManager","Sharing","DoNotDisturb","CoreBrightness","AccessibilityUtilities","SpringBoardServices","SpringBoard","AppSupport","ChronoKit"]:
+              p=f"/System/Library/PrivateFrameworks/{n}.framework/{n}"
+              if p not in chosen:chosen.append(p)
+          for n in ["CoreBluetooth","CoreTelephony","NetworkExtension","AVFoundation","UIKit","Foundation"]:
+              p=f"/System/Library/Frameworks/{n}.framework/{n}"
+              if p not in chosen:chosen.append(p)
+          def pri(p):
+              return (0 if "ControlCenter" in p or "ConnectivityModule" in p else 1,len(p))
+          chosen=sorted(set(chosen),key=pri)[:28]
+          readers=re.compile(r"airplaneMode|AirDrop|discoverab|WiFi.{0,60}(power|enable|disconn|state|status)|Bluetooth.{0,60}(power|enable|disconn|state|status)|(?:powered|enabled|isOn|isEnabled|isActive|currentState|currentValue|isConnected|isPowered|temporarilyDisabled)\b|cellularData|dataEnabled|tethering|personalHotspot|VPN.{0,45}(status|state|config)|torch|flashlight|orientationLock|rotationLock|lowPowerMode|blueLight|nightShift|reduceWhitePoint|ringerState|ringerMuted|silentMode|activeMode|activeAssertion|doNotDisturb|screenCapture|screenRecording|isCaptured|userInterfaceStyle|batteryState|disablesControlStateCaching",re.I)
+          access=re.compile(r"(entitlement|audit.?token|not authorized|permission denied|sandbox|missing permission|access denied|client not allowed|not permitted|requires.{0,30}permission)",re.I)
+          def scan(p,i):
+              stem=f"{i:02d}-{p.split('/')[-1]}"
+              return [run(stem+"-objc",base+["macho",str(dsc),p,"--objc","--objc-refs","--no-color"],readers,limit=55,cap=125),
+                      run(stem+"-symbols",base+["macho",str(dsc),p,"--symbols","--demangle","--no-color","-V"],readers,limit=65,cap=100),
+                      run(stem+"-permission-strings",base+["macho",str(dsc),p,"--strings","--no-color"],access,limit=45,cap=65)]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              jobs=[pool.submit(scan,p,i) for i,p in enumerate(chosen)]
+              for job in concurrent.futures.as_completed(jobs):
+                  for result in job.result():emit(result)
+          # Extract only relevant control bundle executables from public firmware.
+          # Do not execute Apple code or change any device.
+          mods=root/"native-control-bundles";mods.mkdir(exist_ok=True)
+          pattern=r"(^|/)System/Library/ControlCenter/Bundles/[^/]+\.bundle/[^/.]+$"
+          emit(run("stock-control-bundles",["ipsw","extract","--remote","--files","--ranged","--ranged-dmg","fs","--device","iPhone19,7","--pattern",pattern,"--output",str(mods),url],limit=180,cap=65))
+          for i,p in enumerate(sorted(mods.rglob("*"))):
+              if not p.is_file():continue
+              try:
+                  with p.open("rb") as stream:magic=stream.read(4)
+              except OSError:continue
+              if magic not in (b"\xcf\xfa\xed\xfe",b"\xfe\xed\xfa\xcf",b"\xca\xfe\xba\xbe",b"\xca\xfe\xba\xbf"):continue
+              if not re.search(r"connect|wifi|bluetooth|airplane|cellular|airdrop|hotspot|vpn|torch|flashlight|rotation|orientation|power|display|whitepoint|night|focus|ringer|silent|record|dark",p.name,re.I):continue
+              prefix=f"stock-{i:03d}-{p.name}"
+              emit(run(prefix+"-entitlements",["ipsw","macho","info",str(p),"--ent","--no-color"],limit=30,cap=100))
+              emit(run(prefix+"-objc",["ipsw","macho","info",str(p),"--objc","--objc-refs","--no-color"],readers,limit=40,cap=110))
+              emit(run(prefix+"-symbols",["ipsw","macho","info",str(p),"--symbols","--demangle","--no-color"],readers,limit=40,cap=100))
+          print("\n=== COVERAGE ===\n"+json.dumps(results,indent=2),flush=True)
+          print("Presence of a symbol or entitlement string does not establish extension access; no runtime access or bypass was attempted.",flush=True)
+          PY
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-state-readers-24B156
+          path: ${{ runner.temp }}/native-control-readers-report/
+          if-no-files-found: warn
+          retention-days: 14
