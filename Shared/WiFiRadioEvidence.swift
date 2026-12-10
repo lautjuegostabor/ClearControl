@@ -4,30 +4,34 @@ import Darwin
 
 // Network policy and link evidence, not Internet reachability. No connections,
 // packet probes, SSID access, scans, private Wi-Fi services or new entitlements.
-struct WiFiRadioEvidence: Sendable {
+struct NetworkRadioEvidence: Sendable {
+    enum Radio: String, Sendable { case wifi, cellular }
     let value: Bool?
     let detail: String
 
     enum PathKind: Sendable {
-        case usableWiFi, explicitWiFiDenial, ambiguous
+        case usableInterface, explicitRadioDenial, ambiguous
     }
 
     static func classify(_ kind: PathKind) -> Bool? {
         switch kind {
-        case .usableWiFi: return true
-        case .explicitWiFiDenial: return false
+        case .usableInterface: return true
+        case .explicitRadioDenial: return false
         case .ambiguous: return nil
         }
     }
 
-    fileprivate static func from(_ path: NWPath) -> Self {
+    fileprivate static func from(_ path: NWPath, radio: Radio) -> Self {
+        let required: NWInterface.InterfaceType = radio == .wifi ? .wifi : .cellular
+        let reasonMatches = path.status == .unsatisfied &&
+            (radio == .wifi ? path.unsatisfiedReason == .wifiDenied : path.unsatisfiedReason == .cellularDenied)
         let kind: PathKind
-        if path.status == .unsatisfied && path.unsatisfiedReason == .wifiDenied {
-            // Network.framework path.h: the user has disabled Wi-Fi.
+        if reasonMatches {
+            // Network.framework path.h describes explicit user radio denial.
             // Policy can mask other reasons; this is not a universal power API.
-            kind = .explicitWiFiDenial
-        } else if path.status == .satisfied && path.usesInterfaceType(.wifi) {
-            kind = .usableWiFi
+            kind = .explicitRadioDenial
+        } else if path.status == .satisfied && path.usesInterfaceType(required) {
+            kind = .usableInterface
         } else {
             // No route, VPN inactive, restricted access, and association
             // pending do NOT establish that the radio is disabled.
@@ -35,12 +39,12 @@ struct WiFiRadioEvidence: Sendable {
         }
         let reason = path.status == .unsatisfied ? String(describing: path.unsatisfiedReason) : "-"
         let types = path.availableInterfaces.map { String(describing: $0.type) }.joined(separator: ",")
-        return .init(value: classify(kind), detail: "status=\(path.status); reason=\(reason); usesWiFi=\(path.usesInterfaceType(.wifi)); interfaces=\(types)")
+        return .init(value: classify(kind), detail: "status=\(path.status); reason=\(reason); radio=\(radio.rawValue); usesRequired=\(path.usesInterfaceType(required)); interfaces=\(types)")
     }
 
-    static func read() async -> Self {
+    static func read(_ radio: Radio) async -> Self {
         await withCheckedContinuation { continuation in
-            let request = WiFiPathRead(continuation)
+            let request = RadioPathRead(radio, continuation)
             request.start()
         }
     }
@@ -58,7 +62,7 @@ struct WiFiRadioEvidence: Sendable {
             let entry = item.pointee
             if let address = entry.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK) {
                 let name = String(cString: entry.ifa_name)
-                if ["en0", "awdl0", "llw0"].contains(name) {
+                if ["en0", "awdl0", "llw0", "bridge100"].contains(name) || name.hasPrefix("pdp_ip") || name.hasPrefix("utun") {
                     let flags = entry.ifa_flags
                     rows.append("\(name): up=\((flags & UInt32(IFF_UP)) != 0), running=\((flags & UInt32(IFF_RUNNING)) != 0)")
                 }
@@ -71,19 +75,24 @@ struct WiFiRadioEvidence: Sendable {
 
 // One bounded passive observation. All completion and timeout handling is
 // serialized on the same queue, so the continuation can only be resumed once.
-private final class WiFiPathRead: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "grimoire.wifi.policy")
-    private let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
-    private var continuation: CheckedContinuation<WiFiRadioEvidence, Never>?
+private final class RadioPathRead: @unchecked Sendable {
+    private let queue: DispatchQueue
+    private let monitor: NWPathMonitor
+    private let radio: NetworkRadioEvidence.Radio
+    private var continuation: CheckedContinuation<NetworkRadioEvidence, Never>?
 
-    init(_ continuation: CheckedContinuation<WiFiRadioEvidence, Never>) {
+    init(_ radio: NetworkRadioEvidence.Radio, _ continuation: CheckedContinuation<NetworkRadioEvidence, Never>) {
+        self.radio = radio
+        self.queue = DispatchQueue(label: "grimoire.radio.policy." + radio.rawValue)
+        self.monitor = NWPathMonitor(requiredInterfaceType: radio == .wifi ? .wifi : .cellular)
         self.continuation = continuation
     }
 
     func start() {
         queue.async {
             self.monitor.pathUpdateHandler = { [weak self] path in
-                self?.finish(WiFiRadioEvidence.from(path))
+                guard let self else { return }
+                self.finish(NetworkRadioEvidence.from(path, radio: self.radio))
             }
             self.queue.asyncAfter(deadline: .now() + .milliseconds(300)) {
                 self.finish(.init(value: nil, detail: "sin respuesta inicial en 300 ms"))
@@ -92,7 +101,7 @@ private final class WiFiPathRead: @unchecked Sendable {
         }
     }
 
-    private func finish(_ result: WiFiRadioEvidence) {
+    private func finish(_ result: NetworkRadioEvidence) {
         guard let completion = continuation else { return }
         continuation = nil
         monitor.pathUpdateHandler = nil
