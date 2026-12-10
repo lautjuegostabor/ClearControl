@@ -158,9 +158,6 @@ enum ConnectivityBridge {
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
-        // Also clean expired requests when executing a button, even if the
-        // user has no toggle provider visible in Control Center.
-        removeStaleRequests(await center.deliveredNotifications())
         let token = UUID().uuidString.lowercased()
         let content = UNMutableNotificationContent()
         content.title = "ClearControl"
@@ -178,17 +175,20 @@ enum ConnectivityBridge {
         // notification without updating our in-memory acknowledgement table.
         // Its disappearance after observed delivery ends the wait, but does
         // not establish that the OS setting really changed.
-        let deadline = Date().addingTimeInterval(fast ? 1.5 : 2.5)
+        let deadline = Date().addingTimeInterval(2.5)
         var observedDelivery = false
         while Date() < deadline {
             if acknowledgements.removeValue(forKey: token) != nil { return }
             let delivered = await center.deliveredNotifications()
+            removeStaleRequests(delivered)
             let present = delivered.contains { $0.request.identifier == identifier }
             if observedDelivery && !present { return }
             observedDelivery = observedDelivery || present
             do { try await Task.sleep(nanoseconds: 150_000_000) } catch { return }
         }
-        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        // A request not yet observed as delivered may still be queued by iOS.
+        // Do not cancel its opportunity to trigger the existing automation.
+        if observedDelivery { center.removeDeliveredNotifications(withIdentifiers: [identifier]) }
         removeStaleRequests(await center.deliveredNotifications())
         // Low-power uses the real value, so check again after the grace period.
         if setting.hasPrefix("ahorro_"), let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
