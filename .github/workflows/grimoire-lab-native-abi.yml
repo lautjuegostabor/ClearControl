@@ -1,0 +1,172 @@
+name: Lab native cache ABI experiment
+on:
+  push:
+    branches: [research/grimoire-lab]
+    paths: ['.github/workflows/grimoire-lab-native-abi.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-cache:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Lab
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce opaque-return ABI with two independent Swift modules
+        run: |
+          set -euo pipefail
+          mkdir -p native-abi/mock
+          cd native-abi/mock
+          cat > MockUI.swift <<'EOF'
+          public protocol ControlConfiguration { var disabled: Bool { get } }
+          public struct Example: ControlConfiguration { public let disabled = false; public init() {} }
+          EOF
+          swiftc -emit-library -emit-module -enable-library-evolution -module-name MockUI -emit-module-interface-path MockUI.swiftinterface MockUI.swift -o libMockUI.dylib
+          cat > MockKit.swift <<'EOF'
+          import MockUI
+          private struct Wrapped<C: ControlConfiguration>: ControlConfiguration {
+              let original: C
+              var disabled: Bool { true }
+          }
+          extension ControlConfiguration {
+              @_spi(Internal) public func disablesControlStateCaching() -> some ControlConfiguration { Wrapped(original:self) }
+          }
+          EOF
+          swiftc -I . -L . -lMockUI -emit-library -emit-module -enable-library-evolution -module-name MockKit -emit-module-interface-path MockKit.swiftinterface MockKit.swift -o libMockKit.dylib
+          mkdir -p overlay/MockKit.swiftmodule deps
+          triple="$(swiftc -print-target-info | python3 -c 'import sys,json;print(json.load(sys.stdin)["target"]["unversionedTriple"])')"
+          cp MockKit.swiftinterface "overlay/MockKit.swiftmodule/$triple.swiftinterface"
+          cat >> "overlay/MockKit.swiftmodule/$triple.swiftinterface" <<'EOF'
+          extension MockUI.ControlConfiguration {
+              public func disablesControlStateCaching() -> some MockUI.ControlConfiguration
+          }
+          EOF
+          cp MockUI.swiftmodule deps/
+          cat > Client.swift <<'EOF'
+          import MockUI
+          import MockKit
+          let before = Example()
+          let after = before.disablesControlStateCaching()
+          print("before=\(before.disabled) after=\(after.disabled)")
+          precondition(!before.disabled && after.disabled)
+          EOF
+          swiftc -I overlay -I deps -L . -lMockKit -lMockUI -module-cache-path module-cache Client.swift -o Client
+          DYLD_LIBRARY_PATH="$PWD" ./Client | tee ../mock-result.txt
+          nm -u Client | grep disables | tee ../mock-symbols.txt
+      - name: Construct a temporary compiler interface from verified firmware exports
+        run: |
+          set -euo pipefail
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export SDK
+          # No changes to Apple's installed SDK or to any system file on the phone.
+          # The two symbols below are present in iOS 27.2 WidgetKit.tbd
+          # Git blob a0c9497f08422cd85f5e1e5856119b39f4d03501.
+          # Function also verified in the exact 24B156 firmware, 0x18bb0d33c.
+          # The return constraint is an experimental declaration, not an Apple-published header.
+          python3 - <<'PY'
+          import os,pathlib,shutil,re,json
+          root=pathlib.Path("native-abi").resolve()
+          original=pathlib.Path(os.environ["SDK"])/"System/Library/Frameworks/WidgetKit.framework"
+          frameworks=root/"frameworks"
+          framework=frameworks/"WidgetKit.framework"
+          shutil.copytree(original,framework,symlinks=False)
+          modules=root/"modules"/"WidgetKit.swiftmodule"
+          modules.mkdir(parents=True)
+          src=original/"Modules/WidgetKit.swiftmodule/arm64e-apple-ios.swiftinterface"
+          if not src.exists():
+              src=original/"Modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface"
+          s=src.read_text()
+          assert "-module-name WidgetKit" in s
+          assert "disablesControlStateCaching" not in s
+          declaration="\n@available(iOS 18.0, *)\nextension SwiftUI.ControlWidgetConfiguration {\n  @_Concurrency.MainActor @preconcurrency public func disablesControlStateCaching() -> some SwiftUI.ControlWidgetConfiguration\n}\n"
+          for name in ["arm64e-apple-ios.swiftinterface","arm64-apple-ios.swiftinterface"]:
+              (modules/name).write_text(s+declaration)
+              (framework/"Modules/WidgetKit.swiftmodule"/name).write_text(s+declaration)
+          # Do not let a serialized prebuilt module override the experimental declaration.
+          for p in (framework/"Modules/WidgetKit.swiftmodule").glob("*.swiftmodule"):
+              if p.is_file(): p.unlink()
+          fn="_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF"
+          desc=fn+"QOMQ"
+          stub=framework/"WidgetKit.tbd"
+          t=stub.read_text()
+          assert "/System/Library/Frameworks/WidgetKit.framework/WidgetKit" in t
+          if fn not in t:
+              t,n=re.subn(r"(symbols:\s*\[)",lambda m:m.group(1)+" '"+fn+"', '"+desc+"', ",t,count=1)
+              assert n==1
+          assert fn in t and desc in t
+          stub.write_text(t)
+          (root/"declaration.txt").write_text(declaration+"\n"+fn+"\n"+desc+"\n")
+          print("Temporary framework:",framework)
+          PY
+          cat > native-abi/probe.swift <<'EOF'
+          import SwiftUI
+          import WidgetKit
+          @MainActor public func probe<C:ControlWidgetConfiguration>(_ c:C) -> some ControlWidgetConfiguration {
+              c.disablesControlStateCaching()
+          }
+          EOF
+          # Verify both compiler-generated references before packaging the application.
+          xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios26.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
+          nm -u native-abi/probe.dylib | tee native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' native-abi/probe-symbols.txt
+          otool -L native-abi/probe.dylib | tee native-abi/probe-loads.txt
+          grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit' native-abi/probe-loads.txt
+      - name: Build Lab with the actual native cache experiment enabled
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          command -v xcodegen || brew install xcodegen
+          python3 Tools/icon.py
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("project.yml")
+          s=p.read_text().replace("'0.1.0'","'0.1.1'").replace("CURRENT_PROJECT_VERSION: '1'","CURRENT_PROJECT_VERSION: '2'").replace("CFBundleVersion: '1'","CFBundleVersion: '2'")
+          p.write_text(s)
+          p=pathlib.Path("App/LabApp.swift")
+          p.write_text(p.read_text().replace("Grimoire Lab · 0.1.0","Grimoire Lab · 0.1.1").replace("Modificador sin caché: compilado","Modificador sin caché: enlace experimental"))
+          PY
+          xcodegen generate
+          xcodebuild -project GrimoireLab.xcodeproj -scheme GrimoireLab -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS=LAB_NATIVE_NOCACHE SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" build 2>&1 | tee native-abi/build.log
+          app=build/Build/Products/Release-iphoneos/GrimoireLab.app
+          ext="$app/PlugIns/GrimoireLabExtension.appex"
+          test -s "$app/GrimoireLab"
+          test -s "$ext/GrimoireLabExtension"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.clearcontrol.lab
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx com.clearcontrol.lab.controls
+          # Only the known firmware family is eligible for this experimental package.
+          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 27.2.1' "$plist"
+          done
+          nm -u "$ext/GrimoireLabExtension" > native-abi/extension-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' native-abi/extension-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' native-abi/extension-symbols.txt
+          otool -L "$ext/GrimoireLabExtension" | tee native-abi/extension-loads.txt
+          grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit' native-abi/extension-loads.txt
+          # Never bundle the compiler-only framework or the probe binary.
+          test -z "$(find "$app" -name WidgetKit.framework -o -name probe.dylib)"
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry Grimoire-Lab-0.1.1-NativeCache.ipa Payload
+          unzip -t Grimoire-Lab-0.1.1-NativeCache.ipa
+          shasum -a 256 Grimoire-Lab-0.1.1-NativeCache.ipa | tee native-abi/ipa.sha256
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lab-native-abi-evidence
+          path: |
+            Lab/native-abi/*.txt
+            Lab/native-abi/*.log
+            Lab/native-abi/*.sha256
+          if-no-files-found: warn
+      - name: Publish IPA only after both real symbols link
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Lab-0.1.1-NativeCache
+          path: Lab/Grimoire-Lab-0.1.1-NativeCache.ipa
+          if-no-files-found: error
