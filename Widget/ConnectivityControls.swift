@@ -39,6 +39,9 @@ struct NativeValueProvider: ControlValueProvider {
         if let pending = notificationRead { return await pending.value }
         let pending = Task { @MainActor in
             let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+            GlobalStateStore.consume(delivered)
+            ConnectivityBridge.removeStaleRequests(delivered)
+            _ = AppearancePreference.consume(delivered)
             notificationRead = nil
             return delivered
         }
@@ -47,9 +50,7 @@ struct NativeValueProvider: ControlValueProvider {
     }
     static func read(_ id: String) async -> ControlSnapshot {
         let delivered = await readNotifications()
-        GlobalStateStore.consume(delivered)
-        ConnectivityBridge.removeStaleRequests(delivered)
-        let appearance = AppearancePreference.consume(delivered)
+        let appearance = AppearancePreference.saved
         var charging = false
         if id == "ahorro" {
             let fallback = BatteryEventState.consume(delivered)
@@ -68,6 +69,9 @@ struct NativeValueProvider: ControlValueProvider {
         case "avion": live = LocalStateReaders.airplaneState()
         case "bluetooth": live = (await LocalStateReaders.bluetoothAdapterState()).value
         case "silencio": live = LocalStateReaders.calibratedSilentState()
+        // Do not promote the white-point candidate to an authoritative
+        // state on the strength of a single OFF result from Lab.
+        case "punto_blanco": live = nil
         default: live = nil
         }
         return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
@@ -136,7 +140,7 @@ private struct NativeToggle {
                 }
             }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
         }.disablesControlStateCaching().displayName(LocalizedStringResource(stringLiteral: spec.name))
-        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
+        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de Grimoire."))
     }
 }
 @MainActor
