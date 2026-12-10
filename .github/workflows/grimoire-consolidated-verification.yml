@@ -1,0 +1,318 @@
+name: Grimoire consolidated internal verification
+on:
+  push:
+    branches: [research/grimoire-0.6.6-completion]
+    paths: ['.github/workflows/grimoire-consolidated-verification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify original control registrations and unchanged design/signing sources
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          base='6837d5d92afa6445e7751d3a370f373f2ec68e8d'
+          p='Widget/ConnectivityControls.swift'
+          old=subprocess.check_output(['git','show',base+':'+p],text=True)
+          new=pathlib.Path(p).read_text()
+          pat=r'struct RegisteredControl(\d+): ControlWidget\s*\{\s*var body: some ControlWidgetConfiguration \{ (\w+)\(id: "([^"]+)"\)\.body \}'
+          controls=re.findall(pat,new)
+          assert controls==re.findall(pat,old) and len(controls)==23, controls
+          for p in ['controls.json','Tools/symbols.py','Tools/ui_icons.py','Signing','Artwork']:
+              subprocess.run(['git','diff','--exit-code',base,'--',p],check=True)
+          print('23 original registrations; original control catalog, artwork and signing sources unchanged.')
+          PY
+      - name: Construct a temporary compiler interface from verified firmware exports
+        run: |
+          set -euo pipefail
+          mkdir -p native-abi
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          export SDK
+          # No changes to Apple's installed SDK or to any system file on the phone.
+          # The two symbols below are present in iOS 27.2 WidgetKit.tbd
+          # Git blob a0c9497f08422cd85f5e1e5856119b39f4d03501.
+          # Function also verified in the exact 24B156 firmware, 0x18bb0d33c.
+          # The return constraint is an experimental declaration, not an Apple-published header.
+          python3 - <<'PY'
+          import os,pathlib,shutil,re,json
+          root=pathlib.Path("native-abi").resolve()
+          original=pathlib.Path(os.environ["SDK"])/"System/Library/Frameworks/WidgetKit.framework"
+          frameworks=root/"frameworks"
+          framework=frameworks/"WidgetKit.framework"
+          shutil.copytree(original,framework,symlinks=False)
+          modules=root/"modules"/"WidgetKit.swiftmodule"
+          modules.mkdir(parents=True)
+          src=original/"Modules/WidgetKit.swiftmodule/arm64e-apple-ios.swiftinterface"
+          if not src.exists():
+              src=original/"Modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface"
+          s=src.read_text()
+          assert "-module-name WidgetKit" in s
+          assert "disablesControlStateCaching" not in s
+          declaration="\n@available(iOS 18.0, *)\nextension SwiftUI.ControlWidgetConfiguration {\n  @_Concurrency.MainActor @preconcurrency public func disablesControlStateCaching() -> some SwiftUI.ControlWidgetConfiguration\n}\n"
+          for name in ["arm64e-apple-ios.swiftinterface","arm64-apple-ios.swiftinterface"]:
+              (modules/name).write_text(s+declaration)
+              (framework/"Modules/WidgetKit.swiftmodule"/name).write_text(s+declaration)
+          # Do not let a serialized prebuilt module override the experimental declaration.
+          for p in (framework/"Modules/WidgetKit.swiftmodule").glob("*.swiftmodule"):
+              if p.is_file(): p.unlink()
+          fn="_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF"
+          desc=fn+"QOMQ"
+          stub=framework/"WidgetKit.tbd"
+          t=stub.read_text()
+          assert "/System/Library/Frameworks/WidgetKit.framework/WidgetKit" in t
+          if fn not in t:
+              t,n=re.subn(r"(symbols:\s*\[)",lambda m:m.group(1)+" '"+fn+"', '"+desc+"', ",t,count=1)
+              assert n==1
+          assert fn in t and desc in t
+          stub.write_text(t)
+          (root/"declaration.txt").write_text(declaration+"\n"+fn+"\n"+desc+"\n")
+          print("Temporary framework:",framework)
+          PY
+          cat > native-abi/probe.swift <<'EOF'
+          import SwiftUI
+          import WidgetKit
+          @MainActor public func probe<C:ControlWidgetConfiguration>(_ c:C) -> some ControlWidgetConfiguration {
+              c.disablesControlStateCaching()
+          }
+          EOF
+          # Build the actual module from the reconstructed interface explicitly, rather than relying on module filename discovery.
+          xcrun --sdk iphoneos swiftc -frontend -compile-module-from-interface native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface -module-name WidgetKit -target arm64-apple-ios26.0 -sdk "$SDK" -module-cache-path "$PWD/native-abi/ios-module-cache" -o native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftmodule 2>&1 | tee native-abi/module.log
+          # Verify both compiler-generated references before packaging the application.
+          xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios26.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
+          nm -u native-abi/probe.dylib | tee native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' native-abi/probe-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' native-abi/probe-symbols.txt
+          otool -L native-abi/probe.dylib | tee native-abi/probe-loads.txt
+          grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit' native-abi/probe-loads.txt
+      - name: Generate and audit symbols
+        run: |
+          command -v xcodegen || brew install xcodegen
+          command -v swiftdraw || brew install swiftdraw
+          python3 Tools/symbols.py
+          python3 Tools/design_assets.py
+          python3 Tools/ui_icons.py
+      - name: Audit bundled design resources and compatibility
+        run: |
+          set -euo pipefail
+          for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
+            test -s "App/$image"
+            sips -g pixelWidth -g pixelHeight "App/$image"
+          done
+      - name: Install native Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Build pinned ClearSign profile renewal library
+        run: bash Tools/build_clearsign.sh
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Compile Swift and link application
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-build-diagnostics
+          path: |
+            build.log
+            build-result.xcresult
+            native-abi/*.txt
+            native-abi/*.log
+          if-no-files-found: warn
+      - name: Audit compiled app and extension (no IPA)
+        run: |
+          set -euo pipefail
+          app=build/Build/Products/Release-iphoneos/ClearControl.app
+          ext="$app/PlugIns/ClearControlExtension.appex"
+          test -s "$app/ClearControl"
+          test -s "$app/Assets.car"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist" | grep -Fx Grimoire
+          test -s "$app/ui-icons-audit.json"
+          for image in App/ui-*.png; do cp "$image" "$app/$(basename "$image")"; done
+          for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png; do
+            test -s "$app/$image"
+            # Xcode can optimize standalone PNG resources. Preserve approved bytes in the unsigned bundle.
+            if ! cmp -s "App/$image" "$app/$image"; then
+              echo "Restoring original resource: $image"
+              cp "App/$image" "$app/$image"
+            fi
+            cmp "App/$image" "$app/$image"
+          done
+          test -s "$ext/ClearControlExtension"
+          nm -u "$ext/ClearControlExtension" > build/native-cache-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' build/native-cache-symbols.txt
+          grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' build/native-cache-symbols.txt
+          otool -L "$ext/ClearControlExtension" | grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit'
+          test -z "$(find "$app" -name WidgetKit.framework -o -name probe.dylib)"
+          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 27.2.1' "$plist"
+          done
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$ext/Info.plist" | grep -Fx Grimoire
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx com.clearcontrol.app.controls
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" | grep -Fx com.clearcontrol.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0' "$ext/Info.plist" | grep -Fx GrimoireNotificationIcon
+          for icon in GrimoireNotificationIcon.png GrimoireNotificationIcon@2x.png GrimoireNotificationIcon@3x.png; do
+            test -s "$ext/$icon"
+            sips -g pixelWidth -g pixelHeight "$ext/$icon"
+          done
+          test -s "$ext/Assets.car"
+          xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
+          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==40 and e<=a, e-a'
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
+          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.6
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 34
+          done
+          /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
+          test -s Signing/Native/libclearsign.a
+          /usr/libexec/PlistBuddy -c 'Print :NSBonjourServices:0' "$app/Info.plist" | grep -Fx _remotepairing-pairable-host._tcp
+          python3 - <<'PY'
+          import json, pathlib, xml.etree.ElementTree as ET
+          c=json.load(open('controls.json'))
+          d=next(x for x in c if x['id']=='datos')
+          a,b=(ET.parse(d[k]['file']).getroot() for k in ('on','off'))
+          assert [p.attrib['d'] for p in a.findall('{*}path')]==[p.attrib['d'] for p in b.findall('{*}path')]
+          assert [p.attrib['fill'] for p in b.findall('{*}path')]==['#666666','#FFFFFF']
+          assert next(x for x in c if x['id']=='rotacion')['name']=='Bloquear rotación'
+          w=next(x for x in c if x['id']=='wifi')
+          assert w['on']['colors']==['#202020','#A6A6A6','#A6A6A6']
+          assert [p.attrib['fill'] for p in ET.parse(w['on']['file']).getroot().findall('{*}path')]==w['on']['colors']
+          PY
+          nm -g "$app/ClearControl" > build/native-symbols.txt
+          for sym in clearsign_setup_pair clearsign_setup_verify clearsign_setup_auth clearsign_setup_code clearsign_refresh clearcontrol_diagnose_states; do
+            grep -q "_$sym$" build/native-symbols.txt
+          done
+          test -s "$app/Metadata.appintents/extract.actionsdata"
+          test -s "$ext/Metadata.appintents/extract.actionsdata"
+          echo "Internal verification complete. No installable file is packaged."
+      - name: Preserve consolidated audit logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-consolidated-audit-only
+          path: |
+            build.log
+            build/native-cache-symbols.txt
+            build/native-symbols.txt
+            build/control-assets.json
+            native-abi/*.txt
+            native-abi/*.log
+          if-no-files-found: warn
+  targeted-firmware:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - name: Check official firmware URL and disk capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          curl --fail --silent --show-error --location --head --max-time 30 "$URL"
+          df -h .
+      - name: Install public firmware inspection tool
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          BASE='https://github.com/blacktop/ipsw/releases/download/v3.1.761'
+          mkdir -p "$RUNNER_TEMP/ipsw-bin" "$RUNNER_TEMP/ipsw-download"
+          cd "$RUNNER_TEMP/ipsw-download"
+          curl --fail --location --silent --show-error --retry 2 --max-time 60 "$BASE/checksums.txt" -o checksums.txt
+          ASSET=$(awk '$2 ~ /^ipsw_3[.]1[.]761_macOS_(x86_64|amd64)[.]tar[.]gz$/ {print $2;exit}' checksums.txt)
+          test -n "$ASSET"
+          curl --fail --location --silent --show-error --retry 2 --max-time 90 "$BASE/$ASSET" -o "$ASSET"
+          awk -v asset="$ASSET" '$2 == asset {print $1 "  " $2}' checksums.txt > selected.sha256
+          shasum -a 256 -c selected.sha256
+          tar -xzf "$ASSET" -C "$RUNNER_TEMP/ipsw-download"
+          BIN=$(find "$RUNNER_TEMP/ipsw-download" -type f -name ipsw -print -quit)
+          test -n "$BIN"
+          install -m 755 "$BIN" "$RUNNER_TEMP/ipsw-bin/ipsw"
+          echo "$RUNNER_TEMP/ipsw-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ipsw-bin/ipsw" version
+          "$RUNNER_TEMP/ipsw-bin/ipsw" extract --help
+      - name: Extract only the matching device shared cache from official IPSW
+        shell: bash
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          URL='https://updates.cdn-apple.com/2026FallFCS/72981b11-802f-4be1-8345-01eecd9908fe/iPhone19,2,iPhone19,3,iPhone19,7_27.2.1_24B156_Restore.ipsw'
+          mkdir -p "$RUNNER_TEMP/apple-control-audit"
+          ipsw extract --remote --dyld --device 'iPhone19,7' --dyld-arch arm64e --output "$RUNNER_TEMP/apple-control-audit" "$URL"
+          find "$RUNNER_TEMP/apple-control-audit" -name 'dyld_shared_cache*' -type f -maxdepth 5 -print
+      - name: Trace remaining candidate readers
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess,json,concurrent.futures
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          report=root/"remaining-native-traces"
+          report.mkdir(exist_ok=True)
+          dsc=next((root/"apple-control-audit").rglob("dyld_shared_cache_arm64e_x1"))
+          targets={
+              "WFClient-powered":"0x2bb9e8340",
+              "WFClient-asyncPowered":"0x2bb9e8b94",
+              "WFClient-asyncPowered-completion":"0x2bb9e8c84",
+              "WFClient-asyncPowered-fallback":"0x2bb9e8db4",
+              "WFClient-UIStateFlags":"0x2bb9ec4ac",
+              "CPNetworkObserver-WiFi":"0x19477eb10",
+              "WFControlCenterStateMonitor-airplane":"0x2bb9e1180",
+              "WFWiFiStateMonitor-update":"0x2bb99c680",
+              "MobileWiFiStateMonitor-update":"0x2bb9b0228",
+              "CBController-bluetoothState":"0x206958d6c",
+              "CoreTelephony-tethering":"0x19df5cde4",
+              "DNDState-activeModeIdentifier":"0x1c517bf74"
+          }
+          def run(name,args,pattern=None,timeout=65):
+              try:
+                  p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout)
+                  raw=p.stdout.decode("utf-8","replace");rc=p.returncode
+              except subprocess.TimeoutExpired as e:
+                  raw=(e.stdout or b"").decode("utf-8","replace");rc=124
+              except OSError as e:raw=str(e);rc=127
+              lines=raw.splitlines()
+              if pattern: lines=[l for l in lines if pattern.search(l)] if not rc else lines[-30:]
+              body="\n".join(lines[:240])
+              (report/(name+".txt")).write_text("exit="+str(rc)+"\n"+body+"\n")
+              return name,rc,body
+          tasks=[(name,["ipsw","dyld","disass",str(dsc),"--vaddr",address,"--count","60","--quiet","--no-color"],None) for name,address in targets.items()]
+          frameworks=[
+              ("WiFiKit","/System/Library/PrivateFrameworks/WiFiKit.framework/WiFiKit",r"asyncPowered|wifiUIStateFlags|WFClient.*(init|interface|connect|error|power)|WFControlCenterStateMonitor"),
+              ("CoreTelephony","/System/Library/Frameworks/CoreTelephony.framework/CoreTelephony",r"getDataSettings|CellularDataSettings|isCellularDataEnabled|TetheringStatus"),
+              ("AccessibilityUtilities","/System/Library/PrivateFrameworks/AccessibilityUtilities.framework/AccessibilityUtilities",r"reduceWhitePointEnabled|whitePoint"),
+              ("SpringBoardServices","/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices",r"orientationLock|isOrientationLocked|ringer|silentMode|flashlight|torch"),
+              ("CoreBrightness","/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness",r"CBBlueLightClient|BlueLightStatus|nightShift"),
+              ("DoNotDisturb","/System/Library/PrivateFrameworks/DoNotDisturb.framework/DoNotDisturb",r"activeModeAssertion|queryCurrentState|activeModeIdentifier|serviceForClientIdentifier")
+          ]
+          for name,p,pat in frameworks:
+              tasks.append((name+"-methods",["ipsw","dyld","macho",str(dsc),p,"--objc","--objc-refs","--no-color"],re.compile(pat,re.I)))
+              tasks.append((name+"-access",["ipsw","dyld","macho",str(dsc),p,"--strings","--no-color"],re.compile(r"entitlement|permission denied|not authorized|access denied|audit.?token|sandbox",re.I)))
+          results=[]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              for name,rc,body in pool.map(lambda t:run(*t),tasks):
+                  print("\n=== "+name+" exit="+str(rc)+" ===\n"+body,flush=True)
+                  results.append({"name":name,"exit":rc})
+          (report/"coverage.json").write_text(json.dumps(results,indent=2))
+          assert any(r["exit"]==0 for r in results if r["name"].startswith("WFClient-")),results
+          print("Static read-only analysis. No inference of runtime access solely from a symbol.")
+          PY
+      - name: Preserve targeted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: remaining-native-reader-traces-24B156
+          path: ${{ runner.temp }}/remaining-native-traces/
+          if-no-files-found: warn
