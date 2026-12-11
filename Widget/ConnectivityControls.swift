@@ -28,7 +28,7 @@ struct NativeValueProvider: ControlValueProvider {
     let id: String
     var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
-        await ProviderSnapshot.read(id)
+        await ProviderSnapshot.read(ControlSpec.spec(id).stateID)
     }
 }
 struct AppearanceValueProvider: ControlValueProvider {
@@ -89,8 +89,8 @@ struct NativeToggleIntent: SetValueIntent {
         // While charging the battery symbol remains visually active; the action still toggles real low-power mode.
         let requested = id == "ahorro" ? !ProcessInfo.processInfo.isLowPowerModeEnabled : value
         try await ConnectivityBridge.send(spec.request(requested)) {
-            ControlState.write(id, requested)
-            ControlCenter.shared.reloadControls(ofKind: spec.kind)
+            ControlState.write(spec.stateID, requested)
+            for kind in ControlSpec.kinds(for: spec.request(requested)) { ControlCenter.shared.reloadControls(ofKind: kind) }
         }
         return .result()
     }
@@ -105,9 +105,12 @@ private enum ControlPalette {
         if appearance == .black { return .black }
         if id == "ahorro" && charging { return green }
         switch id {
-        case "wifi": return appearance == .coloridoSmall ? blue : .black
+        case "wifi", "wifi_alt":
+            if appearance == .favoritesGreen { return green }
+            if appearance == .favoritesBlue || appearance == .coloridoSmall || id == "wifi_alt" { return blue }
+            return .black
         case "airdrop", "bluetooth", "vpn", "linterna": return blue
-        case "datos", "hotspot": return green
+        case "datos", "datos_alt", "hotspot": return green
         case "rotacion", "grabacion", "silencio", "no_molestar": return red
         case "ahorro", "punto_blanco", "nocturna": return yellow
         default: return .black
@@ -127,6 +130,10 @@ private struct NativeToggle {
                 } icon: {
                     if id == "wifi" && enabled && snapshot.appearance == .coloridoSmall {
                         Image("cc_wifi_on_small")
+                            .renderingMode(.original)
+                            .symbolRenderingMode(.multicolor)
+                    } else if id == "wifi" && enabled && snapshot.appearance.isFavorites {
+                        Image(snapshot.appearance == .favoritesGreen ? "cc_wifi_on_favorites_green" : "cc_wifi_on_favorites_blue")
                             .renderingMode(.original)
                             .symbolRenderingMode(.multicolor)
                     } else if id == "wifi" && enabled {
@@ -155,7 +162,7 @@ private struct NativeButton {
                 Label {
                     Text(id == "brillo_min" ? "Ejecutar" : "Abrir")
                 } icon: {
-                    if id == "chatgpt" {
+                    if id == "chatgpt" && !appearance.isFavorites {
                         // The coffee glyph has two separate solid paths (cup and lid/face).
                         // Use the explicit palette technique already used by the Wi-Fi symbol.
                         Image(appearance.symbol(spec.off))
@@ -256,6 +263,18 @@ struct RegisteredControl22: ControlWidget {
 struct RegisteredControl23: ControlWidget {
     var body: some ControlWidgetConfiguration { RefreshControl(id: "refresh_fantasy").body }
 }
+struct RegisteredControl24: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeToggle(id: "datos_alt").body }
+}
+struct RegisteredControl25: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeToggle(id: "wifi_alt").body }
+}
+struct RegisteredControl26: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeButton(id: "chatgpt_taco").body }
+}
+struct RegisteredControl27: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeButton(id: "reloj").body }
+}
 struct SystemControlsA: WidgetBundle {
     var body: some Widget {
         RegisteredControl1()
@@ -290,6 +309,10 @@ struct SystemControlsC: WidgetBundle {
         RegisteredControl21()
         RegisteredControl22()
         RegisteredControl23()
+        RegisteredControl24()
+        RegisteredControl25()
+        RegisteredControl26()
+        RegisteredControl27()
     }
 }
 

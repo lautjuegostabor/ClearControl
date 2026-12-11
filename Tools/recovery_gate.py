@@ -21,8 +21,10 @@ assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier =
 # New theme must not replace or mutate the previous two modes.
 a=pathlib.Path('Shared/AppearancePreference.swift').read_text()
 s=pathlib.Path('Tools/symbols.py').read_text()
-assert all('case '+mode in a for mode in ('pastel','black','coloridoSmall'))
-assert 'make_anchored(name,spec,88)' in s and "make_anchored(name+'_small',small,88*0.85)" in s
+assert all('case '+mode in a for mode in ('pastel','black','coloridoSmall','favoritesGreen','favoritesBlue'))
+assert 'SCALE = 88 * 0.85 * 1.03' in s and 'make_anchored(name,spec,SCALE)' in s and "make_anchored(name+'_small',small,SCALE)" in s
+assert 'ControlState.write(spec.stateID, requested)' in w
+assert 'ControlSpec.kinds(for: spec.request(requested))' in w
 assert 'Image("cc_wifi_on")' in w and 'Image("cc_wifi_on_small")' in w
 assert w.count('provider: AppearanceValueProvider()')==2
 assert 'appearance.symbol(spec.off)' in w

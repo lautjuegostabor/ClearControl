@@ -228,10 +228,10 @@ struct SetupView: View {
     }
 
     private var groups: [(String, [String])] {
-        [("Conectividad", ["avion","airdrop","wifi","datos","bluetooth","hotspot","vpn"]),
+        [("Conectividad", ["avion","airdrop","wifi","wifi_alt","datos","datos_alt","bluetooth","hotspot","vpn"]),
          ("Pantalla", ["rotacion","nocturna","punto_blanco","oscuro"]),
          ("Sistema", ["ahorro","linterna","silencio","no_molestar"]),
-         ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","brillo_min","refresh_stark","refresh_fantasy"])]
+         ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","chatgpt_taco","reloj","brillo_min","refresh_stark","refresh_fantasy"])]
     }
 
     private var controlsPage: some View {
@@ -322,7 +322,8 @@ struct SetupView: View {
         case "silencio": return "Cambia el modo silencio; no modifica el volumen multimedia."
         case "qr", "lector_qr": return "Abre el lector QR. En Atajos, finalizá la solicitud antes de abrir el lector."
         case "brillo_min": return "Establece el brillo al 0 %."
-        case "chatgpt", "chatgpt_r2": return "Abre ChatGPT mediante la misma automatización existente."
+        case "chatgpt", "chatgpt_r2", "chatgpt_taco": return "Abre ChatGPT mediante la misma automatización existente."
+        case "reloj": return "Abre la app Reloj. En tu automatización, añadí el código reloj y la acción Abrir app → Reloj."
         case "refresh_stark", "refresh_fantasy": return "Consulta los estados disponibles sin cambiar ajustes; actualiza los controles y conserva los desconocidos."
         default: return "Cambia " + spec.name + " mediante Atajos."
         }

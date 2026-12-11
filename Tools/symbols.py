@@ -5,9 +5,9 @@ assets.mkdir(exist_ok=True)
 info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
 controls=json.loads((root/'controls.json').read_text())
-assert len(controls)==23 and len({x['id'] for x in controls})==23
+assert len(controls)==27 and len({x['id'] for x in controls})==27
 expected={s['asset']:s for c in controls for s in [c.get('on'),c.get('off'),c.get('charging')] if s}
-assert len(expected)==40
+assert len(expected)==46
 import tempfile
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 
@@ -145,14 +145,18 @@ def make_anchored(name,spec,scale):
     print(f'{name}: visible scale {scale}%, anchor layer {index}, hidden in {n} CSS rules and {anchor_nodes} nodes')
 
 
+# Every theme uses exactly the same effective geometry scale.
+SCALE = 88 * 0.85 * 1.03
+theme = json.loads((root/'theme-assets.json').read_text())
 for name,spec in expected.items():
-    make_anchored(name,spec,88)
-# Preserve the existing 88% assets. The alternate set is 15% smaller
-# relative to those assets, not 15 percentage points smaller.
-for name,spec in expected.items():
+    make_anchored(name,spec,SCALE)
     small = dict(spec)
     if name == 'cc_wifi_on':
         small.update(file='Artwork/cc_wifi_on_small.svg', colors=['#72A9D6','#A9CBE5','#72A9D6'])
-    make_anchored(name+'_small',small,88*0.85)
-assert all((assets/(n+s+'.symbolset')/'Contents.json').exists() for n in expected for s in ('','_small'))
-print('Validated 40 original and 40 Colorido Small anchored symbol assets.')
+    make_anchored(name+'_small',small,SCALE)
+for spec in list(theme['overrides'].values()) + theme['additional']:
+    make_anchored(spec['asset'],spec,SCALE)
+required = set(expected) | {n+'_small' for n in expected} | {s['asset'] for s in list(theme['overrides'].values()) + theme['additional']}
+assert len(required)==115
+assert all((assets/(n+'.symbolset')/'Contents.json').exists() for n in required)
+print(f'Validated {len(required)} symbols at unified visible scale {SCALE:.3f}%')

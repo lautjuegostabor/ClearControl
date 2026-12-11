@@ -1,0 +1,215 @@
+{
+  "overrides": {
+    "cc_linterna_on": {
+      "asset": "cc_linterna_on_favorites",
+      "file": "Artwork/cc_linterna_on_favorites.svg",
+      "source": "Favorites.zip/icons8-camera-flash-96.png (traced alpha layers)",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "cc_linterna_off": {
+      "asset": "cc_linterna_off_favorites",
+      "file": "Artwork/cc_linterna_off_favorites.svg",
+      "source": "Favorites.zip/icons8-camera-flash-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_rotacion_on": {
+      "asset": "cc_rotacion_on_favorites",
+      "file": "Artwork/cc_rotacion_on_favorites.svg",
+      "source": "Favorites.zip/icons8-lock-96.png (traced alpha layers)",
+      "colors": [
+        "#E3B0B4",
+        "#D58188"
+      ]
+    },
+    "cc_rotacion_off": {
+      "asset": "cc_rotacion_off_favorites",
+      "file": "Artwork/cc_rotacion_off_favorites.svg",
+      "source": "Favorites.zip/icons8-padlock-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_vpn_off": {
+      "asset": "cc_vpn_off_favorites",
+      "file": "Artwork/cc_vpn_off_favorites.svg",
+      "source": "Favorites.zip/icons8-planet-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_lector_qr_button": {
+      "asset": "cc_lector_qr_button_favorites",
+      "file": "Artwork/cc_lector_qr_button_favorites.svg",
+      "source": "Favorites.zip/icons8-slr-camera-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_punto_blanco_on": {
+      "asset": "cc_punto_blanco_on_favorites",
+      "file": "Artwork/cc_punto_blanco_on_favorites.svg",
+      "source": "Favorites.zip/icons8-night-portrait-96.png (traced alpha layers)",
+      "colors": [
+        "#E4CD92",
+        "#CBA14D"
+      ]
+    },
+    "cc_punto_blanco_off": {
+      "asset": "cc_punto_blanco_off_favorites",
+      "file": "Artwork/cc_punto_blanco_off_favorites.svg",
+      "source": "Favorites.zip/icons8-night-portrait-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_chatgpt_button": {
+      "asset": "cc_chatgpt_button_favorites",
+      "file": "Artwork/cc_chatgpt_button_favorites.svg",
+      "source": "Favorites.zip/icons8-baby-yoda-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_avion_on": {
+      "asset": "cc_avion_on_favorites",
+      "file": "Artwork/cc_avion_on_favorites.svg",
+      "source": "Favorites.zip/icons8-airport-96.png (traced alpha layers)",
+      "colors": [
+        "#A6A6A6",
+        "#202020"
+      ]
+    },
+    "cc_avion_off": {
+      "asset": "cc_avion_off_favorites",
+      "file": "Artwork/cc_avion_off_favorites.svg",
+      "source": "Favorites.zip/icons8-airport-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_ahorro_charging": {
+      "asset": "cc_ahorro_charging_favorites",
+      "file": "Artwork/cc_ahorro_charging_favorites.svg",
+      "source": "Favorites.zip/icons8-android-l-battery-96.png (traced alpha layers)",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "cc_ahorro_off": {
+      "asset": "cc_ahorro_off_favorites",
+      "file": "Artwork/cc_ahorro_off_favorites.svg",
+      "source": "Favorites.zip/icons8-battery-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_ahorro_on": {
+      "asset": "cc_ahorro_on_favorites",
+      "file": "Artwork/cc_ahorro_on_favorites.svg",
+      "source": "Favorites.zip/icons8-battery-alert-96.png (traced alpha layers)",
+      "colors": [
+        "#E4CD92",
+        "#CBA14D"
+      ]
+    },
+    "cc_hotspot_on": {
+      "asset": "cc_hotspot_on_favorites",
+      "file": "Artwork/cc_hotspot_on_favorites.svg",
+      "source": "Favorites.zip/icons8-link-96.png (traced alpha layers)",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "cc_hotspot_off": {
+      "asset": "cc_hotspot_off_favorites",
+      "file": "Artwork/cc_hotspot_off_favorites.svg",
+      "source": "Favorites.zip/icons8-link-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_datos_on": {
+      "asset": "cc_datos_on_favorites",
+      "file": "Artwork/cc_datos_on_favorites.svg",
+      "source": "Favorites.zip/icons8-gps-signal-96.png (traced alpha layers)",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "cc_datos_off": {
+      "asset": "cc_datos_off_favorites",
+      "file": "Artwork/cc_datos_off_favorites.svg",
+      "source": "Favorites.zip/icons8-gps-signal-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_airdrop_off": {
+      "asset": "cc_airdrop_off_favorites",
+      "file": "Artwork/cc_airdrop_off_favorites.svg",
+      "source": "Favorites.zip/icons8-group-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "cc_airdrop_on": {
+      "asset": "cc_airdrop_on_favorites",
+      "file": "Artwork/cc_airdrop_on_favorites.svg",
+      "source": "Favorites.zip/icons8-cloud-business-96.png (traced alpha layers)",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    }
+  },
+  "additional": [
+    {
+      "asset": "cc_wifi_alt_on_green",
+      "file": "Artwork/cc_wifi_alt_on_green.svg",
+      "source": "Favorites.zip/icons8-sci-fi-96.png (traced alpha layers)",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    {
+      "asset": "cc_wifi_on_favorites_green",
+      "file": "Artwork/cc_wifi_on_favorites_green.svg",
+      "source": "Original Pastel Wi-Fi geometry, recolored",
+      "colors": [
+        "#6CAF86",
+        "#A7CCB5",
+        "#A7CCB5"
+      ]
+    },
+    {
+      "asset": "cc_wifi_on_favorites_blue",
+      "file": "Artwork/cc_wifi_on_favorites_blue.svg",
+      "source": "Original Pastel Wi-Fi geometry, recolored",
+      "colors": [
+        "#72A9D6",
+        "#A9CBE5",
+        "#A9CBE5"
+      ]
+    }
+  ]
+}

@@ -529,5 +529,89 @@
       ]
     },
     "symbol_scale_target": 0.81
+  },
+  {
+    "id": "datos_alt",
+    "name": "Datos móviles · Acacia",
+    "type": "toggle",
+    "action": "Alternar datos móviles (mismo atajo datos)",
+    "on": {
+      "asset": "cc_datos_alt_on",
+      "file": "Artwork/cc_datos_alt_on.svg",
+      "source": "Favorites.zip/icons8-acacia-96.png (traced alpha layers)",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "off": {
+      "asset": "cc_datos_alt_off",
+      "file": "Artwork/cc_datos_alt_off.svg",
+      "source": "Favorites.zip/icons8-acacia-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "wifi_alt",
+    "name": "Wi-Fi · Sci-Fi",
+    "type": "toggle",
+    "action": "Alternar Wi-Fi (mismo atajo wifi)",
+    "on": {
+      "asset": "cc_wifi_alt_on",
+      "file": "Artwork/cc_wifi_alt_on.svg",
+      "source": "Favorites.zip/icons8-sci-fi-96.png (traced alpha layers)",
+      "colors": [
+        "#A9CBE5",
+        "#72A9D6"
+      ]
+    },
+    "off": {
+      "asset": "cc_wifi_alt_off",
+      "file": "Artwork/cc_wifi_alt_off.svg",
+      "source": "Favorites.zip/icons8-sci-fi-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "chatgpt_taco",
+    "name": "ChatGPT · Taco",
+    "type": "button",
+    "action": "Abrir ChatGPT (mismo atajo chatgpt)",
+    "on": null,
+    "off": {
+      "asset": "cc_chatgpt_taco_off",
+      "file": "Artwork/cc_chatgpt_taco_off.svg",
+      "source": "Favorites.zip/icons8-kawaii-taco-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "reloj",
+    "name": "Reloj",
+    "type": "button",
+    "action": "Abrir Reloj mediante Atajos (código reloj)",
+    "on": null,
+    "off": {
+      "asset": "cc_reloj_off",
+      "file": "Artwork/cc_reloj_off.svg",
+      "source": "Favorites.zip/icons8-alarm-clock-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
   }
 ]

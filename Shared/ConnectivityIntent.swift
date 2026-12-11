@@ -40,7 +40,8 @@ struct CompleteConnectivityIntent: AppIntent {
     }
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
-        guard let kind = ControlSpec.kind(for: setting) else { throw BridgeError.invalidSetting }
+        let kinds = ControlSpec.kinds(for: setting)
+        guard !kinds.isEmpty else { throw BridgeError.invalidSetting }
         guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
         ConnectivityBridge.acknowledge(requestID.lowercased())
         let identifier = "clearcontrol." + requestID.lowercased()
@@ -48,7 +49,7 @@ struct CompleteConnectivityIntent: AppIntent {
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
         ActionCompletionSignal.post(requestID)
-        ControlCenter.shared.reloadControls(ofKind: kind)
+        for kind in kinds { ControlCenter.shared.reloadControls(ofKind: kind) }
         return .result()
     }
 }
@@ -220,7 +221,7 @@ enum ConnectivityBridge {
                 // Remove from the originating notification center as well.
                 // A completion in the containing app may have a distinct center.
                 center.removeDeliveredNotifications(withIdentifiers: [identifier])
-                if let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+                for kind in ControlSpec.kinds(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
                 return
             }
             let delivered = await center.deliveredNotifications()

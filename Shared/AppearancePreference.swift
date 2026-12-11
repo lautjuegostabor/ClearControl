@@ -6,11 +6,15 @@ enum AppearanceMode: String, CaseIterable {
     case pastel
     case black
     case coloridoSmall
+    case favoritesGreen
+    case favoritesBlue
     var title: String {
         switch self {
         case .pastel: return "Pastel"
         case .black: return "Negro"
         case .coloridoSmall: return "Colorido Small"
+        case .favoritesGreen: return "Favorites · Verde"
+        case .favoritesBlue: return "Favorites · Celeste"
         }
     }
     var previewResource: String {
@@ -18,17 +22,30 @@ enum AppearanceMode: String, CaseIterable {
         case .pastel: return "preview-pastel"
         case .black: return "preview-negro"
         case .coloridoSmall: return "preview-colorido-small"
+        case .favoritesGreen: return "preview-favorites-green"
+        case .favoritesBlue: return "preview-favorites-blue"
         }
     }
     var subtitle: String {
         switch self {
         case .pastel: return "Colores suaves"
         case .black: return "Monocromático"
-        case .coloridoSmall: return "Colores suaves · iconos 15% más pequeños"
+        case .coloridoSmall: return "Colores suaves · Wi-Fi celeste alternativo"
+        case .favoritesGreen: return "Plumpy alternativo · Wi-Fi verde"
+        case .favoritesBlue: return "Plumpy alternativo · Wi-Fi celeste"
         }
     }
+    var isFavorites: Bool { self == .favoritesGreen || self == .favoritesBlue }
     func symbol(_ original: String) -> String {
-        self == .coloridoSmall ? original + "_small" : original
+        if self == .coloridoSmall { return original + "_small" }
+        if self == .favoritesGreen && original == "cc_wifi_alt_on" { return "cc_wifi_alt_on_green" }
+        if isFavorites {
+            switch original {
+            case "cc_linterna_on", "cc_linterna_off", "cc_rotacion_on", "cc_rotacion_off", "cc_vpn_off", "cc_lector_qr_button", "cc_punto_blanco_on", "cc_punto_blanco_off", "cc_chatgpt_button", "cc_avion_on", "cc_avion_off", "cc_ahorro_charging", "cc_ahorro_off", "cc_ahorro_on", "cc_hotspot_on", "cc_hotspot_off", "cc_datos_on", "cc_datos_off", "cc_airdrop_off", "cc_airdrop_on": return original + "_favorites"
+            default: break
+            }
+        }
+        return original
     }
 }
 
