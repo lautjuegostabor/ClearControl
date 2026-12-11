@@ -70,8 +70,12 @@ struct NativeValueProvider: ControlValueProvider {
         // The same source policy used by the full state audit. Do not
         // perform every diagnostic query for each individual control.
         let started = Date().timeIntervalSince1970
-        let live = await LocalStateReaders.liveState(id)
-        if let live { GlobalStateStore.recordObservation(id, value: live, started: started) }
+        var live = await LocalStateReaders.liveState(id)
+        if id != "ahorro", let value = live,
+           !GlobalStateStore.recordObservation(id, value: value, started: started) {
+            // A later observation or action arrived while this reader was waiting.
+            live = nil
+        }
         return .init(enabled: live ?? ControlState.read(id), live: live != nil, lastRead: GlobalStateStore.lastReadDate(id), charging: charging, appearance: appearance)
     }
 }

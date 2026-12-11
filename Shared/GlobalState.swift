@@ -238,14 +238,16 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
     }
     // Persist only an actual non-nil read. A provider that started before a
     // more recent action or snapshot cannot replace that newer fallback.
-    static func recordObservation(_ id: String, value: Bool, started: Double) {
+    @discardableResult
+    static func recordObservation(_ id: String, value: Bool, started: Double) -> Bool {
         guard id != "ahorro", id != "grabacion",
-              ControlSpec.find(id)?.isToggle == true, started.isFinite else { return }
+              ControlSpec.find(id)?.isToggle == true, started.isFinite else { return false }
         let d = UserDefaults.standard
-        guard started >= d.double(forKey: stamp + id) else { return }
+        guard started >= d.double(forKey: stamp + id) else { return false }
         d.set(value, forKey: "clearcontrol.native." + id)
         d.set(started, forKey: stamp + id)
         d.set(started, forKey: observedStamp + id)
+        return true
     }
     private static func apply(_ report: StateReport) {
         let d = UserDefaults.standard
