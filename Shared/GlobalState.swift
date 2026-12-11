@@ -330,7 +330,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let center = UNUserNotificationCenter.current()
         let all = await center.deliveredNotifications()
         let ids = events(all).map { $0.request.identifier } + all.filter {
-            $0.request.identifier.hasPrefix(ExternalStateQueries.prefix) && $0.request.content.title == "ClearControl"
+            $0.request.identifier.hasPrefix(ExternalStateQueries.prefix) && $0.request.content.title == "ClearControl" || FocusChangeBridge.isObservation($0.request)
         }.map { $0.request.identifier }
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }

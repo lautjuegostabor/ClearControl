@@ -12,7 +12,7 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
         if request.identifier == "clearsign.warning48" || request.identifier == "clearsign.warning24" {
             return [.list, .banner, .sound]
         }
-        if ConnectivityBridge.isActionRequest(request) ||
+        if ConnectivityBridge.isActionRequest(request) || FocusChangeBridge.isObservation(request) ||
            (request.identifier == BatteryEventState.marker && request.content.title == BatteryEventState.title) ||
            (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
            (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") ||

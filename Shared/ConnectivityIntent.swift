@@ -12,7 +12,7 @@ struct ConnectivityIntent: AppIntent {
     init() {}
     init(setting: String) { self.setting = setting }
     @MainActor func perform() async throws -> some IntentResult {
-        try await ConnectivityBridge.send(setting, fast: setting == "lector_qr" || setting == "qr")
+        try await ConnectivityBridge.send(setting)
         return .result()
     }
 }
@@ -31,7 +31,6 @@ struct CompleteConnectivityIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         guard let kind = ControlSpec.kind(for: setting) else { throw BridgeError.invalidSetting }
         guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
-        ConnectivityBridge.acknowledge(requestID.lowercased())
         let identifier = "clearcontrol." + requestID.lowercased()
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
@@ -167,16 +166,12 @@ struct SetBatteryChargingIntent: AppIntent {
 
 enum ConnectivityBridge {
     static let staleAge: TimeInterval = 60
-    @MainActor private static var acknowledgements: [String: Date] = [:]
-    @MainActor static func acknowledge(_ token: String) {
-        acknowledgements = acknowledgements.filter { Date().timeIntervalSince($0.value) < staleAge }
-        acknowledgements[token] = Date()
-    }
-    @MainActor static func send(_ setting: String, fast: Bool = false, onScheduled: (() -> Void)? = nil) async throws {
+    @MainActor static func send(_ setting: String, onScheduled: (() -> Void)? = nil) async throws {
         guard ControlSpec.allowedTokens.contains(setting) else { throw BridgeError.invalidSetting }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
+        removeStaleRequests(await center.deliveredNotifications())
         let token = UUID().uuidString.lowercased()
         let content = UNMutableNotificationContent()
         content.title = "ClearControl"
@@ -187,30 +182,10 @@ enum ConnectivityBridge {
         let identifier = "clearcontrol." + token
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
-        // Keep QR dispatch immediate, but do not abandon its request
-        // without the same bounded cleanup used by other actions.
-        // The notification is already scheduled before any wait.
-        // A completion running in another process can remove this exact
-        // notification without updating our in-memory acknowledgement table.
-        // Its disappearance after observed delivery ends the wait, but does
-        // not establish that the OS setting really changed.
-        let deadline = Date().addingTimeInterval(2.5)
-        var observedDelivery = false
-        while Date() < deadline {
-            if acknowledgements.removeValue(forKey: token) != nil { return }
-            let delivered = await center.deliveredNotifications()
-            removeStaleRequests(delivered)
-            let present = delivered.contains { $0.request.identifier == identifier }
-            if observedDelivery && !present { return }
-            observedDelivery = observedDelivery || present
-            do { try await Task.sleep(nanoseconds: 150_000_000) } catch { return }
-        }
-        // A request not yet observed as delivered may still be queued by iOS.
-        // Do not cancel its opportunity to trigger the existing automation.
-        if observedDelivery { center.removeDeliveredNotifications(withIdentifiers: [identifier]) }
-        removeStaleRequests(await center.deliveredNotifications())
-        // Low-power uses the real value, so check again after the grace period.
-        if setting.hasPrefix("ahorro_"), let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+        // Return when iOS accepts the notification. The existing completion
+        // intent owns removal and reload for this exact request, across processes.
+        // Never remove a live request simply because Shortcuts is slow.
+        // Abandoned requests are cleaned at the next provider read or dispatch.
     }
     // Keep the existing Shortcuts filter protocol intact; only match
     // notifications we actually own, not unrelated signing warnings.

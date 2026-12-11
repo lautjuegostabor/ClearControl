@@ -163,6 +163,12 @@ struct RecordDoNotDisturbChange: AppIntent {
     private static let prefix = "clearcontrol.focus.observed."
     private static let control = "no_molestar"
 
+    nonisolated static func isObservation(_ request: UNNotificationRequest) -> Bool {
+        request.identifier.hasPrefix("clearcontrol.focus.observed.") && request.content.title == "Grimoire" &&
+        UUID(uuidString: String(request.identifier.dropFirst("clearcontrol.focus.observed.".count))) != nil &&
+        request.content.userInfo["active"] is Bool && request.content.userInfo["time"] is Double
+    }
+
     static func publish(_ active: Bool) async throws {
         let now = Date().timeIntervalSince1970
         let center = UNUserNotificationCenter.current()
@@ -176,7 +182,7 @@ struct RecordDoNotDisturbChange: AppIntent {
         // Remove only events already visible before this write. Concurrent
         // publications stay ordered by observation time in the widget.
         let old = await center.deliveredNotifications().filter {
-            $0.request.identifier.hasPrefix(prefix) &&
+            isObservation($0.request) &&
             ($0.request.content.userInfo["time"] as? Double ?? .infinity) < now
         }.map { $0.request.identifier }
         let id = prefix + UUID().uuidString
@@ -191,7 +197,7 @@ struct RecordDoNotDisturbChange: AppIntent {
     }
 
     static func consume(_ delivered: [UNNotification]) {
-        let changes = delivered.filter { $0.request.identifier.hasPrefix(prefix) }
+        let changes = delivered.filter { isObservation($0.request) }
         guard !changes.isEmpty else { return }
         for change in changes {
             let info = change.request.content.userInfo
