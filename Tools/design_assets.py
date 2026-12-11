@@ -22,7 +22,7 @@ brand.mkdir(exist_ok=True)
 subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','144x144','--output',str(brand/'mark.png')],check=True)
 (brand/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'mark.png','idiom':'universal'}]}))
 controls=json.loads((root/'controls.json').read_text())
-ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy','datos_alt','wifi_alt','chatgpt_taco','reloj']
+ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy','datos_alt','wifi_alt','chatgpt_taco','reloj','datos_router']
 by_id={c['id']:c for c in controls}
 theme=json.loads((root/'theme-assets.json').read_text())
 for mode in ['pastel','negro','colorido-small','favorites-green','favorites-blue']:
@@ -34,7 +34,7 @@ for mode in ['pastel','negro','colorido-small','favorites-green','favorites-blue
         spec=c['charging'] if id=='charging' else (c['on'] or c['off'])
         dark=id in ('lector_qr','chatgpt','brillo_min','chatgpt_r2','refresh_stark','refresh_fantasy','chatgpt_taco','reloj')
         chunks.append(f'<circle cx="{cx}" cy="{cy}" r="102" fill="{("#3D3D41" if dark else "#F3F3F5")}"/>')
-        factor=0.85*1.03
+        factor=0.85*1.03*0.98
         chunks.append(f'<g transform="translate({cx-56*factor} {cy-56*factor}) scale({1.1666667*factor})">')
         source='Artwork/cc_wifi_on_small.svg' if mode=='colorido-small' and id=='wifi' else spec['file']
         if mode.startswith('favorites') and spec['asset'] in theme['overrides']:

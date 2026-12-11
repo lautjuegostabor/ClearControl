@@ -532,7 +532,7 @@
   },
   {
     "id": "datos_alt",
-    "name": "Datos móviles · Acacia",
+    "name": "Datos móviles",
     "type": "toggle",
     "action": "Alternar datos móviles (mismo atajo datos)",
     "on": {
@@ -557,7 +557,7 @@
   },
   {
     "id": "wifi_alt",
-    "name": "Wi-Fi · Sci-Fi",
+    "name": "Wi-Fi",
     "type": "toggle",
     "action": "Alternar Wi-Fi (mismo atajo wifi)",
     "on": {
@@ -582,7 +582,7 @@
   },
   {
     "id": "chatgpt_taco",
-    "name": "ChatGPT · Taco",
+    "name": "ChatGPT",
     "type": "button",
     "action": "Abrir ChatGPT (mismo atajo chatgpt)",
     "on": null,
@@ -607,6 +607,31 @@
       "asset": "cc_reloj_off",
       "file": "Artwork/cc_reloj_off.svg",
       "source": "Favorites.zip/icons8-alarm-clock-96.png (traced alpha layers)",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
+  },
+  {
+    "id": "datos_router",
+    "name": "Datos móviles",
+    "type": "toggle",
+    "action": "Alternar datos móviles (mismo atajo datos)",
+    "on": {
+      "asset": "cc_datos_router_on",
+      "file": "Artwork/cc_datos_router_on.svg",
+      "source": "icons8-wi-fi-router-96.png",
+      "colors": [
+        "#A7CCB5",
+        "#6CAF86"
+      ]
+    },
+    "off": {
+      "asset": "cc_datos_router_off",
+      "file": "Artwork/cc_datos_router_off.svg",
+      "source": "icons8-wi-fi-router-96.png",
       "colors": [
         "#666666",
         "#FFFFFF"

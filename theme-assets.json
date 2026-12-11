@@ -1,23 +1,5 @@
 {
   "overrides": {
-    "cc_linterna_on": {
-      "asset": "cc_linterna_on_favorites",
-      "file": "Artwork/cc_linterna_on_favorites.svg",
-      "source": "Favorites.zip/icons8-camera-flash-96.png (traced alpha layers)",
-      "colors": [
-        "#A9CBE5",
-        "#72A9D6"
-      ]
-    },
-    "cc_linterna_off": {
-      "asset": "cc_linterna_off_favorites",
-      "file": "Artwork/cc_linterna_off_favorites.svg",
-      "source": "Favorites.zip/icons8-camera-flash-96.png (traced alpha layers)",
-      "colors": [
-        "#666666",
-        "#FFFFFF"
-      ]
-    },
     "cc_rotacion_on": {
       "asset": "cc_rotacion_on_favorites",
       "file": "Artwork/cc_rotacion_on_favorites.svg",
@@ -165,7 +147,7 @@
     "cc_airdrop_off": {
       "asset": "cc_airdrop_off_favorites",
       "file": "Artwork/cc_airdrop_off_favorites.svg",
-      "source": "Favorites.zip/icons8-group-96.png (traced alpha layers)",
+      "source": "Favorites.zip/icons8-cloud-business-96.png (traced alpha layers)",
       "colors": [
         "#666666",
         "#FFFFFF"
@@ -174,7 +156,7 @@
     "cc_airdrop_on": {
       "asset": "cc_airdrop_on_favorites",
       "file": "Artwork/cc_airdrop_on_favorites.svg",
-      "source": "Favorites.zip/icons8-cloud-business-96.png (traced alpha layers)",
+      "source": "Favorites.zip/icons8-group-96.png (traced alpha layers)",
       "colors": [
         "#A9CBE5",
         "#72A9D6"

@@ -144,11 +144,11 @@ jobs:
           done
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
-          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==46; t=json.load(open("theme-assets.json")); expected=e|{n+"_small" for n in e}|{s["asset"] for s in list(t["overrides"].values())+t["additional"]}; assert len(expected)==115 and expected<=a, expected-a'
+          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==48; t=json.load(open("theme-assets.json")); expected=e|{n+"_small" for n in e}|{s["asset"] for s in list(t["overrides"].values())+t["additional"]}; assert len(expected)==117 and expected<=a, expected-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.11
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 39
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.12
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 40
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
           test -s Signing/Native/libclearsign.a
@@ -173,11 +173,11 @@ jobs:
           test -s "$ext/Metadata.appintents/extract.actionsdata"
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry Grimoire-v0.6.11-compiled-base.ipa Payload
-          unzip -t Grimoire-v0.6.11-compiled-base.ipa
-          shasum -a 256 Grimoire-v0.6.11-compiled-base.ipa
+          zip -qry Grimoire-v0.6.12-compiled-base.ipa Payload
+          unzip -t Grimoire-v0.6.12-compiled-base.ipa
+          shasum -a 256 Grimoire-v0.6.12-compiled-base.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Grimoire-v0.6.11-compiled-base
-          path: Grimoire-v0.6.11-compiled-base.ipa
+          name: Grimoire-v0.6.12-compiled-base
+          path: Grimoire-v0.6.12-compiled-base.ipa
           if-no-files-found: error

@@ -228,7 +228,7 @@ struct SetupView: View {
     }
 
     private var groups: [(String, [String])] {
-        [("Conectividad", ["avion","airdrop","wifi","wifi_alt","datos","datos_alt","bluetooth","hotspot","vpn"]),
+        [("Conectividad", ["avion","airdrop","wifi","wifi_alt","datos","datos_alt","datos_router","bluetooth","hotspot","vpn"]),
          ("Pantalla", ["rotacion","nocturna","punto_blanco","oscuro"]),
          ("Sistema", ["ahorro","linterna","silencio","no_molestar"]),
          ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","chatgpt_taco","reloj","brillo_min","refresh_stark","refresh_fantasy"])]

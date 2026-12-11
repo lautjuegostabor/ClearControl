@@ -41,7 +41,7 @@ enum AppearanceMode: String, CaseIterable {
         if self == .favoritesGreen && original == "cc_wifi_alt_on" { return "cc_wifi_alt_on_green" }
         if isFavorites {
             switch original {
-            case "cc_linterna_on", "cc_linterna_off", "cc_rotacion_on", "cc_rotacion_off", "cc_vpn_off", "cc_lector_qr_button", "cc_punto_blanco_on", "cc_punto_blanco_off", "cc_chatgpt_button", "cc_avion_on", "cc_avion_off", "cc_ahorro_charging", "cc_ahorro_off", "cc_ahorro_on", "cc_hotspot_on", "cc_hotspot_off", "cc_datos_on", "cc_datos_off", "cc_airdrop_off", "cc_airdrop_on": return original + "_favorites"
+            case "cc_rotacion_on", "cc_rotacion_off", "cc_vpn_off", "cc_lector_qr_button", "cc_punto_blanco_on", "cc_punto_blanco_off", "cc_chatgpt_button", "cc_avion_on", "cc_avion_off", "cc_ahorro_charging", "cc_ahorro_off", "cc_ahorro_on", "cc_hotspot_on", "cc_hotspot_off", "cc_datos_on", "cc_datos_off", "cc_airdrop_off", "cc_airdrop_on": return original + "_favorites"
             default: break
             }
         }

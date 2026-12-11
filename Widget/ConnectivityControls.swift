@@ -110,7 +110,7 @@ private enum ControlPalette {
             if appearance == .favoritesBlue || appearance == .coloridoSmall || id == "wifi_alt" { return blue }
             return .black
         case "airdrop", "bluetooth", "vpn", "linterna": return blue
-        case "datos", "datos_alt", "hotspot": return green
+        case "datos", "datos_alt", "datos_router", "hotspot": return green
         case "rotacion", "grabacion", "silencio", "no_molestar": return red
         case "ahorro", "punto_blanco", "nocturna": return yellow
         default: return .black
@@ -275,6 +275,9 @@ struct RegisteredControl26: ControlWidget {
 struct RegisteredControl27: ControlWidget {
     var body: some ControlWidgetConfiguration { NativeButton(id: "reloj").body }
 }
+struct RegisteredControl28: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeToggle(id: "datos_router").body }
+}
 struct SystemControlsA: WidgetBundle {
     var body: some Widget {
         RegisteredControl1()
@@ -313,6 +316,7 @@ struct SystemControlsC: WidgetBundle {
         RegisteredControl25()
         RegisteredControl26()
         RegisteredControl27()
+        RegisteredControl28()
     }
 }
 

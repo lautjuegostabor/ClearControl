@@ -22,10 +22,23 @@ assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier =
 a=pathlib.Path('Shared/AppearancePreference.swift').read_text()
 s=pathlib.Path('Tools/symbols.py').read_text()
 assert all('case '+mode in a for mode in ('pastel','black','coloridoSmall','favoritesGreen','favoritesBlue'))
-assert 'SCALE = 88 * 0.85 * 1.03' in s and 'make_anchored(name,spec,SCALE)' in s and "make_anchored(name+'_small',small,SCALE)" in s
+assert 'SCALE = 88 * 0.85 * 1.03 * 0.98' in s and 'make_anchored(name,spec,SCALE)' in s and "make_anchored(name+'_small',small,SCALE)" in s
 assert 'ControlState.write(spec.stateID, requested)' in w
 assert 'ControlSpec.kinds(for: spec.request(requested))' in w
 assert 'Image("cc_wifi_on")' in w and 'Image("cc_wifi_on_small")' in w
 assert w.count('provider: AppearanceValueProvider()')==2
 assert 'appearance.symbol(spec.off)' in w
 print('Theme isolation checks passed.')
+
+# Explicit checks for 0.6.12 visual changes, and preservation of alias actions.
+import json
+c={x['id']:x for x in json.loads(pathlib.Path('controls.json').read_text())}
+t=json.loads(pathlib.Path('theme-assets.json').read_text())['overrides']
+assert len(c)==28 and c['datos_router']['name']==c['datos_alt']['name']==c['datos']['name']
+assert c['wifi_alt']['name']==c['wifi']['name'] and c['chatgpt_taco']['name']==c['chatgpt']['name']
+assert 'cc_linterna_on' not in t and 'cc_linterna_off' not in t
+assert 'icons8-group-96.png' in t['cc_airdrop_on']['source']
+assert 'icons8-cloud-business-96.png' in t['cc_airdrop_off']['source']
+for state in ('on','off'):
+    assert pathlib.Path(c['datos_router'][state]['file']).read_bytes()==pathlib.Path(c['datos'][state]['file']).read_bytes()
+assert 'case "datos_alt", "datos_router": return "datos"' in pathlib.Path('Shared/ControlCatalog.swift').read_text()

@@ -32,17 +32,18 @@ struct ControlSpec: Identifiable {
         .init(id: "chatgpt_r2", name: "ChatGPT · R2-D2", kind: "com.clearcontrol.app.chatgpt_r2", on: nil, off: "cc_chatgpt_r2_button_v2", token: "chatgpt", isToggle: false),
         .init(id: "refresh_stark", name: "Actualizar · House Stark", kind: "com.clearcontrol.app.refresh_stark", on: nil, off: "cc_refresh_stark_button", token: "refresh_stark", isToggle: false),
         .init(id: "refresh_fantasy", name: "Actualizar · Fantasy", kind: "com.clearcontrol.app.refresh_fantasy", on: nil, off: "cc_refresh_fantasy_button", token: "refresh_fantasy", isToggle: false),
-        .init(id: "datos_alt", name: "Datos móviles · Acacia", kind: "com.clearcontrol.app.datos_alt", on: "cc_datos_alt_on", off: "cc_datos_alt_off", token: "datos", isToggle: true),
-        .init(id: "wifi_alt", name: "Wi-Fi · Sci-Fi", kind: "com.clearcontrol.app.wifi_alt", on: "cc_wifi_alt_on", off: "cc_wifi_alt_off", token: "wifi", isToggle: true),
-        .init(id: "chatgpt_taco", name: "ChatGPT · Taco", kind: "com.clearcontrol.app.chatgpt_taco", on: nil, off: "cc_chatgpt_taco_off", token: "chatgpt", isToggle: false),
+        .init(id: "datos_alt", name: "Datos móviles", kind: "com.clearcontrol.app.datos_alt", on: "cc_datos_alt_on", off: "cc_datos_alt_off", token: "datos", isToggle: true),
+        .init(id: "wifi_alt", name: "Wi-Fi", kind: "com.clearcontrol.app.wifi_alt", on: "cc_wifi_alt_on", off: "cc_wifi_alt_off", token: "wifi", isToggle: true),
+        .init(id: "chatgpt_taco", name: "ChatGPT", kind: "com.clearcontrol.app.chatgpt_taco", on: nil, off: "cc_chatgpt_taco_off", token: "chatgpt", isToggle: false),
         .init(id: "reloj", name: "Reloj", kind: "com.clearcontrol.app.reloj", on: nil, off: "cc_reloj_off", token: "reloj", isToggle: false),
+        .init(id: "datos_router", name: "Datos móviles", kind: "com.clearcontrol.app.datos_router", on: "cc_datos_router_on", off: "cc_datos_router_off", token: "datos", isToggle: true),
     ]
     static func find(_ id: String) -> Self? { all.first { $0.id == id } }
     static func spec(_ id: String) -> Self { all.first { $0.id == id }! }
     var stateID: String {
         switch id {
         case "wifi_alt": return "wifi"
-        case "datos_alt": return "datos"
+        case "datos_alt", "datos_router": return "datos"
         default: return id
         }
     }
