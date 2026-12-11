@@ -21,26 +21,12 @@ private enum ControlState {
 
 struct ControlSnapshot {
     let enabled: Bool
-    let live: Bool
-    let lastRead: Date?
     let charging: Bool
     let appearance: AppearanceMode
-
-    func label(for id: String, enabled: Bool) -> String {
-        if id == "ahorro" && charging { return "Cargando" }
-        if id == "grabacion" { return "Usá el control de iOS" }
-        if live { return enabled ? "Activado" : "Desactivado" }
-        if let lastRead {
-            let time = lastRead.formatted(date: .abbreviated, time: .shortened)
-            let value = self.enabled ? "activo" : "inactivo"
-            return "Última lectura: " + value + " · " + time
-        }
-        return "Sin confirmar"
-    }
 }
 struct NativeValueProvider: ControlValueProvider {
     let id: String
-    var previewValue: ControlSnapshot { .init(enabled: false, live: true, lastRead: nil, charging: false, appearance: .pastel) }
+    var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
         await ProviderSnapshot.read(id)
     }
@@ -70,13 +56,13 @@ struct NativeValueProvider: ControlValueProvider {
         // The same source policy used by the full state audit. Do not
         // perform every diagnostic query for each individual control.
         let started = Date().timeIntervalSince1970
-        var live = await LocalStateReaders.liveState(id)
+        var live = GlobalStateStore.hasRecentAction(id) ? nil : await LocalStateReaders.liveState(id)
         if id != "ahorro", let value = live,
            !GlobalStateStore.recordObservation(id, value: value, started: started) {
             // A later observation or action arrived while this reader was waiting.
             live = nil
         }
-        return .init(enabled: live ?? ControlState.read(id), live: live != nil, lastRead: GlobalStateStore.lastReadDate(id), charging: charging, appearance: appearance)
+        return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
@@ -127,11 +113,9 @@ private struct NativeToggle {
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
             ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: NativeToggleIntent(id: id)) { enabled in
                 Label {
-                    Text(snapshot.label(for: id, enabled: enabled))
+                    Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
-                    if !snapshot.live && snapshot.lastRead == nil {
-                        Image(spec.off).renderingMode(.template).foregroundStyle(.secondary)
-                    } else if id == "wifi" && enabled {
+                    if id == "wifi" && enabled {
                         Image("cc_wifi_on")
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color(red: 32.0/255, green: 32.0/255, blue: 32.0/255),
@@ -144,7 +128,7 @@ private struct NativeToggle {
                 }
             }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
         }.disablesControlStateCaching().displayName(LocalizedStringResource(stringLiteral: spec.name))
-        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de Grimoire."))
+        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
     }
 }
 @MainActor

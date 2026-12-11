@@ -152,12 +152,9 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         case "bluetooth": return (await bluetoothAdapterState()).value
         case "ahorro": return ProcessInfo.processInfo.isLowPowerModeEnabled
         case "silencio": return calibratedSilentState()
-        case "wifi", "datos":
-            let evidence = await NetworkRadioEvidence.read(id == "wifi" ? .wifi : .cellular)
-            return evidence.confirmedEnabled
         // The following are deliberately not promoted from diagnostic
         // evidence until their exact semantics are established in a provider.
-        case "airdrop", "hotspot", "vpn", "linterna",
+        case "wifi", "datos", "airdrop", "hotspot", "vpn", "linterna",
              "rotacion", "nocturna", "punto_blanco", "oscuro", "no_molestar",
              "grabacion":
             return nil
@@ -177,9 +174,9 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         async let cellularRead = NetworkRadioEvidence.read(.cellular)
         let links = NetworkRadioEvidence.linkFlags()
         let (wifi, cellular) = await (wifiRead, cellularRead)
-        rows.append(observation("wifi", wifi.confirmedEnabled, wifi.confirmedEnabled != nil, "Network / política Wi-Fi", wifi.detail + " · " + links + " · contraste encendido sin asociación y desconexión temporal pendiente"))
+        rows.append(observation("wifi", wifi.value, false, "Network / política Wi-Fi", wifi.detail + " · " + links + " · contraste encendido sin asociación y desconexión temporal pendiente"))
         let permission = CTCellularData().restrictedState
-        rows.append(observation("datos", cellular.confirmedEnabled, cellular.confirmedEnabled != nil, "Network / política celular", cellular.detail + " · permiso local=" + String(describing: permission) + " · la restricción de esta app no acredita el interruptor general"))
+        rows.append(observation("datos", cellular.value, false, "Network / política celular", cellular.detail + " · permiso local=" + String(describing: permission) + " · la restricción de esta app no acredita el interruptor general"))
         let bluetooth = await bluetoothAdapterState(allowPrompt: allowBluetoothPrompt, waitSteps: 30)
         rows.append(observation("bluetooth", bluetooth.value, bluetooth.value != nil, "CoreBluetooth", bluetooth.detail + "; no equivale a desconexión temporal."))
         rows.append(observation("hotspot", nil, false, "getifaddrs", counts.map { "bridge100=\($0.hotspot); no equivale a permitir conexiones." } ?? "sin interfaces"))
@@ -230,6 +227,15 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         return Date(timeIntervalSince1970: time)
     }
 
+    // Preserve the requested state while the legacy Shortcuts action settles.
+    // A recent request is not an observation, and is not shown in the UI as such.
+    static func hasRecentAction(_ id: String) -> Bool {
+        let d = UserDefaults.standard
+        let time = d.double(forKey: stamp + id)
+        return time > 0 && d.double(forKey: observedStamp + id) != time &&
+            Date().timeIntervalSince1970 - time < 2.5
+    }
+
     static func recordAction(_ id: String, value: Bool) {
         let d = UserDefaults.standard
         d.removeObject(forKey: observedStamp + id)
@@ -253,7 +259,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let d = UserDefaults.standard
         guard report.started >= d.double(forKey: appliedKey) else { return }
         if let prior = latest, prior.isNewer(than: report) { return }
-        for row in report.observations where row.verified {
+        for row in report.observations where row.verified && row.id != "wifi" && !(row.id == "datos" && row.source.contains("Network")) {
             guard let value = row.value else { continue }
             recordObservation(row.id, value: value, started: report.started)
         }
