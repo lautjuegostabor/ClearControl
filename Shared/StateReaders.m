@@ -66,3 +66,22 @@ int32_t cc_local_whitepoint(void) {
         return read(obj, selector) ? 1 : 0;
     } @catch (__unused NSException *exception) { return -1; }
 }
+
+// Public Darwin Notify, for our own randomly correlated completion signal only.
+// No state or privileged system notification is written.
+int32_t cc_action_ack_register(const char *name) {
+    int token = -1, changed = 0;
+    if (notify_register_check(name, &token) != NOTIFY_STATUS_OK) return -1;
+    // A new registration may report a change on its first check.
+    if (notify_check(token, &changed) != NOTIFY_STATUS_OK) {
+        notify_cancel(token);
+        return -1;
+    }
+    return token;
+}
+int32_t cc_action_ack_check(int32_t token) {
+    int changed = 0;
+    return notify_check(token, &changed) == NOTIFY_STATUS_OK && changed != 0;
+}
+void cc_action_ack_cancel(int32_t token) { if (token >= 0) notify_cancel(token); }
+void cc_action_ack_post(const char *name) { (void)notify_post(name); }

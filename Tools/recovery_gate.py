@@ -12,3 +12,8 @@ assert 'observation("datos", cellular.value, false,' in g
 assert 'let deadline = Date().addingTimeInterval(2.5)' in b
 assert 'ConnectivityBridge.acknowledge(requestID.lowercased())' in b
 print('Regression gates passed; runtime validation still required.')
+
+assert 'ActionCompletionSignal.register(token)' in b
+assert 'ActionCompletionSignal.post(requestID)' in b
+assert 'ccActionAckCheck(ackToken)' in b
+assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier = "clearcontrol." + token')

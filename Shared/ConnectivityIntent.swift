@@ -4,6 +4,17 @@ import UserNotifications
 import WidgetKit
 import UIKit
 
+@_silgen_name("cc_action_ack_register") private func ccActionAckRegister(_ name: UnsafePointer<CChar>) -> Int32
+@_silgen_name("cc_action_ack_check") private func ccActionAckCheck(_ token: Int32) -> Int32
+@_silgen_name("cc_action_ack_cancel") private func ccActionAckCancel(_ token: Int32)
+@_silgen_name("cc_action_ack_post") private func ccActionAckPost(_ name: UnsafePointer<CChar>)
+
+private enum ActionCompletionSignal {
+    static func name(_ uuid: String) -> String { "com.clearcontrol.action.completed." + uuid.lowercased() }
+    static func register(_ uuid: String) -> Int32 { name(uuid).withCString { ccActionAckRegister($0) } }
+    static func post(_ uuid: String) { name(uuid).withCString { ccActionAckPost($0) } }
+}
+
 struct ConnectivityIntent: AppIntent {
     static let title: LocalizedStringResource = "Ejecutar acción ClearControl"
     static var isDiscoverable = false
@@ -36,6 +47,7 @@ struct CompleteConnectivityIntent: AppIntent {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        ActionCompletionSignal.post(requestID)
         ControlCenter.shared.reloadControls(ofKind: kind)
         return .result()
     }
@@ -127,7 +139,8 @@ enum BatteryEventState {
         let started = Date().timeIntervalSince1970
         if let live = await nativeCharging() {
             save(live, at: started)
-            return live
+            // A newer charger automation may have completed during the read.
+            return UserDefaults.standard.object(forKey: key) as? Bool ?? live
         }
         // Read the current fallback, not an earlier captured event: another
         // actor invocation might have accepted a newer observation while awaiting.
@@ -178,6 +191,10 @@ enum ConnectivityBridge {
         let settings = await center.notificationSettings()
         guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { throw BridgeError.permission }
         let token = UUID().uuidString.lowercased()
+        // Register before dispatch: even a very fast completion is observable.
+        // If Darwin registration is denied, the original cleanup path remains.
+        let ackToken = ActionCompletionSignal.register(token)
+        defer { ccActionAckCancel(ackToken) }
         let content = UNMutableNotificationContent()
         content.title = "ClearControl"
         content.body = setting
@@ -197,7 +214,15 @@ enum ConnectivityBridge {
         let deadline = Date().addingTimeInterval(2.5)
         var observedDelivery = false
         while Date() < deadline {
-            if acknowledgements.removeValue(forKey: token) != nil { return }
+            let localAck = acknowledgements.removeValue(forKey: token) != nil
+            let crossProcessAck = ackToken >= 0 && ccActionAckCheck(ackToken) != 0
+            if localAck || crossProcessAck {
+                // Remove from the originating notification center as well.
+                // A completion in the containing app may have a distinct center.
+                center.removeDeliveredNotifications(withIdentifiers: [identifier])
+                if let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
+                return
+            }
             let delivered = await center.deliveredNotifications()
             removeStaleRequests(delivered)
             let present = delivered.contains { $0.request.identifier == identifier }
@@ -207,8 +232,11 @@ enum ConnectivityBridge {
         }
         // A request not yet observed as delivered may still be queued by iOS.
         // Do not cancel its opportunity to trigger the existing automation.
-        if observedDelivery { center.removeDeliveredNotifications(withIdentifiers: [identifier]) }
-        removeStaleRequests(await center.deliveredNotifications())
+        let remaining = await center.deliveredNotifications()
+        if observedDelivery || remaining.contains(where: { $0.request.identifier == identifier }) {
+            center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        }
+        removeStaleRequests(remaining)
         // Low-power uses the real value, so check again after the grace period.
         if setting.hasPrefix("ahorro_"), let kind = ControlSpec.kind(for: setting) { ControlCenter.shared.reloadControls(ofKind: kind) }
     }
