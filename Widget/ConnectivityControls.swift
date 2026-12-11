@@ -21,12 +21,26 @@ private enum ControlState {
 
 struct ControlSnapshot {
     let enabled: Bool
+    let live: Bool
+    let lastRead: Date?
     let charging: Bool
     let appearance: AppearanceMode
+
+    func label(for id: String, enabled: Bool) -> String {
+        if id == "ahorro" && charging { return "Cargando" }
+        if id == "grabacion" { return "Usá el control de iOS" }
+        if live { return enabled ? "Activado" : "Desactivado" }
+        if let lastRead {
+            let time = lastRead.formatted(date: .abbreviated, time: .shortened)
+            let value = self.enabled ? "activo" : "inactivo"
+            return "Última lectura: " + value + " · " + time
+        }
+        return "Sin confirmar"
+    }
 }
 struct NativeValueProvider: ControlValueProvider {
     let id: String
-    var previewValue: ControlSnapshot { .init(enabled: false, charging: false, appearance: .pastel) }
+    var previewValue: ControlSnapshot { .init(enabled: false, live: true, lastRead: nil, charging: false, appearance: .pastel) }
     func currentValue() async throws -> ControlSnapshot {
         await ProviderSnapshot.read(id)
     }
@@ -40,6 +54,7 @@ struct NativeValueProvider: ControlValueProvider {
         let pending = Task { @MainActor in
             let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
             GlobalStateStore.consume(delivered)
+            FocusChangeBridge.consume(delivered)
             ConnectivityBridge.removeStaleRequests(delivered)
             _ = AppearancePreference.consume(delivered)
             notificationRead = nil
@@ -57,7 +72,7 @@ struct NativeValueProvider: ControlValueProvider {
         let started = Date().timeIntervalSince1970
         let live = await LocalStateReaders.liveState(id)
         if let live { GlobalStateStore.recordObservation(id, value: live, started: started) }
-        return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
+        return .init(enabled: live ?? ControlState.read(id), live: live != nil, lastRead: GlobalStateStore.lastReadDate(id), charging: charging, appearance: appearance)
     }
 }
 struct NativeToggleIntent: SetValueIntent {
@@ -108,9 +123,11 @@ private struct NativeToggle {
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
             ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: NativeToggleIntent(id: id)) { enabled in
                 Label {
-                    Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
+                    Text(snapshot.label(for: id, enabled: enabled))
                 } icon: {
-                    if id == "wifi" && enabled {
+                    if !snapshot.live && snapshot.lastRead == nil {
+                        Image(spec.off).renderingMode(.template).foregroundStyle(.secondary)
+                    } else if id == "wifi" && enabled {
                         Image("cc_wifi_on")
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color(red: 32.0/255, green: 32.0/255, blue: 32.0/255),

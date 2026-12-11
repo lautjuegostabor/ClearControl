@@ -9,6 +9,10 @@ struct NetworkRadioEvidence: Sendable {
     let value: Bool?
     let detail: String
 
+    // A usable path proves the interface can carry traffic. An unsatisfied
+    // path, including a per-app policy denial, cannot prove global radio off.
+    var confirmedEnabled: Bool? { value == true ? true : nil }
+
     enum PathKind: Sendable {
         case usableInterface, explicitRadioDenial, ambiguous
     }

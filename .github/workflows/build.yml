@@ -1,7 +1,7 @@
 name: Build Grimoire native cache
 on:
   push:
-    branches: [development/grimoire-0.6.6-native-cache]
+    branches: [development/grimoire-0.6.6-native-cache, work/grimoire-sync-controls]
   workflow_dispatch:
 permissions:
   contents: read

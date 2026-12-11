@@ -152,9 +152,12 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         case "bluetooth": return (await bluetoothAdapterState()).value
         case "ahorro": return ProcessInfo.processInfo.isLowPowerModeEnabled
         case "silencio": return calibratedSilentState()
+        case "wifi", "datos":
+            let evidence = await NetworkRadioEvidence.read(id == "wifi" ? .wifi : .cellular)
+            return evidence.confirmedEnabled
         // The following are deliberately not promoted from diagnostic
         // evidence until their exact semantics are established in a provider.
-        case "wifi", "datos", "airdrop", "hotspot", "vpn", "linterna",
+        case "airdrop", "hotspot", "vpn", "linterna",
              "rotacion", "nocturna", "punto_blanco", "oscuro", "no_molestar",
              "grabacion":
             return nil
@@ -174,9 +177,9 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         async let cellularRead = NetworkRadioEvidence.read(.cellular)
         let links = NetworkRadioEvidence.linkFlags()
         let (wifi, cellular) = await (wifiRead, cellularRead)
-        rows.append(observation("wifi", wifi.value, false, "Network / política Wi-Fi", wifi.detail + " · " + links + " · contraste encendido sin asociación y desconexión temporal pendiente"))
+        rows.append(observation("wifi", wifi.confirmedEnabled, wifi.confirmedEnabled != nil, "Network / política Wi-Fi", wifi.detail + " · " + links + " · contraste encendido sin asociación y desconexión temporal pendiente"))
         let permission = CTCellularData().restrictedState
-        rows.append(observation("datos", cellular.value, false, "Network / política celular", cellular.detail + " · permiso local=" + String(describing: permission) + " · la restricción de esta app no acredita el interruptor general"))
+        rows.append(observation("datos", cellular.confirmedEnabled, cellular.confirmedEnabled != nil, "Network / política celular", cellular.detail + " · permiso local=" + String(describing: permission) + " · la restricción de esta app no acredita el interruptor general"))
         let bluetooth = await bluetoothAdapterState(allowPrompt: allowBluetoothPrompt, waitSteps: 30)
         rows.append(observation("bluetooth", bluetooth.value, bluetooth.value != nil, "CoreBluetooth", bluetooth.detail + "; no equivale a desconexión temporal."))
         rows.append(observation("hotspot", nil, false, "getifaddrs", counts.map { "bridge100=\($0.hotspot); no equivale a permitir conexiones." } ?? "sin interfaces"))
@@ -200,6 +203,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         rows.append(observation("silencio", silent, zeroIsSilent != nil, "Darwin ringerstate", "status=\(status); bruto=\(raw). " + (zeroIsSilent == nil ? "Sin calibrar: 0=silencio según referencia histórica." : "Correspondencia calibrada por el usuario.")))
         // Read the already-authorized public signal only. Never ask for
         // permission in a provider and never equate generic Focus with DND.
+        rows.append(observation("grabacion", nil, false, "Grabación del sistema", "Usá el control nativo de grabación de iOS."))
         let focus = INFocusStatusCenter.default
         let focusDetail = focus.authorizationStatus == .authorized
             ? (focus.focusStatus.isFocused.map { String($0) } ?? "desconocido")
@@ -217,8 +221,18 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
     private static let stamp = "clearcontrol.native.stamp."
     private static var running = false
 
+    // A request and a read have separate provenance, even when their values agree.
+    private static let observedStamp = "clearcontrol.native.observedAt."
+    static func lastReadDate(_ id: String) -> Date? {
+        let defaults = UserDefaults.standard
+        let time = defaults.double(forKey: observedStamp + id)
+        guard time > 0, time == defaults.double(forKey: stamp + id) else { return nil }
+        return Date(timeIntervalSince1970: time)
+    }
+
     static func recordAction(_ id: String, value: Bool) {
         let d = UserDefaults.standard
+        d.removeObject(forKey: observedStamp + id)
         d.set(value, forKey: "clearcontrol.native." + id)
         d.set(Date().timeIntervalSince1970, forKey: stamp + id)
     }
@@ -231,6 +245,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         guard started >= d.double(forKey: stamp + id) else { return }
         d.set(value, forKey: "clearcontrol.native." + id)
         d.set(started, forKey: stamp + id)
+        d.set(started, forKey: observedStamp + id)
     }
     private static func apply(_ report: StateReport) {
         let d = UserDefaults.standard

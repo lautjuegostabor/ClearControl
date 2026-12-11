@@ -61,7 +61,7 @@ struct RefreshConfiguration: Codable, Sendable {
     }
 }
 
-// Optional: one new automation for the three readings exposed by Shortcuts.
+// Optional shared automation for externally observed settings.
 // The default is disabled, and no external app is downloaded or launched.
 @MainActor enum ExternalStateQueries {
     static let prefix = "clearcontrol.external."
@@ -94,7 +94,7 @@ struct RefreshConfiguration: Codable, Sendable {
         }
         center.removeDeliveredNotifications(withIdentifiers: [id])
     }
-    static func accept(requestID: String, cellular: Bool?, vpn: Bool?, dnd: Bool?) async throws {
+    static func accept(requestID: String, cellular: Bool?, vpn: Bool?, dnd: Bool?, dark: Bool?) async throws {
         guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
         let id = prefix + requestID.lowercased()
         let center = UNUserNotificationCenter.current()
@@ -109,7 +109,7 @@ struct RefreshConfiguration: Codable, Sendable {
             center.removeDeliveredNotifications(withIdentifiers: [id])
             throw ExternalObservationError.expired
         }
-        let provided: [String: Bool] = ["datos": cellular, "vpn": vpn, "no_molestar": dnd].compactMapValues { $0 }
+        let provided: [String: Bool] = ["datos": cellular, "vpn": vpn, "no_molestar": dnd, "oscuro": dark].compactMapValues { $0 }
         guard !provided.isEmpty else { throw ExternalObservationError.empty }
         let updated = original.observations.map { row -> StateObservation in
             guard let value = provided[row.id] else { return row }
@@ -136,11 +136,70 @@ struct RecordExternalStatesIntent: AppIntent {
     @Parameter(title: "Datos móviles") var cellular: Bool?
     @Parameter(title: "VPN del usuario (no LocalDevVPN)") var vpn: Bool?
     @Parameter(title: "No molestar") var dnd: Bool?
+    @Parameter(title: "Apariencia oscura actual") var dark: Bool?
     static var parameterSummary: some ParameterSummary {
-        Summary("Registrar estados \(\.$requestID): datos \(\.$cellular), VPN \(\.$vpn), No molestar \(\.$dnd)")
+        Summary("Registrar estados \(\.$requestID): datos \(\.$cellular), VPN \(\.$vpn), No molestar \(\.$dnd), apariencia oscura \(\.$dark)")
     }
     @MainActor func perform() async throws -> some IntentResult {
-        try await ExternalStateQueries.accept(requestID: requestID, cellular: cellular, vpn: vpn, dnd: dnd)
+        try await ExternalStateQueries.accept(requestID: requestID, cellular: cellular, vpn: vpn, dnd: dnd, dark: dark)
         return .result()
+    }
+}
+
+// Personal automations for the specific No molestar Focus call this intent
+// when it turns on and off, including changes made outside Grimoire.
+struct RecordDoNotDisturbChange: AppIntent {
+    static let title: LocalizedStringResource = "Registrar cambio de No molestar en Grimoire"
+    static var openAppWhenRun: Bool = false
+    @Parameter(title: "No molestar activado") var active: Bool
+
+    @MainActor func perform() async throws -> some IntentResult {
+        try await FocusChangeBridge.publish(active)
+        return .result()
+    }
+}
+
+@MainActor enum FocusChangeBridge {
+    private static let prefix = "clearcontrol.focus.observed."
+    private static let control = "no_molestar"
+
+    static func publish(_ active: Bool) async throws {
+        let now = Date().timeIntervalSince1970
+        let center = UNUserNotificationCenter.current()
+        let authorization = await center.notificationSettings().authorizationStatus
+        guard authorization == .authorized || authorization == .provisional else { throw BridgeError.permission }
+        let content = UNMutableNotificationContent()
+        content.title = "Grimoire"
+        content.body = active ? "No molestar activado" : "No molestar desactivado"
+        content.interruptionLevel = .passive
+        content.userInfo = ["active": active, "time": now]
+        // Remove only events already visible before this write. Concurrent
+        // publications stay ordered by observation time in the widget.
+        let old = await center.deliveredNotifications().filter {
+            $0.request.identifier.hasPrefix(prefix) &&
+            ($0.request.content.userInfo["time"] as? Double ?? .infinity) < now
+        }.map { $0.request.identifier }
+        let id = prefix + UUID().uuidString
+        try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        GlobalStateStore.recordObservation(control, value: active, started: now)
+        if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
+        for _ in 0..<5 {
+            if (await center.deliveredNotifications()).contains(where: { $0.request.identifier == id }) { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        ControlCenter.shared.reloadControls(ofKind: ControlSpec.spec(control).kind)
+    }
+
+    static func consume(_ delivered: [UNNotification]) {
+        let changes = delivered.filter { $0.request.identifier.hasPrefix(prefix) }
+        guard !changes.isEmpty else { return }
+        for change in changes {
+            let info = change.request.content.userInfo
+            if let value = info["active"] as? Bool, let time = info["time"] as? Double,
+               time > 0, time <= Date().timeIntervalSince1970 + 1 {
+                GlobalStateStore.recordObservation(control, value: value, started: time)
+            }
+        }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: changes.map { $0.request.identifier })
     }
 }
