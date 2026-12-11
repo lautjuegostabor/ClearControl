@@ -24,7 +24,7 @@ subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','-
 controls=json.loads((root/'controls.json').read_text())
 ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy']
 by_id={c['id']:c for c in controls}
-for mode in ['pastel','negro']:
+for mode in ['pastel','negro','colorido-small']:
     width=1200;height=1200
     chunks=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">']
     for i,id in enumerate(ids):
@@ -33,8 +33,10 @@ for mode in ['pastel','negro']:
         spec=c['charging'] if id=='charging' else (c['on'] or c['off'])
         dark=id in ('lector_qr','chatgpt','brillo_min','chatgpt_r2','refresh_stark','refresh_fantasy')
         chunks.append(f'<circle cx="{cx}" cy="{cy}" r="102" fill="{("#3D3D41" if dark else "#F3F3F5")}"/>')
-        chunks.append(f'<g transform="translate({cx-56} {cy-56}) scale(1.1666667)">')
-        for p in ET.parse(root/spec['file']).getroot().findall('{*}path'):
+        factor=0.85 if mode=='colorido-small' else 1
+        chunks.append(f'<g transform="translate({cx-56*factor} {cy-56*factor}) scale({1.1666667*factor})">')
+        source='Artwork/cc_wifi_on_small.svg' if mode=='colorido-small' and id=='wifi' else spec['file']
+        for p in ET.parse(root/source).getroot().findall('{*}path'):
             fill=p.attrib['fill'].upper()
             if mode=='negro' and not dark and id not in ('wifi','avion','oscuro','qr'):
                 fill={'#E4CD92':'#A6A6A6','#A9CBE5':'#A6A6A6','#A7CCB5':'#A6A6A6','#E3B0B4':'#A6A6A6','#72A9D6':'#202020','#6CAF86':'#202020','#CBA14D':'#202020','#D58188':'#202020'}.get(fill,fill)
@@ -44,4 +46,4 @@ for mode in ['pastel','negro']:
     with tempfile.TemporaryDirectory() as tmp:
         src=pathlib.Path(tmp)/'preview.svg';src.write_text(''.join(chunks))
         subprocess.run(['swiftdraw',str(src),'--format','png','--size','1200x1200','--output',str(app/f'preview-{mode}.png')],check=True)
-print('Generated AppIcon, BrandMark and two full updated 1200px previews.')
+print('Generated AppIcon, BrandMark and three full updated 1200px previews.')

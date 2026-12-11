@@ -188,7 +188,7 @@ struct SetupView: View {
                 HStack {
                     Text("Colecciones").font(.headline)
                     Spacer()
-                    Text("02 estilos").font(.caption).foregroundStyle(.secondary)
+                    Text(String(format: "%02d estilos", AppearanceMode.allCases.count)).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(AppearanceMode.allCases, id: \.self) { mode in
                     appearanceCard(mode)
@@ -207,7 +207,7 @@ struct SetupView: View {
             applyAppearance(mode)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
-                if let url = Bundle.main.url(forResource: mode == .pastel ? "preview-pastel" : "preview-negro", withExtension: "png"),
+                if let url = Bundle.main.url(forResource: mode.previewResource, withExtension: "png"),
                    let picture = UIImage(contentsOfFile: url.path) {
                     Image(uiImage: picture).resizable().interpolation(.high).scaledToFit()
                         .frame(maxWidth: .infinity).frame(height: 224)
@@ -216,7 +216,7 @@ struct SetupView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(mode.title).font(.headline)
-                        Text(mode == .pastel ? "Colores suaves" : "Monocromático").font(.caption).foregroundStyle(.secondary)
+                        Text(mode.subtitle).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: appearance == mode ? "checkmark.circle.fill" : "circle").font(.title2)

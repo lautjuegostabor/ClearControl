@@ -31,6 +31,12 @@ struct NativeValueProvider: ControlValueProvider {
         await ProviderSnapshot.read(id)
     }
 }
+struct AppearanceValueProvider: ControlValueProvider {
+    var previewValue: AppearanceMode { .pastel }
+    func currentValue() async throws -> AppearanceMode {
+        await ProviderSnapshot.readAppearance()
+    }
+}
 @MainActor private enum ProviderSnapshot {
     // Share an in-flight notification fetch between concurrently evaluated
     // controls. Do not cache native state, or reuse a completed fetch.
@@ -48,6 +54,10 @@ struct NativeValueProvider: ControlValueProvider {
         }
         notificationRead = pending
         return await pending.value
+    }
+    static func readAppearance() async -> AppearanceMode {
+        _ = await readNotifications()
+        return AppearancePreference.saved
     }
     static func read(_ id: String) async -> ControlSnapshot {
         let delivered = await readNotifications()
@@ -95,7 +105,7 @@ private enum ControlPalette {
         if appearance == .black { return .black }
         if id == "ahorro" && charging { return green }
         switch id {
-        case "wifi": return .black
+        case "wifi": return appearance == .coloridoSmall ? blue : .black
         case "airdrop", "bluetooth", "vpn", "linterna": return blue
         case "datos", "hotspot": return green
         case "rotacion", "grabacion", "silencio", "no_molestar": return red
@@ -115,13 +125,17 @@ private struct NativeToggle {
                 Label {
                     Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
-                    if id == "wifi" && enabled {
+                    if id == "wifi" && enabled && snapshot.appearance == .coloridoSmall {
+                        Image("cc_wifi_on_small")
+                            .renderingMode(.original)
+                            .symbolRenderingMode(.multicolor)
+                    } else if id == "wifi" && enabled {
                         Image("cc_wifi_on")
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color(red: 32.0/255, green: 32.0/255, blue: 32.0/255),
                                              Color(red: 166.0/255, green: 166.0/255, blue: 166.0/255))
                     } else {
-                        Image(snapshot.charging && id == "ahorro" ? "cc_ahorro_charging" : (enabled ? (spec.on ?? spec.off) : spec.off))
+                        Image(snapshot.appearance.symbol(snapshot.charging && id == "ahorro" ? "cc_ahorro_charging" : (enabled ? (spec.on ?? spec.off) : spec.off)))
                             .renderingMode(.original)
                             .symbolRenderingMode(.multicolor)
                     }
@@ -136,7 +150,7 @@ private struct NativeButton {
     let id: String
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
-        return StaticControlConfiguration(kind: spec.kind) {
+        return StaticControlConfiguration(kind: spec.kind, provider: AppearanceValueProvider()) { appearance in
             ControlWidgetButton(action: ConnectivityIntent(setting: spec.token)) {
                 Label {
                     Text(id == "brillo_min" ? "Ejecutar" : "Abrir")
@@ -144,11 +158,11 @@ private struct NativeButton {
                     if id == "chatgpt" {
                         // The coffee glyph has two separate solid paths (cup and lid/face).
                         // Use the explicit palette technique already used by the Wi-Fi symbol.
-                        Image(spec.off)
+                        Image(appearance.symbol(spec.off))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color(white: 0.40), Color.white)
                     } else {
-                        Image(spec.off)
+                        Image(appearance.symbol(spec.off))
                             .renderingMode(.original)
                             .symbolRenderingMode(.multicolor)
                     }
@@ -224,9 +238,9 @@ struct RegisteredControl20: ControlWidget {
     let id: String
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
-        return StaticControlConfiguration(kind: spec.kind) {
+        return StaticControlConfiguration(kind: spec.kind, provider: AppearanceValueProvider()) { appearance in
             ControlWidgetButton(action: RefreshSystemStatesIntent()) {
-                Label("Actualizar", image: spec.off)
+                Label("Actualizar", image: appearance.symbol(spec.off))
                     .symbolRenderingMode(.multicolor)
             }
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))

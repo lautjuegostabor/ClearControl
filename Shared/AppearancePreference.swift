@@ -5,7 +5,31 @@ import WidgetKit
 enum AppearanceMode: String, CaseIterable {
     case pastel
     case black
-    var title: String { self == .pastel ? "Pastel" : "Negro" }
+    case coloridoSmall
+    var title: String {
+        switch self {
+        case .pastel: return "Pastel"
+        case .black: return "Negro"
+        case .coloridoSmall: return "Colorido Small"
+        }
+    }
+    var previewResource: String {
+        switch self {
+        case .pastel: return "preview-pastel"
+        case .black: return "preview-negro"
+        case .coloridoSmall: return "preview-colorido-small"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .pastel: return "Colores suaves"
+        case .black: return "Monocromático"
+        case .coloridoSmall: return "Colores suaves · iconos 15% más pequeños"
+        }
+    }
+    func symbol(_ original: String) -> String {
+        self == .coloridoSmall ? original + "_small" : original
+    }
 }
 
 // Same app/extension transport already validated by the charger events.

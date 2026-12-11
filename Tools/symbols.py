@@ -100,7 +100,7 @@ def make_anchored(name,spec,scale):
     svg,n=pattern.subn(transparent,svg)
     assert n>=3,(name,'missing render-mode annotations',n)
     tree=ET.fromstring(svg)
-    if name == 'cc_chatgpt_r2_button_v2':
+    if name in ('cc_chatgpt_r2_button_v2', 'cc_chatgpt_r2_button_v2_small'):
         # SwiftDraw may assign multiple layers the same hierarchy. Explicitly
         # annotate the generated layer indexes by actual solid multicolor fill.
         target = {'#595959':'secondary','#ffffff':'primary','#4c4c4c':'tertiary'}
@@ -136,7 +136,7 @@ def make_anchored(name,spec,scale):
     for color in [p.attrib['fill'] for p in visible]:
         assert color.lower() in final.lower(), (name,color)
     assert re.search(r'\.multicolor-'+index+r':custom\s*\{[^}]*opacity:0',final)
-    if name == 'cc_chatgpt_r2_button_v2':
+    if name in ('cc_chatgpt_r2_button_v2', 'cc_chatgpt_r2_button_v2_small'):
         for idx,level in layer_levels.items():
             assert 'hierarchical-'+idx+':'+level in final,(name,idx,level)
         assert '-sfsymbols-clear-behind:true' in final
@@ -147,4 +147,12 @@ def make_anchored(name,spec,scale):
 
 for name,spec in expected.items():
     make_anchored(name,spec,88)
-print('Validated 40 anchored symbol assets; original source SVGs untouched')
+# Preserve the existing 88% assets. The alternate set is 15% smaller
+# relative to those assets, not 15 percentage points smaller.
+for name,spec in expected.items():
+    small = dict(spec)
+    if name == 'cc_wifi_on':
+        small.update(file='Artwork/cc_wifi_on_small.svg', colors=['#72A9D6','#A9CBE5','#72A9D6'])
+    make_anchored(name+'_small',small,88*0.85)
+assert all((assets/(n+s+'.symbolset')/'Contents.json').exists() for n in expected for s in ('','_small'))
+print('Validated 40 original and 40 Colorido Small anchored symbol assets.')
