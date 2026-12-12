@@ -1,4 +1,5 @@
 import SwiftUI
+import PDFKit
 
 struct GrimoireManualView: View {
     static let sections: [(String,String)] = [
@@ -20,8 +21,24 @@ struct GrimoireManualView: View {
                     }
                 }
                 Link("Abrir Atajos", destination: URL(string: "shortcuts://")!)
+                if let url = Bundle.main.url(forResource: "Grimoire_Manual_de_configuracion", withExtension: "pdf") {
+                    NavigationLink("Consultar manual anterior (referencia)") { LegacyManualPDF(url: url) }
+                    ShareLink(item: url) { Label("Compartir manual anterior", systemImage: "doc.text") }
+                }
                 ShareLink(item: Self.guide) { Label("Compartir manual", systemImage: "square.and.arrow.up") }
             }.padding(20)
         }.navigationTitle("Manual de configuración").navigationBarTitleDisplayMode(.inline)
     }
+}
+
+private struct LegacyManualPDF: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.document = PDFDocument(url: url)
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        return view
+    }
+    func updateUIView(_ uiView: PDFView, context: Context) {}
 }

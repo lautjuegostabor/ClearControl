@@ -84,9 +84,9 @@ def assemble(candidate, grimoire, widgets, output):
         require(not any("embedded.mobileprovision" in n or "_CodeSignature/" in n
                         for n in c.namelist()), "Candidate must be unsigned")
         replacements = {}
-        for n in HEADER_FILES + ("Assets.car",):
+        for n in HEADER_FILES + ("Assets.car", "Grimoire_Manual_de_configuracion.pdf"):
             replacements[APP+n] = read(g,OLD_APP+n)
-        appicons = {n for n in flat(g,OLD_APP) if re.fullmatch(r"AppIcon[\w@.~+-]*\.png",n)}
+        appicons = {n for n in flat(g,OLD_APP) if re.fullmatch(r"(?:AppIcon|GrimoireIcon)[\w@.~+-]*\.png",n)}
         require(bool(appicons), "Missing original launcher icon")
         for n in appicons:
             replacements[APP+n] = read(g, OLD_APP+n)
@@ -106,8 +106,15 @@ def assemble(candidate, grimoire, widgets, output):
             data = read(w,OLD_WID+n)
             require(digest(data)==h, "Original hash mismatch: "+n)
             replacements[WID+n] = data
-        for n in base|{"HelloIconManifest.json"}:
+        for n in base|{"HelloIconManifest.json"}|{n for n in flat(w,OLD_WID) if re.fullmatch(r"SmallInfo(?:WeatherPastel-[\w-]+|Battery(?:Critical|Saving)?|Recharge)\.png",n)}:
             replacements[WID+n] = read(w,OLD_WID+n)
+        # Preserve original icon references, not the candidate fallback artwork.
+        new_info = plistlib.loads(read(c, APP+"Info.plist"))
+        old_info = plistlib.loads(read(g, OLD_APP+"Info.plist"))
+        for key in ("CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconFiles", "CFBundleIconFile"):
+            if key in old_info: new_info[key] = old_info[key]
+            else: new_info.pop(key, None)
+        replacements[APP+"Info.plist"] = plistlib.dumps(new_info, fmt=plistlib.FMT_BINARY)
         # Keep all newly compiled executables, metadata and control assets.
         # Validate exact inherited resources in a temporary folder, never in Git.
         with tempfile.TemporaryDirectory() as tmp:
@@ -121,7 +128,7 @@ def assemble(candidate, grimoire, widgets, output):
             for prefix,loc,exe in ((APP,app,"Grimoire"),(CTRL,app/"PlugIns/GrimoireControlsExtension.appex","GrimoireControlsExtension"),(WID,app/"PlugIns/GrimoireWidgetsExtension.appex","GrimoireWidgetsExtension")):
                 loc.mkdir(parents=True,exist_ok=True)
                 for n in ("Info.plist",exe):
-                    (loc/n).write_bytes(read(c,prefix+n))
+                    (loc/n).write_bytes(replacements.get(prefix+n, read(c,prefix+n)))
                 require(prefix+"Metadata.appintents/extract.actionsdata" in c.namelist(), "Missing compiled shortcut metadata")
             check_bundle(app)
         require(not output.exists(),"Output already exists")

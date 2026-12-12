@@ -1,6 +1,9 @@
 name: Build Grimoire 1.0 candidate
 on:
   workflow_dispatch:
+  push:
+    branches: [development/grimoire-1.0-unified]
+    paths: ['.github/workflows/build.yml']
 permissions:
   contents: read
 jobs:
