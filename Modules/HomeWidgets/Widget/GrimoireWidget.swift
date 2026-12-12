@@ -990,8 +990,9 @@ struct GrimoireWidgetsBundle: WidgetBundle {
     @ViewBuilder static func render(_ kind: WidgetPreviewKind) -> some View {
         let sample = WidgetPreviewSample.now
         let config = ClearConfiguration()
-        let original = Entry(date: sample, page: .home, weather: WidgetPreviewSample.weather,
+        var original = Entry(date: sample, page: .home, weather: WidgetPreviewSample.weather,
                              glass: WidgetPreviewSample.forecast, configuration: config)
+        original.forceNativeClear = kind == .classicClear || kind == .panoramaClear || kind == .classicCrystal || kind == .panoramaCrystal
         switch kind {
         case .classic, .classicClear, .classicCrystal:
             FamilyRoot(entry: original, surface: kind == .classicCrystal ? .crystal : .original, previewFamily: .systemSmall)

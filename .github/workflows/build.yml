@@ -1,4 +1,4 @@
-name: Build Grimoire 1.0 integrated catalog
+name: Build Grimoire 1.0 identity and setup revision
 on:
   workflow_dispatch:
   push:
@@ -177,7 +177,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
           for plist in "$app/Info.plist" "$ext/Info.plist" "$widgets/Info.plist"; do
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 1.0.0
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 50
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 51
           done
           /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.grimoire.app.signing
           test -s Signing/Native/libgrimoire_signing.a

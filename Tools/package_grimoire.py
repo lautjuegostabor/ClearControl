@@ -80,13 +80,13 @@ def assemble(candidate, grimoire, widgets, output):
         version(g, OLD_CTRL, "com.clearcontrol.app.controls", "0.6.13", "41")
         version(w, OLD_WAPP, "com.clearwidget.app", "0.5.43", "49")
         version(w, OLD_WID, "com.clearwidget.app.widget", "0.5.43", "49")
-        version(c, APP, "com.grimoire.app", "1.0.0", "50")
-        version(c, CTRL, "com.grimoire.app.controls", "1.0.0", "50")
-        version(c, WID, "com.grimoire.app.widgets", "1.0.0", "50")
+        version(c, APP, "com.grimoire.app", "1.0.0", "51")
+        version(c, CTRL, "com.grimoire.app.controls", "1.0.0", "51")
+        version(c, WID, "com.grimoire.app.widgets", "1.0.0", "51")
         require(not any("embedded.mobileprovision" in n or "_CodeSignature/" in n
                         for n in c.namelist()), "Candidate must be unsigned")
         replacements = {}
-        for n in HEADER_FILES + ("Assets.car", "Grimoire_Manual_de_configuracion.pdf"):
+        for n in HEADER_FILES + ("Assets.car",):
             replacements[APP+n] = read(g,OLD_APP+n)
         appicons = {n for n in flat(g,OLD_APP) if re.fullmatch(r"(?:AppIcon|GrimoireIcon)[\w@.~+-]*\.png",n)}
         require(bool(appicons), "Missing original launcher icon")

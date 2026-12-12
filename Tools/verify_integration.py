@@ -57,6 +57,13 @@ def check_source():
     labels=dict(re.findall(r'case \.(\w+): return "([^"]+)"',widget_page))
     assert {v:labels[k] for k,v in kinds.items()}==names
     assert "widget.catalog" in read("App/GrimoireApp.swift")
+    for base in ("App","Shared","Widget","Modules/HomeWidgets/App","Modules/HomeWidgets/Widget"):
+        for path in (ROOT/base).rglob("*.swift"):
+            assert not re.search(r"clearwidget|clearsign|clearcontrol",path.read_text(),re.I), path
+    assert not re.search(r"clearwidget|clearsign|clearcontrol",project,re.I)
+    assert "struct SelectWidgetAppearance:" not in read("Modules/HomeWidgets/Widget/WidgetAppearancePreference.swift")
+    assert "LegacyManualPDF" not in read("App/GrimoireManualView.swift")
+    assert "GrimoireImportAppleWeatherIntent" in read("Modules/HomeWidgets/App/AppleWeatherIntent.swift")
     assert "ui-widget_catalog-" in read("Tools/ui_icons.py")
     subprocess.run(["python3",str(ROOT/"Modules/HomeWidgets/Tools/audit_widget_catalog.py")],check=True)
     print("Source catalogs and integration contracts verified.")
@@ -68,7 +75,7 @@ def check_bundle(app):
         info=plistlib.loads((bundle/"Info.plist").read_bytes())
         assert info["CFBundleIdentifier"]==identifier
         assert info["CFBundleName"]=="Grimoire"
-        assert info["CFBundleShortVersionString"]=="1.0.0" and info["CFBundleVersion"]=="50"
+        assert info["CFBundleShortVersionString"]=="1.0.0" and info["CFBundleVersion"]=="51"
         assert info["CFBundleExecutable"]==name
         assert (bundle/name).is_file()
         if name!="Grimoire":

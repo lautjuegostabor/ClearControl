@@ -218,19 +218,3 @@ func GWReportAppearance(_ mode: Int32, _ revision: UInt64, _ outcome: Int32) {
     WidgetAppearancePreference.report(mode: mode, revision: revision, outcome: outcome)
 }
 
-struct SelectWidgetAppearance: AppIntent {
-    static var title: LocalizedStringResource = "Cambiar apariencia Grimoire"
-    static var description = IntentDescription("Selecciona el fondo para todos los widgets Grimoire.")
-    static var openAppWhenRun = false
-    static var isDiscoverable = false
-    static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
-    @Parameter(title: "Apariencia") var mode: WidgetAppearance
-    init() {}
-    init(_ mode: WidgetAppearance) { self.mode = mode }
-    func perform() async throws -> some IntentResult {
-        try WidgetAppearancePreference.select(mode)
-        WidgetCenter.shared.invalidateConfigurationRecommendations()
-        WidgetCenter.shared.reloadAllTimelines()
-        return .result()
-    }
-}

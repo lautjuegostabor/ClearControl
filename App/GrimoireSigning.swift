@@ -30,11 +30,11 @@ private struct EmbeddedProfile {
               let p=try? PropertyListSerialization.propertyList(from:data.subdata(in:start.lowerBound..<end.upperBound),format:nil) as? [String:Any],
               let uuid=p["UUID"] as? String,let team=(p["TeamIdentifier"] as? [String])?.first,let exp=p["ExpirationDate"] as? Date else {return nil}
         bundleID=id;self.uuid=uuid;self.team=team;bytes=data
-        let fingerprint=(bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateSHA256") ?? bundle.object(forInfoDictionaryKey:"ClearSignCertificateSHA256")) as? String
+        let fingerprint=bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateSHA256") as? String
         let certs=p["DeveloperCertificates"] as? [Data] ?? []
         let matches=certs.filter{cert in SHA256.hash(data:cert).map{String(format:"%02x",$0)}.joined()==fingerprint}
         if let fingerprint,matches.count==1,
-           let notAfter=(bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateExpires") ?? bundle.object(forInfoDictionaryKey:"ClearSignCertificateExpires")) as? NSNumber,
+           let notAfter=bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateExpires") as? NSNumber,
            notAfter.doubleValue.isFinite,notAfter.doubleValue>0 {
             signingCertificateSHA256=fingerprint
             expires=min(exp,Date(timeIntervalSince1970:notAfter.doubleValue))
