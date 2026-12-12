@@ -1,4 +1,4 @@
-name: Build Grimoire 1.0 identity and setup revision
+name: Build Grimoire 1.0 identity and setup revision (preview compiler fix)
 on:
   workflow_dispatch:
   push:
