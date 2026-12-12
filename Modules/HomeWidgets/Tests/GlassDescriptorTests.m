@@ -144,9 +144,9 @@ int main(void){@autoreleasepool{
     GWTestDescriptor *oval=descriptor(GWTestDescriptor.class,@"GrimoireWidgetAlbumGlassOval");
     GWTestDescriptor *m04clear=descriptor(GWTestDescriptor.class,@"GrimoireWidgetMedium04Clear");
     GWTestDescriptor *m04glass=descriptor(GWTestDescriptor.class,@"GrimoireWidgetMedium04Glass");
-    GWTestDescriptor *m04blur=descriptor(GWTestDescriptor.class,@"GrimoireWidgetMedium04Blur");
+    GWTestDescriptor *medium=descriptor(GWTestDescriptor.class,@"GrimoireWidgetMedium");
     GWTestDescriptor *crystal=descriptor(GWTestDescriptor.class,@"GrimoireWidgetCrystalMedium");
-    GWTestResult *mixed=result(@[own,album,native,other,glassAlbum,oval,m04clear,m04glass,m04blur,crystal],@[control]);
+    GWTestResult *mixed=result(@[own,album,native,other,glassAlbum,oval,m04clear,m04glass,medium,crystal],@[control]);
     for (NSInteger mode=0;mode<=3;mode++) {
         GWTestResult *styled=GWTestPatchMode(mixed,GWTestResult.class,GWTestDescriptor.class,GWTestControl.class,mode);
         GWTestDescriptor *old=styled.widgetDescriptors[0];
@@ -154,24 +154,26 @@ int main(void){@autoreleasepool{
         GWTestDescriptor *n=styled.widgetDescriptors[2];
         check(a.transparent && a.backgroundRemovable && a.preferredBackgroundStyle==1,@"album fixed clear in all modes");
         check(n.transparent && n.backgroundRemovable && n.preferredBackgroundStyle==1,@"native fixed clear in all modes");
-        check(old.preferredBackgroundStyle==(mode==2?2:(mode==0?0:1)),@"original appearance selection retained");
+        check(old.preferredBackgroundStyle==(mode==0?0:1),@"original appearance selection retained");
         check(!((GWTestDescriptor *)styled.widgetDescriptors[3]).transparent,@"foreign unchanged");
         GWTestDescriptor *ga=styled.widgetDescriptors[4];
         check(ga.transparent && ga.backgroundRemovable && ga.supportsVibrantContent && ga.preferredBackgroundStyle==2,@"glass album uses native material regardless of global selection");
-        for (NSUInteger i=5;i<9;i++) {
+        for (NSUInteger i=5;i<8;i++) {
             GWTestDescriptor *candidate=styled.widgetDescriptors[i];
             check(candidate.transparent && candidate.backgroundRemovable && candidate.preferredBackgroundStyle==(i==6?1:2),@"new kind uses its fixed material");
             check(!((GWTestDescriptor *)mixed.widgetDescriptors[i]).transparent,@"new input descriptors unchanged");
         }
+        GWTestDescriptor *md=styled.widgetDescriptors[8];
+        check(md.preferredBackgroundStyle==(mode==0?0:1),@"Medium uses same global appearance as Small");
         GWTestDescriptor *cm=styled.widgetDescriptors[9];
         check(cm.transparent && cm.backgroundRemovable && cm.preferredBackgroundStyle==1,@"Crystal fixed Clear in every global mode");
         check(!crystal.transparent,@"Crystal input descriptor unchanged");
         check(!album.transparent && !native.transparent && !glassAlbum.transparent,@"original descriptors not mutated");
     }
     // Each added kind is independent of the global selection.
-    NSArray *newCrystalKinds=@[@"GrimoireWidgetCrystalSmall",@"GrimoireWidgetAlbumCrystal",@"GrimoireWidgetAlbumCrystalOval",@"GrimoireWidgetMedium04Crystal",@"GrimoireWidgetSmallInfoCrystal",@"GrimoireWidgetSmallInfoUnified"];
-    NSArray *newBlurKinds=@[@"GrimoireWidgetBlurSmall",@"GrimoireWidgetBlurMedium",@"GrimoireWidgetAlbumBlur",@"GrimoireWidgetAlbumBlurOval",@"GrimoireWidgetSmallInfoGlass"];
-    for (NSArray *kinds in @[newCrystalKinds,newBlurKinds]) {
+    NSArray *newCrystalKinds=@[@"GrimoireWidgetCrystalSmall",@"GrimoireWidgetAlbumCrystal",@"GrimoireWidgetAlbumCrystalOval",@"GrimoireWidgetMedium04Crystal",@"GrimoireWidgetSmallInfoCrystal",@"GrimoireWidgetNativeMedium"];
+    NSArray *nativeMaterialKinds=@[@"GrimoireWidgetSmallInfoGlass",@"GrimoireWidgetAlbumGlass",@"GrimoireWidgetAlbumGlassOval",@"GrimoireWidgetMedium04Glass"];
+    for (NSArray *kinds in @[newCrystalKinds,nativeMaterialKinds]) {
         NSInteger expected = kinds == newCrystalKinds ? 1 : 2;
         for (NSString *kind in kinds) {
             GWTestDescriptor *input=descriptor(GWTestDescriptor.class,kind);
@@ -203,8 +205,8 @@ int main(void){@autoreleasepool{
     GWTestResult *changed=patch(original);
     check(changed!=original,@"new result");
     GWTestDescriptor *d=changed.widgetDescriptors[0];
-    check(d.backgroundRemovable && d.transparent && d.supportsVibrantContent && d.preferredBackgroundStyle==2,@"blur style");
-    check(g.preferredBackgroundStyle!=d.preferredBackgroundStyle,@"glass and Blur use distinct descriptor paths");
+    check(d.backgroundRemovable && d.transparent && d.preferredBackgroundStyle==1,@"retired global blur resolves to clear");
+    check(g.preferredBackgroundStyle==d.preferredBackgroundStyle,@"legacy selection does not restore Blur");
     check(!own.transparent && own.preferredBackgroundStyle==0,@"original unchanged");
     check(!((GWTestDescriptor*)changed.widgetDescriptors[1]).transparent,@"unrelated widget");
     check(!((GWTestDescriptor*)changed.controlDescriptors[0]).transparent,@"control unchanged");

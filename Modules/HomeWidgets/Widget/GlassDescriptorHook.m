@@ -72,22 +72,19 @@ static NSInteger GWDescriptorMode(id obj, Class descriptorClass, Class controlCl
     if ([value isEqualToString:@"GrimoireWidgetSmallInfoGlass"] ||
         [value isEqualToString:@"GrimoireWidgetAlbumGlass"] ||
         [value isEqualToString:@"GrimoireWidgetAlbumGlassOval"] ||
-        [value isEqualToString:@"GrimoireWidgetMedium04Glass"] ||
-        [value isEqualToString:@"GrimoireWidgetMedium04Blur"] ||
-        [value isEqualToString:@"GrimoireWidgetBlurSmall"] ||
-        [value isEqualToString:@"GrimoireWidgetBlurMedium"] ||
-        [value isEqualToString:@"GrimoireWidgetAlbumBlur"] ||
-        [value isEqualToString:@"GrimoireWidgetAlbumBlurOval"]) return GWAppearanceBlur;
-    if ([value isEqualToString:@"GrimoireWidgetSmallInfoUnified"] ||
-        [value isEqualToString:@"GrimoireWidgetSmallInfoCrystal"] ||
+        [value isEqualToString:@"GrimoireWidgetMedium04Glass"]) return GWAppearanceBlur;
+    if ([value isEqualToString:@"GrimoireWidgetSmallInfoCrystal"] ||
         [value isEqualToString:@"GrimoireWidgetMedium04Clear"] ||
         [value isEqualToString:@"GrimoireWidgetCrystalMedium"] ||
         [value isEqualToString:@"GrimoireWidgetCrystalSmall"] ||
         [value isEqualToString:@"GrimoireWidgetAlbumCrystal"] ||
         [value isEqualToString:@"GrimoireWidgetAlbumCrystalOval"] ||
         [value isEqualToString:@"GrimoireWidgetMedium04Crystal"]) return GWAppearanceClear;
-    if ([value isEqualToString:GWAlbumKind] || [value isEqualToString:@"GrimoireWidgetNative"]) return GWAppearanceClear;
-    return [value isEqualToString:GWKind] ? requested : GWAppearanceSystem;
+    if ([value isEqualToString:GWAlbumKind] || [value isEqualToString:@"GrimoireWidgetNative"] ||
+        [value isEqualToString:@"GrimoireWidgetNativeMedium"]) return GWAppearanceClear;
+    if ([value isEqualToString:GWKind] || [value isEqualToString:@"GrimoireWidgetMedium"])
+        return requested == GWAppearanceBlur ? GWAppearanceClear : requested; // legacy selection only
+    return GWAppearanceSystem;
 }
 
 // Always style an independent copy. Never leave a partially modified original on error.

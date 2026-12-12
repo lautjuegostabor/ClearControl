@@ -4,18 +4,13 @@ import AppIntents
 import UIKit
 import CoreText
 
-enum InfoFinish: String, AppEnum {
-    case color, pastel, liquid, crystal, blur
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Acabado Hello"
-    static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .color: "Colorida original", .pastel: "Colorida nueva",
-        .liquid: "Liquid Glass", .crystal: "Crystal", .blur: "Blur"
-    ]
+private enum InfoFinish {
+    case color, pastel, liquid, crystal
     var defaultOuter: Double {
-        switch self { case .color: return 0.85; case .pastel: return 1; case .liquid: return 0.45; case .crystal: return 0.15; case .blur: return 0.35 }
+        switch self { case .color: return 0.85; case .pastel: return 1; case .liquid: return 0.45; case .crystal: return 0.15 }
     }
     var defaultInner: Double {
-        switch self { case .color: return 0.95; case .pastel: return 1; case .liquid: return 0.55; case .crystal: return 0.25; case .blur: return 0.45 }
+        switch self { case .color: return 0.95; case .pastel: return 1; case .liquid: return 0.55; case .crystal: return 0.25 }
     }
 }
 struct SmallInfoConfiguration: WidgetConfigurationIntent {
@@ -23,7 +18,6 @@ struct SmallInfoConfiguration: WidgetConfigurationIntent {
     @Parameter(title: "Mostrar Hello", default: true) var showHello: Bool
     @Parameter(title: "Mostrar こんにちは", default: false) var japanese: Bool
     @Parameter(title: "Todos los iconos en colores Grimoire", default: false) var pastelWeather: Bool
-    @Parameter(title: "Acabado (solo Unificada)", default: .color) var style: InfoFinish
     @Parameter(title: "Opacidad exterior (automática si vacía)") var outer: AlbumOpacity?
     @Parameter(title: "Opacidad interior (automática si vacía)") var inner: AlbumOpacity?
     @Parameter(title: "Acción Hello") var home: SystemShortcut?
@@ -36,7 +30,6 @@ struct SmallInfoConfiguration: WidgetConfigurationIntent {
             \.$showHello
             \.$japanese
             \.$pastelWeather
-            \.$style
             \.$outer
             \.$inner
             \.$home
@@ -93,7 +86,6 @@ private enum InfoTypography {
 private struct SmallInfoView: View {
     let entry: SmallInfoEntry
     let finish: InfoFinish
-    var unified = false
     private let locale = Locale(identifier: "es_AR")
     // New palette sampled from the supplied icon screenshot: outer border
     // RGB 45/44/50, central panel RGB 51/51/63. Preserve the old palette.
@@ -163,11 +155,6 @@ private struct SmallInfoView: View {
             ZStack(alignment: .topLeading) {
                 if finish == .crystal {
                     WidgetSurfaceLayer(surface: .crystal, alpha: outer)
-                } else if finish == .blur {
-                    WidgetSurfaceLayer(surface: .blur)
-                } else if unified && finish == .liquid {
-                    Color.clear.glassEffect(.clear, in: ContainerRelativeShape())
-                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
                 ContainerRelativeShape().fill(outerColor.opacity(outer))
                 // The approved mockup uses a fixed inner panel, independent of content.
@@ -277,24 +264,11 @@ private struct SmallInfoPastelWidget: Widget {
         .containerBackgroundRemovable(true)
     }
 }
-private struct SmallInfoUnifiedWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoUnified", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
-            SmallInfoView(entry: entry, finish: entry.configuration.style, unified: true)
-        }
-        .configurationDisplayName("Hello · Unificada (experimental)")
-        .description("Elegí Colorida original, nueva, Liquid Glass, Crystal o Blur desde Editar widget. El cristal depende de iOS.")
-        .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
 struct SmallInfoBundle: WidgetBundle {
     var body: some Widget {
         SmallInfoColorWidget()
+        SmallInfoPastelWidget()
         SmallInfoGlassWidget()
         SmallInfoCrystalWidget()
-        SmallInfoPastelWidget()
-        SmallInfoUnifiedWidget()
     }
 }

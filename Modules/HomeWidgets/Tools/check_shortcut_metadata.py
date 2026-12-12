@@ -27,7 +27,7 @@ for directory, is_host in [(host, True), (widget, False)]:
         if True:
             hello = actions["SmallInfoConfiguration"]
             params = {p["name"]:p for p in hello["parameters"]}
-            expected = {"showHello","japanese","pastelWeather","style","outer","inner","home","clock","calendar","event","weather"}
+            expected = {"showHello","japanese","pastelWeather","outer","inner","home","clock","calendar","event","weather"}
             assert set(params) == expected, ("Hello configuration parameters", set(params))
             for key in ("home","clock","calendar","event","weather"):
                 p = params[key]

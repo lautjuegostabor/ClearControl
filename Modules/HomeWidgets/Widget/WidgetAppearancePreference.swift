@@ -4,16 +4,15 @@ import WidgetKit
 import os
 
 enum WidgetAppearance: Int, AppEnum, CaseIterable {
-    case system = 0, clear = 1, blur = 2, liquidGlass = 3
+    case system = 0, clear = 1, liquidGlass = 3
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Apariencia"
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .system: "Sistema", .clear: "Clear", .blur: "Blur", .liquidGlass: "Liquid Glass (experimental)"
+        .system: "Sistema", .clear: "Clear", .liquidGlass: "Liquid Glass (experimental)"
     ]
     var label: String {
         switch self {
         case .system: return "Sistema"
         case .clear: return "Clear"
-        case .blur: return "Blur"
         case .liquidGlass: return "Liquid Glass (experimental)"
         }
     }
@@ -21,14 +20,13 @@ enum WidgetAppearance: Int, AppEnum, CaseIterable {
         switch self {
         case .system: return "Comportamiento original, según la apariencia de iOS."
         case .clear: return "Solicita transparencia sin material de fondo."
-        case .blur: return "Solicita el fondo translúcido del sistema."
         case .liquidGlass: return "Prueba el cristal nativo de SwiftUI sobre un descriptor transparente. iOS puede omitir el efecto."
         }
     }
 }
 
 extension AppearanceRecord {
-    var selection: WidgetAppearance? { valid ? WidgetAppearance(rawValue: mode) : nil }
+    var selection: WidgetAppearance? { valid ? (mode == 2 ? .clear : WidgetAppearance(rawValue: mode)) : nil }
 }
 
 // Both routes are optional. A successful local write is not a widget receipt.
@@ -221,8 +219,8 @@ func GWReportAppearance(_ mode: Int32, _ revision: UInt64, _ outcome: Int32) {
 }
 
 struct SelectWidgetAppearance: AppIntent {
-    static var title: LocalizedStringResource = "Cambiar apariencia GrimoireWidget"
-    static var description = IntentDescription("Selecciona el fondo para todos los widgets GrimoireWidget.")
+    static var title: LocalizedStringResource = "Cambiar apariencia Grimoire"
+    static var description = IntentDescription("Selecciona el fondo para todos los widgets Grimoire.")
     static var openAppWhenRun = false
     static var isDiscoverable = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
@@ -232,7 +230,7 @@ struct SelectWidgetAppearance: AppIntent {
     func perform() async throws -> some IntentResult {
         try WidgetAppearancePreference.select(mode)
         WidgetCenter.shared.invalidateConfigurationRecommendations()
-        WidgetCenter.shared.reloadTimelines(ofKind: "GrimoireWidget")
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }

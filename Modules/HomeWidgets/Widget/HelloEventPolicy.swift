@@ -18,7 +18,7 @@ enum HelloEventReading: Equatable, Sendable {
     }
     func text(at now: Date, calendar: Calendar = .autoupdatingCurrent) -> String {
         switch self {
-        case .permission: return "Permití Calendario\nen GrimoireWidget"
+        case .permission: return "Permití Calendario\nen Grimoire"
         case .unavailable: return "Calendario\nno disponible"
         case .empty: return "No hay eventos para\nel día de hoy"
         case .event(let event):
@@ -55,5 +55,5 @@ enum HelloEventPolicy {
         }
         return max(now.addingTimeInterval(1), next)
     }
-    static let kinds = ["GrimoireWidgetSmallInfoColor","GrimoireWidgetSmallInfoGlass","GrimoireWidgetSmallInfoCrystal","GrimoireWidgetSmallInfoPastel","GrimoireWidgetSmallInfoUnified"]
+    static let kinds = ["GrimoireWidgetSmallInfoColor","GrimoireWidgetSmallInfoGlass","GrimoireWidgetSmallInfoCrystal","GrimoireWidgetSmallInfoPastel"]
 }

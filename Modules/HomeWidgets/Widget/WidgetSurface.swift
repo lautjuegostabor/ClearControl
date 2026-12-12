@@ -4,7 +4,7 @@ import UIKit
 
 // Independent opt-in surface; existing kinds retain their original appearance.
 enum WidgetSurface: Equatable {
-    case original, crystal, blur
+    case original, crystal
     // Only decorative card rasters are attenuated; never text or controls.
     var cardAlpha: Double { self == .original ? 1 : 0.70 }
 }
@@ -29,10 +29,6 @@ struct WidgetSurfaceLayer: View {
                 } else {
                     Color.clear
                 }
-            case .blur:
-                ContainerRelativeShape()
-                    .fill(.ultraThinMaterial)
-                    .opacity(alpha)
             }
         }
         .allowsHitTesting(false)

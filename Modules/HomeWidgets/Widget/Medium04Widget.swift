@@ -8,7 +8,7 @@ import UIKit
 // The export uses independent 0...1600 horizontal/vertical design coordinates.
 // PNGs are the original unmodified resources; no screenshot of the wallpaper.
 struct Medium04Configuration: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Clear Medium 04"
+    static var title: LocalizedStringResource = "Medium 04"
     @Parameter(title: "Acción del saludo") var home: SystemShortcut?
     @Parameter(title: "Abrir Reloj") var clock: SystemShortcut?
     @Parameter(title: "Abrir Calendario") var calendar: SystemShortcut?
@@ -76,7 +76,7 @@ private struct Medium04Provider: AppIntentTimelineProvider {
 }
 
 private enum Medium04Material {
-    case clear, glass, blur, crystal
+    case clear, glass, crystal
 }
 
 private struct Medium04Raster: View {
@@ -207,13 +207,7 @@ private struct Medium04View: View {
         .foregroundStyle(.white)
         .containerBackground(for: .widget) { Color.clear }
         .background {
-            if material == .blur {
-                ContainerRelativeShape()
-                    .fill(.ultraThinMaterial)
-                    .opacity(entry.configuration.backgroundOpacity.fraction)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            } else if material == .crystal {
+            if material == .crystal {
                 WidgetSurfaceLayer(surface: .crystal, wide: true, alpha: entry.configuration.backgroundOpacity.fraction)
             }
         }
@@ -301,7 +295,7 @@ struct Medium04GrimoireWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetMedium04Clear", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .clear)
         }
-        .configurationDisplayName("Clear Medium 04 · Transparente")
+        .configurationDisplayName("Medium 04 · Transparente")
         .description("Fecha, saludo, clima y reloj, con transparencia nativa.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
@@ -314,21 +308,8 @@ struct Medium04GlassWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetMedium04Glass", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .glass)
         }
-        .configurationDisplayName("Clear Medium 04 · Liquid Glass")
+        .configurationDisplayName("Medium 04 · Liquid Glass")
         .description("Mismo diseño con material óptico nativo de iOS.")
-        .supportedFamilies([.systemMedium])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
-
-struct Medium04BlurWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetMedium04Blur", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
-            Medium04View(entry: entry, material: .blur)
-        }
-        .configurationDisplayName("Clear Medium 04 · Blur")
-        .description("Mismo diseño con desenfoque de material nativo.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(true)
@@ -340,7 +321,7 @@ struct Medium04CrystalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetMedium04Crystal", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .crystal)
         }
-        .configurationDisplayName("Clear Medium 04 · Crystal")
+        .configurationDisplayName("Medium 04 · Crystal")
         .description("Fecha, saludo, clima y reloj con superficie perlada translúcida.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()

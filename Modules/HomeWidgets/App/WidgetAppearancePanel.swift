@@ -52,7 +52,7 @@ struct WidgetAppearancePanel: View {
             let restored = try WidgetAppearancePreference.restoreRequest()
             if restored {
                 WidgetCenter.shared.invalidateConfigurationRecommendations()
-                WidgetCenter.shared.reloadTimelines(ofKind:"GrimoireWidget")
+                WidgetCenter.shared.reloadAllTimelines()
             }
             if restored { requestDescriptorReload() }
             refreshStatus()
@@ -68,7 +68,7 @@ struct WidgetAppearancePanel: View {
         do {
             try WidgetAppearancePreference.select(mode)
             WidgetCenter.shared.invalidateConfigurationRecommendations()
-            WidgetCenter.shared.reloadTimelines(ofKind: "GrimoireWidget")
+            WidgetCenter.shared.reloadAllTimelines()
             requestDescriptorReload()
             status = "Selección guardada. Actualización solicitada a iOS."
             observation = Task { @MainActor in
@@ -88,7 +88,7 @@ struct WidgetAppearancePanel: View {
         reloadID = id
         let mode = selected
         descriptorStatus = "Solicitando recarga del descriptor…"
-        let expected = mode == .system ? -1 : (mode == .blur ? 2 : 1)
+        let expected = mode == .system ? -1 : 1
         GWReloadOwnDescriptors(expected) { message in
             Task { @MainActor in
                 guard reloadID == id else { return }

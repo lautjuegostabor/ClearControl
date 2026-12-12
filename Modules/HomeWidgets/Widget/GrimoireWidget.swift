@@ -300,16 +300,11 @@ struct OriginalImage: View {
 private struct ClearView: View {
     let entry: Entry
     var crystal = false
-    var surface: WidgetSurface = .original
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { geometry in
             let s = min(geometry.size.width / 1480, geometry.size.height / 708)
             ZStack {
-                if surface == .blur {
-                    WidgetSurfaceLayer(surface: .blur, wide: true, alpha: entry.configuration.mediumBackgroundOpacity.fraction)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
                 if crystal {
                     // Cover the host bounds without drawing an outer corner or border.
                     CrystalSurface(alpha: entry.configuration.mediumBackgroundOpacity.fraction)
@@ -613,25 +608,38 @@ private struct FamilyRoot: View {
                     configuration: entry.configuration, surface: surface)
             }
         } else {
-            ClearView(entry: entry, surface: surface)
+            ClearView(entry: entry)
         }
     }
 }
 
+// Each catalog entry has one size. Rendering and configuration stay shared.
 struct GrimoireWidget: Widget {
     init() { GWInstallGlassDescriptorHook() }
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GrimoireWidget", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: entry)
         }
-        .configurationDisplayName("Grimoire")
-        .description("Cuatro diseños pequeños configurables, incluido Álbum, y Clear Medium.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("Small · Grimoire")
+        .description("Cuatro diseños pequeños configurables, incluido Álbum.")
+        .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(true)
     }
 }
 
+private struct GrimoireMediumWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "GrimoireWidgetMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
+            FamilyRoot(entry: entry)
+        }
+        .configurationDisplayName("Medium · Grimoire")
+        .description("Medium original con apariencia global configurable.")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+        .containerBackgroundRemovable(true)
+    }
+}
 
 // Dedicated album configuration: other widgets retain their original identifiers,
 // timeline provider and appearance settings. The dedicated kind requests the
@@ -701,7 +709,7 @@ private struct DedicatedAlbumWidget: Widget {
                     outerOpacity: entry.configuration.albumOuterOpacity.fraction,
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction)
         }
-        .configurationDisplayName("Álbum transparente")
+        .configurationDisplayName("Small · Álbum transparente")
         .description("Fotos, reloj y clima. Fondo transparente solicitado de forma independiente.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -773,7 +781,7 @@ private struct AlbumGlassWidget: Widget {
                     outerOpacity: 0,
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction)
         }
-        .configurationDisplayName("Álbum Liquid Glass")
+        .configurationDisplayName("Small · Álbum Liquid Glass")
         .description("Fotos, reloj y clima. Material de fondo nativo de iOS, sin marco exterior dibujado.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -793,7 +801,7 @@ private struct AlbumGlassOvalWidget: Widget {
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction,
                     clockOval: true)
         }
-        .configurationDisplayName("Álbum Liquid Glass · Óvalo")
+        .configurationDisplayName("Small · Álbum Liquid Glass · Óvalo")
         .description("Fotos, reloj en cápsula interior y clima. Material de fondo nativo de iOS.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -806,18 +814,26 @@ private struct AlbumGlassOvalWidget: Widget {
 private struct NativeGrimoireWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GrimoireWidgetNative", intent: ClearConfiguration.self, provider: Provider()) { entry in
-            FamilyRoot(entry: nativeEntry(entry))
+            FamilyRoot(entry: fixedSurfaceEntry(entry))
         }
-        .configurationDisplayName("Grimoire transparente")
-        .description("Los mismos diseños Small y Medium con la transparencia nativa de Álbum.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .configurationDisplayName("Small · Transparente")
+        .description("Cuatro diseños pequeños con transparencia nativa fija.")
+        .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(true)
     }
-    private func nativeEntry(_ entry: Entry) -> Entry {
-        var copy = entry
-        copy.forceNativeClear = true
-        return copy
+}
+
+private struct NativeGrimoireMediumWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "GrimoireWidgetNativeMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
+            FamilyRoot(entry: fixedSurfaceEntry(entry))
+        }
+        .configurationDisplayName("Medium · Transparente")
+        .description("Medium original con transparencia nativa fija.")
+        .supportedFamilies([.systemMedium])
+        .contentMarginsDisabled()
+        .containerBackgroundRemovable(true)
     }
 }
 
@@ -843,7 +859,7 @@ private struct CrystalMediumWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetCrystalMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             ClearView(entry: crystalEntry(entry), crystal: true)
         }
-        .configurationDisplayName("Clear Medium · Crystal")
+        .configurationDisplayName("Medium · Crystal")
         .description("Medium original con superficie perlada translúcida y reflejos suaves.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
@@ -886,35 +902,9 @@ private struct CrystalSmallWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetCrystalSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry), surface: .crystal)
         }
-        .configurationDisplayName("Clear Small · Crystal")
+        .configurationDisplayName("Small · Crystal")
         .description("Cuatro diseños pequeños configurables con la superficie seleccionada.")
         .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
-
-private struct BlurSmallWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetBlurSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
-            FamilyRoot(entry: fixedSurfaceEntry(entry), surface: .blur)
-        }
-        .configurationDisplayName("Clear Small · Blur")
-        .description("Cuatro diseños pequeños configurables con la superficie seleccionada.")
-        .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
-
-private struct BlurMediumWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetBlurMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
-            ClearView(entry: fixedSurfaceEntry(entry), surface: .blur)
-        }
-        .configurationDisplayName("Clear Medium · Blur")
-        .description("Medium original con desenfoque nativo y controles originales.")
-        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
         .containerBackgroundRemovable(true)
     }
@@ -925,20 +915,7 @@ private struct AlbumCrystalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystal", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: false)
         }
-        .configurationDisplayName("Álbum · Crystal")
-        .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
-        .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
-
-private struct AlbumBlurWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetAlbumBlur", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
-            SurfaceAlbumRoot(entry: entry, surface: .blur, oval: false)
-        }
-        .configurationDisplayName("Álbum · Blur")
+        .configurationDisplayName("Small · Álbum Crystal")
         .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -951,7 +928,7 @@ private struct AlbumCrystalOvalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystalOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: true)
         }
-        .configurationDisplayName("Álbum · Crystal · Óvalo")
+        .configurationDisplayName("Small · Álbum Crystal · Óvalo")
         .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -959,30 +936,30 @@ private struct AlbumCrystalOvalWidget: Widget {
     }
 }
 
-private struct AlbumBlurOvalWidget: Widget {
-    var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "GrimoireWidgetAlbumBlurOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
-            SurfaceAlbumRoot(entry: entry, surface: .blur, oval: true)
-        }
-        .configurationDisplayName("Álbum · Blur · Óvalo")
-        .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
-        .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-        .containerBackgroundRemovable(true)
-    }
-}
-
-private struct SurfaceVariantsBundle: WidgetBundle {
+// Keep the registry grouped by family and by design. The sub-bundles
+// avoid result-builder arity limits; no additional extension is required.
+private struct SmallWidgetsBundle: WidgetBundle {
     var body: some Widget {
+        GrimoireWidget()
+        NativeGrimoireWidget()
         CrystalSmallWidget()
-        BlurSmallWidget()
-        BlurMediumWidget()
+        DedicatedAlbumWidget()
+        AlbumGlassWidget()
+        AlbumGlassOvalWidget()
         AlbumCrystalWidget()
-        AlbumBlurWidget()
         AlbumCrystalOvalWidget()
-        AlbumBlurOvalWidget()
-        Medium04CrystalWidget()
         SmallInfoBundle().body
+    }
+}
+
+private struct MediumWidgetsBundle: WidgetBundle {
+    var body: some Widget {
+        GrimoireMediumWidget()
+        NativeGrimoireMediumWidget()
+        CrystalMediumWidget()
+        Medium04GrimoireWidget()
+        Medium04GlassWidget()
+        Medium04CrystalWidget()
     }
 }
 
@@ -990,15 +967,7 @@ private struct SurfaceVariantsBundle: WidgetBundle {
 struct GrimoireWidgetsBundle: WidgetBundle {
     init() { GWInstallGlassDescriptorHook() }
     var body: some Widget {
-        GrimoireWidget()
-        DedicatedAlbumWidget()
-        AlbumGlassWidget()
-        AlbumGlassOvalWidget()
-        Medium04GrimoireWidget()
-        Medium04GlassWidget()
-        Medium04BlurWidget()
-        NativeGrimoireWidget()
-        CrystalMediumWidget()
-        SurfaceVariantsBundle().body
+        SmallWidgetsBundle().body
+        MediumWidgetsBundle().body
     }
 }

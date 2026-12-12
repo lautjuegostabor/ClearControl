@@ -11,33 +11,42 @@ widget = (ROOT / "Widget/GrimoireWidget.swift").read_text()
 medium = (ROOT / "Widget/Medium04Widget.swift").read_text()
 small = (ROOT / "Widget/SmallInfoWidget.swift").read_text()
 hook = (ROOT / "Widget/GlassDescriptorHook.m").read_text()
-bundle = widget.split("@main\nstruct GrimoireWidgetsBundle:", 1)[1]
-for item in ("GrimoireWidget()", "DedicatedAlbumWidget()", "AlbumGlassWidget()",
-             "AlbumGlassOvalWidget()", "Medium04GrimoireWidget()", "Medium04GlassWidget()",
-             "Medium04BlurWidget()", "NativeGrimoireWidget()", "CrystalMediumWidget()",
-             "SurfaceVariantsBundle().body"):
-    assert bundle.splitlines().count('        ' + item) == 1, item
-assert "SmallInfoBundle().body" in widget
-for kind in ("GrimoireWidgetSmallInfoColor", "GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoPastel", "GrimoireWidgetSmallInfoUnified"):
-    assert small.count('"' + kind + '"') == 1, kind
-for kind in ("GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoUnified"):
-    assert '@"' + kind + '"' in hook
-assert "GrimoireWidgetCatalog" not in hook
-for name, finish, kind in (("Color", "color", "GrimoireWidgetSmallInfoColor"),
-                           ("Glass", "liquid", "GrimoireWidgetSmallInfoGlass"),
-                           ("Crystal", "crystal", "GrimoireWidgetSmallInfoCrystal"),
-                           ("Pastel", "pastel", "GrimoireWidgetSmallInfoPastel")):
-    declaration = f"private struct SmallInfo{name}Widget: Widget {{"
-    block = small.split(declaration, 1)[1].split("\n}\n", 1)[0]
-    assert f'AppIntentConfiguration(kind: "{kind}"' in block, name
-    assert f"SmallInfoView(entry: entry, finish: .{finish})" in block, name
-    assert "var body: some WidgetConfiguration" in block and "let finish:" not in block
-    assert small.splitlines().count(f"        SmallInfo{name}Widget()") == 1
+# Exact catalog membership and ordering; no mixed-size or retired entries.
+small_types = ["GrimoireWidget", "NativeGrimoireWidget", "CrystalSmallWidget",
+               "DedicatedAlbumWidget", "AlbumGlassWidget", "AlbumGlassOvalWidget",
+               "AlbumCrystalWidget", "AlbumCrystalOvalWidget"]
+medium_types = ["GrimoireMediumWidget", "NativeGrimoireMediumWidget", "CrystalMediumWidget",
+                "Medium04GrimoireWidget", "Medium04GlassWidget", "Medium04CrystalWidget"]
+hello_types = ["SmallInfoColorWidget", "SmallInfoPastelWidget", "SmallInfoGlassWidget", "SmallInfoCrystalWidget"]
+def registered(source, name):
+    body = source.split("struct "+name+": WidgetBundle {", 1)[1].split("\n}", 1)[0]
+    return re.findall(r"^        (\w+)\(\)(?:\.body)?$", body, re.M)
+assert registered(widget,"SmallWidgetsBundle") == small_types + ["SmallInfoBundle"]
+assert registered(widget,"MediumWidgetsBundle") == medium_types
+assert registered(small,"SmallInfoBundle") == hello_types
+assert registered(widget,"GrimoireWidgetsBundle") == ["SmallWidgetsBundle","MediumWidgetsBundle"]
+sources = widget + medium + small
+kinds = re.findall(r'AppIntentConfiguration\(kind: "([^"]+)"',sources)
+assert len(kinds) == len(set(kinds)) == 18, kinds
+assert not any("Blur" in k or "Unified" in k for k in kinds)
+assert ".supportedFamilies([.systemSmall, .systemMedium])" not in sources
+assert ".blur" not in (ROOT/"Widget/WidgetSurface.swift").read_text()
+assert "case .blur:" not in (ROOT/"Widget/WidgetAppearancePreference.swift").read_text()
+for name, family in [(n,"systemSmall") for n in small_types+hello_types]+[(n,"systemMedium") for n in medium_types]:
+    block = re.search(r"struct "+name+r": Widget \{([\s\S]*?)\n\}",sources).group(1)
+    assert ".supportedFamilies([."+family+"])" in block, name
+for name, finish in (("Color","color"),("Glass","liquid"),("Crystal","crystal"),("Pastel","pastel")):
+    kind = "GrimoireWidgetSmallInfo"+name
+    block = small.split("private struct SmallInfo"+name+"Widget: Widget {",1)[1].split("\n}\n",1)[0]
+    assert 'AppIntentConfiguration(kind: "'+kind+'"' in block
+    assert "SmallInfoView(entry: entry, finish: ."+finish+")" in block
+for kind in ("GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetMedium", "GrimoireWidgetNativeMedium"):
+    assert '@"'+kind+'"' in hook
+assert "GrimoireWidgetSmallInfoUnified" not in hook
 assert "Text(.currentDate" in small
-assert 'SmallInfoView(entry: entry, finish: entry.configuration.style, unified: true)' in small
-assert small.splitlines().count("        SmallInfoUnifiedWidget()") == 1
-for parameter in ("showHello", "japanese", "pastelWeather", "style", "outer", "inner", "home", "clock", "calendar", "event", "weather"):
-    assert f"var {parameter}:" in small and "\\.$" + parameter in small, parameter
+for parameter in ("showHello","japanese","pastelWeather","outer","inner","home","clock","calendar","event","weather"):
+    assert f"var {parameter}:" in small and "\\.$"+parameter in small, parameter
+assert "var style: InfoFinish" not in small
 positions = [small.index("tap(config." + item) for item in
              ("home", "clock", "calendar", "event", "weather")]
 assert positions == sorted(positions)
@@ -88,4 +97,4 @@ if args.assets:
             im = Image.open(folder / (f"Hello{mode}-AlbumWeather-{name}.png")).convert("RGBA")
             assert all(p[:3] == (255,255,255) for p in im.getdata() if p[3] > 0), (mode,name)
     print("Verified icon manifest, both Plumpy alpha layers, neutral clouds and original font.")
-print("Legacy registry, separate Hello finishes, calendar selection, fixed geometry and global tint verified.")
+print("Catalog: 12 Small, 6 Medium; four Hello finishes, calendar, fixed geometry and tint verified.")

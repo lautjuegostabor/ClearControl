@@ -34,7 +34,7 @@ enum SmallInfoBatteryEventStore {
         defaults.set(try JSONEncoder().encode(event), forKey: key)
         guard read(defaults: defaults) == event else { throw CocoaError(.fileWriteUnknown) }
     }
-    static let kinds = ["GrimoireWidgetSmallInfoColor", "GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoPastel", "GrimoireWidgetSmallInfoUnified"]
+    static let kinds = ["GrimoireWidgetSmallInfoColor", "GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoPastel"]
 }
 extension SmallInfoBatteryPolicy {
     static func recentEvent(_ event: SmallInfoBatteryEvent?, at now: Date, maxAge: TimeInterval) -> Bool {

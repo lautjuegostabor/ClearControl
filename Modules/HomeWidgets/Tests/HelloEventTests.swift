@@ -15,7 +15,7 @@ import Foundation
         assert(HelloEventReading.event(first).text(at:now).hasSuffix("\nReunión"))
         assert(HelloEventPolicy.refresh(at:now,event:.event(first),weather:now.addingTimeInterval(1800)) == first.start)
         assert(HelloEventPolicy.refresh(at:now,event:.empty,weather:now.addingTimeInterval(120)) == now.addingTimeInterval(120))
-        assert(HelloEventPolicy.kinds.count == 5)
+        assert(HelloEventPolicy.kinds.count == 4)
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: -10800)!
         let day = cal.startOfDay(for: now)
