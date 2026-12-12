@@ -1,0 +1,13 @@
+# Widget recovery — scope and limits
+
+Reference: the user-approved standalone ClearWidget 0.5.43 and the delivered unified Grimoire 1.0.0. Both supplied IPAs are unsigned. The widget executables link the same iOS 27.2 SDK and system frameworks. This does not establish behavior after signing/installing.
+
+Confirmed differences: the unified host registers seven extra widget intents/configurations due to its previews; two extensions now use the same widget extension point; app and extension identifiers changed; development language changed from es to en. Apple documents multiple widget extensions and app/extension shared intents as supported patterns. Neither alone proves the reported failure.
+
+Recovery scope:
+- isolate preview metadata, keeping extension tap implementation unchanged;
+- on the recognized widgetDescriptors collection only, retain an unmodifiable original descriptor rather than dropping all successful independent copies; preserve existing style mapping, order, unrelated descriptors and controls;
+- retain full-result fallback for unrecognized schema or decoding failure;
+- regression tests cover mixed failed and successful descriptors, original immutability, native Glass siblings, and preservation of unknown fields.
+
+No visual assets, opacities, geometry, catalog membership, control motor, signing, bundle identifiers, or language changed. No new IPA generated or device verification performed. Confirm the existing macOS tests and metadata audit before any release; a signed iPhone test is still required. This change addresses a confirmed all-or-nothing failure mode, not a proven diagnosis of the user's installed device.

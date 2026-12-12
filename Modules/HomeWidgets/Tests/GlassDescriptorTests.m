@@ -221,10 +221,26 @@ int main(void){@autoreleasepool{
     check([alt.futureField isEqualToString:@"compatibility field"],@"fallback preserves additional fields");
     GWTestResult *noTarget=result(@[other],@[control]);
     check(patch(noTarget)==noTarget,@"no matching widget");
-    GWTestResult *noCopy=result(@[own,descriptor(GWTestNoCopy.class,@"GrimoireWidget")],@[]);
-    check(patch(noCopy)==noCopy && !own.transparent,@"no independent copy; atomic fallback");
-    GWTestResult *throws=result(@[own,descriptor(GWTestThrow.class,@"GrimoireWidget")],@[]);
-    check(patch(throws)==throws && !own.transparent,@"exception; atomic fallback");
+    // A known widgetDescriptors array can preserve one failing original without
+    // dropping successfully styled siblings, including independent Glass kinds.
+    GWTestDescriptor *failed=descriptor(GWTestNoCopy.class,@"GrimoireWidgetSmallInfoGlass");
+    GWTestResult *noCopy=result(@[own,failed,glassAlbum,m04glass,other],@[control]);
+    GWTestResult *partial=patch(noCopy);
+    check(partial!=noCopy && partial.widgetDescriptors.count==5,@"independent fallback preserves collection");
+    check(((GWTestDescriptor *)partial.widgetDescriptors[0]).preferredBackgroundStyle==1,@"ordinary sibling preserved");
+    check(!((GWTestDescriptor *)partial.widgetDescriptors[1]).transparent,@"failed descriptor stays original");
+    check(((GWTestDescriptor *)partial.widgetDescriptors[2]).preferredBackgroundStyle==2,@"album glass sibling retains native material");
+    check(((GWTestDescriptor *)partial.widgetDescriptors[3]).preferredBackgroundStyle==2,@"medium glass sibling retains native material");
+    check(!((GWTestDescriptor *)partial.widgetDescriptors[4]).transparent && !((GWTestDescriptor *)partial.controlDescriptors[0]).transparent,@"unrelated and controls untouched");
+    check([partial.futureField isEqualToString:noCopy.futureField],@"unknown field preserved");
+    check(!own.transparent && !failed.transparent && !glassAlbum.transparent && !m04glass.transparent,@"original descriptors untouched");
+    GWTestResult *throws=result(@[own,descriptor(GWTestThrow.class,@"GrimoireWidget"),m04glass],@[]);
+    GWTestResult *partialThrow=patch(throws);
+    check(partialThrow!=throws && partialThrow.widgetDescriptors.count==3 && !own.transparent,@"exception isolated");
+    check(!((GWTestDescriptor *)partialThrow.widgetDescriptors[1]).transparent,@"throwing descriptor retains original");
+    check(((GWTestDescriptor *)partialThrow.widgetDescriptors[2]).preferredBackgroundStyle==2,@"exception does not discard native material sibling");
+    GWTestResult *onlyFailed=result(@[failed],@[]);
+    check(patch(onlyFailed)==onlyFailed,@"no successful copies returns original");
     check(GWTestPatch(original,NSObject.class,GWTestDescriptor.class,GWTestControl.class)==original,@"unknown result class");
     check(GWTestPatch(original,GWTestResult.class,Nil,GWTestControl.class)==original,@"missing descriptor class");
     check(GWTestFetchSignature(class_getInstanceMethod(GWTestServer.class,@selector(fetch:))),@"block ABI accepted");

@@ -174,9 +174,18 @@ static id GWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
             id next=descriptor;
             NSInteger mode=GWDescriptorMode(descriptor,self.descriptorClass,self.controlClass,self.mode);
             if (GWActiveMode(mode)) {
-                next=GWStyledCopy(descriptor,self.descriptorClass,mode);
-                if (!next) { self.failed=YES; break; }
-                self.replacements++;
+                // A descriptor that cannot be copied must not remove the native
+                // material of every other widget in this known collection.
+                // Never modify the original; retain it if its own copy fails.
+                id styled=nil;
+                @try { styled=GWStyledCopy(descriptor,self.descriptorClass,mode); }
+                @catch (NSException *exception) { (void)exception; }
+                if (styled) {
+                    next=styled;
+                    self.replacements++;
+                } else {
+                    NSLog(@"Grimoire widget material: independent descriptor copy failed (requested style %ld)",(long)(mode==GWAppearanceBlur?2:1));
+                }
             }
             [widgets addObject:next];
         }
