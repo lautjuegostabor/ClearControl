@@ -77,7 +77,7 @@ struct SetupView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         link(.design, "Diseño", "paintpalette", false, "Packs y estilos")
                         link(.controls, "Controles y atajos", "slider.horizontal.3", true, "Tus acciones")
-                        link(.widgets, "Widgets", "square.grid.2x2", false, "Apariencia y permisos")
+                        link(.widgets, "Widgets", "widget.catalog", false, "Colección de diseños")
                         link(.signature, "Firma", "signature", true, "Renovación de perfiles")
                         link(.help, "Ayuda", "questionmark.circle", false, "Configuración")
                     }

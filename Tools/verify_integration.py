@@ -47,6 +47,17 @@ def check_source():
     assert '"profilesVerified":true' in read("Signing/lib.rs")
     assert '"profilesVerified":false' in read("Signing/lib.rs")
     assert 'if setting == "renovar_firma"' in read("Shared/ConnectivityIntent.swift")
+    widget_page=read("Modules/HomeWidgets/App/GrimoireWidgetsPage.swift")
+    assert "WidgetAppearancePanel()" not in widget_page and "Form {" not in widget_page
+    assert "WidgetCatalogPreview(kind: kind)" in widget_page and ".allowsHitTesting(false)" in widget_page
+    widget_sources="".join(read("Modules/HomeWidgets/Widget/"+p) for p in ("GrimoireWidget.swift","Medium04Widget.swift","SmallInfoWidget.swift"))
+    names=dict(re.findall(r'AppIntentConfiguration\(kind: "([^"]+)"[\s\S]*?\.configurationDisplayName\("([^"]+)"\)',widget_sources))
+    assert len(names)==18 and len(set(names.values()))==18
+    kinds=dict(re.findall(r'case (\w+) = "(GrimoireWidget[^"]*)"',widget_page))
+    labels=dict(re.findall(r'case \.(\w+): return "([^"]+)"',widget_page))
+    assert {v:labels[k] for k,v in kinds.items()}==names
+    assert "widget.catalog" in read("App/GrimoireApp.swift")
+    assert "ui-widget_catalog-" in read("Tools/ui_icons.py")
     subprocess.run(["python3",str(ROOT/"Modules/HomeWidgets/Tools/audit_widget_catalog.py")],check=True)
     print("Source catalogs and integration contracts verified.")
 def check_bundle(app):

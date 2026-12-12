@@ -14,7 +14,7 @@ private enum InfoFinish {
     }
 }
 struct SmallInfoConfiguration: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Small · Hello"
+    static var title: LocalizedStringResource = "Hello"
     @Parameter(title: "Mostrar Hello", default: true) var showHello: Bool
     @Parameter(title: "Mostrar こんにちは", default: false) var japanese: Bool
     @Parameter(title: "Todos los iconos en colores Grimoire", default: false) var pastelWeather: Bool
@@ -46,6 +46,7 @@ private struct SmallInfoEntry: TimelineEntry {
     let event: HelloEventReading
     let configuration: SmallInfoConfiguration
 }
+#if !GRIMOIRE_HOST
 private struct SmallInfoProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> SmallInfoEntry {
         SmallInfoEntry(date: .now, reading: .empty, event: .preview, configuration: SmallInfoConfiguration())
@@ -72,9 +73,11 @@ private struct SmallInfoProvider: AppIntentTimelineProvider {
                                   event: event, configuration: configuration)], policy: .after(refresh))
     }
 }
+#endif
+
 private enum InfoTypography {
     static let fontAvailable: Bool = {
-        guard let url = Bundle.main.url(forResource: "VolteRounded-Bold", withExtension: "ttf") else { return false }
+        guard let url = WidgetArtwork.bundle.url(forResource: "VolteRounded-Bold", withExtension: "ttf") else { return false }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         return UIFont(name: "VolteRounded-Bold", size: 12) != nil
     }()
@@ -106,7 +109,7 @@ private struct SmallInfoView: View {
         return "\(GlassCondition.description(entry.reading.code)), con \(WeatherReading.degrees(entry.reading.current))C"
     }
     @ViewBuilder private func image(_ name: String) -> some View {
-        if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+        if let url = WidgetArtwork.bundle.url(forResource: name, withExtension: "png"),
            let img = UIImage(contentsOfFile: url.path) {
             Image(uiImage: img).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
         } else {
@@ -213,12 +216,13 @@ private struct SmallInfoView: View {
         .containerBackground(for: .widget) { Color.clear }
     }
 }
+#if !GRIMOIRE_HOST
 private struct SmallInfoColorWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoColor", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .color)
         }
-        .configurationDisplayName("Hello · Colorida original")
+        .configurationDisplayName("Hello")
         .description("Hora, fecha, próximo evento y clima; saludo configurable.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -231,7 +235,7 @@ private struct SmallInfoGlassWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoGlass", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .liquid)
         }
-        .configurationDisplayName("Hello · Liquid Glass")
+        .configurationDisplayName("Hello Glass")
         .description("Hora, fecha, próximo evento y clima; saludo configurable.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -244,7 +248,7 @@ private struct SmallInfoCrystalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoCrystal", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .crystal)
         }
-        .configurationDisplayName("Hello · Crystal")
+        .configurationDisplayName("Hello Crystal")
         .description("Hora, fecha, próximo evento y clima; saludo configurable.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -257,7 +261,7 @@ private struct SmallInfoPastelWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoPastel", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .pastel)
         }
-        .configurationDisplayName("Hello · Colorida nueva")
+        .configurationDisplayName("Hello Pastel")
         .description("Nueva paleta basada en la referencia de iconos.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -272,3 +276,16 @@ struct SmallInfoBundle: WidgetBundle {
         SmallInfoCrystalWidget()
     }
 }
+
+#endif
+
+#if GRIMOIRE_HOST
+@MainActor enum HelloWidgetPreview {
+    static func render(_ kind: WidgetPreviewKind) -> some View {
+        let config = SmallInfoConfiguration()
+        return SmallInfoView(entry: SmallInfoEntry(date: WidgetPreviewSample.now,
+            reading: WidgetPreviewSample.weather, event: .preview, configuration: config),
+            finish: kind == .helloPastel ? .pastel : kind == .helloGlass ? .liquid : kind == .helloCrystal ? .crystal : .color)
+    }
+}
+#endif

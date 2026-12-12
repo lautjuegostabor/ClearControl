@@ -53,3 +53,14 @@ for c in controls:
             src=pathlib.Path(tmp)/'ui.svg';src.write_text(''.join(chunks))
             subprocess.run(['swiftdraw',str(src),'--format','png','--size','96x96','--output',str(app/f'ui-{spec["asset"]}-{mode}.png')],check=True)
 (app/'ui-icons-audit.json').write_text(json.dumps({'icons8':results,'missing':missing},indent=2))
+
+
+# Dedicated widget-collection glyph: custom two-layer Plumpy-like silhouette.
+# Unlike the old generic four-square icon, it includes one medium and two
+# small cards. Generate locally and avoid a remote icon dependency.
+for mode in ("black", "white"):
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect x="10" y="12" width="76" height="30" rx="8" fill="#202020" opacity=".52"/><rect x="10" y="49" width="34" height="35" rx="8" fill="#202020"/><rect x="51" y="49" width="35" height="35" rx="8" fill="#202020" opacity=".52"/><rect x="20" y="21" width="34" height="4" rx="2" fill="#202020"/><rect x="20" y="29" width="21" height="4" rx="2" fill="#202020"/></svg>'
+    with tempfile.TemporaryDirectory() as tmp:
+        src=pathlib.Path(tmp)/"widget.svg"
+        src.write_text(svg)
+        subprocess.run(["swiftdraw",str(src),"--format","png","--size","96x96","--output",str(app/f"ui-widget_catalog-{mode}.png")],check=True)

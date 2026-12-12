@@ -77,7 +77,7 @@ enum SmallDesign: String, AppEnum {
     case glass, clear, animated, album
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Diseño"
     static var caseDisplayRepresentations: [SmallDesign: DisplayRepresentation] = [
-        .glass: "Glass Small 7", .clear: "Clear Small", .animated: "Clear Small 21", .album: "Álbum"
+        .glass: "Pronóstico", .clear: "Fecha y clima", .animated: "Actividad", .album: "Álbum"
     ]
 }
 
@@ -167,6 +167,7 @@ private struct Entry: TimelineEntry {
     var appearance: WidgetAppearance { forceNativeClear ? .clear : (appearanceRecord?.selection ?? .system) }
 }
 
+#if !GRIMOIRE_HOST
 private struct Provider: AppIntentTimelineProvider {
     private func entry(at now: Date, configuration: ClearConfiguration, family: WidgetFamily, cache: ForecastCache?, battery: Int? = nil) -> Entry {
         let page = Store.page
@@ -271,6 +272,8 @@ private struct Provider: AppIntentTimelineProvider {
     }
 }
 
+#endif
+
 private let spanish = Locale(identifier: "es_AR")
 
 // Artwork dimensions and positions are based on the original 1480 × 708 PNGs.
@@ -280,7 +283,7 @@ struct OriginalImage: View {
     let name: String
     var alpha: Double = 1
     private var rendered: Image {
-        guard alpha < 1, let image = UIImage(named: name) else { return Image(name) }
+        guard alpha < 1, let image = UIImage(named: name, in: WidgetArtwork.bundle, compatibleWith: nil) else { return Image(name, bundle: WidgetArtwork.bundle) }
         let format = UIGraphicsImageRendererFormat()
         format.opaque = false
         format.scale = image.scale
@@ -570,9 +573,11 @@ private struct NavigationRail: View {
 
 // A single registered kind exposes both sizes, with independent rendering.
 private struct FamilyRoot: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var systemFamily
     let entry: Entry
     var surface: WidgetSurface = .original
+    var previewFamily: WidgetFamily? = nil
+    private var family: WidgetFamily { previewFamily ?? systemFamily }
     var body: some View {
         content.background {
             if surface != .original && family == .systemSmall {
@@ -614,13 +619,14 @@ private struct FamilyRoot: View {
 }
 
 // Each catalog entry has one size. Rendering and configuration stay shared.
+#if !GRIMOIRE_HOST
 struct GrimoireWidget: Widget {
     init() { GWInstallGlassDescriptorHook() }
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GrimoireWidget", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: entry)
         }
-        .configurationDisplayName("Small · Grimoire")
+        .configurationDisplayName("Clásico")
         .description("Cuatro diseños pequeños configurables, incluido Álbum.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -633,7 +639,7 @@ private struct GrimoireMediumWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: entry)
         }
-        .configurationDisplayName("Medium · Grimoire")
+        .configurationDisplayName("Panorama")
         .description("Medium original con apariencia global configurable.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
@@ -709,7 +715,7 @@ private struct DedicatedAlbumWidget: Widget {
                     outerOpacity: entry.configuration.albumOuterOpacity.fraction,
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction)
         }
-        .configurationDisplayName("Small · Álbum transparente")
+        .configurationDisplayName("Álbum")
         .description("Fotos, reloj y clima. Fondo transparente solicitado de forma independiente.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -781,7 +787,7 @@ private struct AlbumGlassWidget: Widget {
                     outerOpacity: 0,
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction)
         }
-        .configurationDisplayName("Small · Álbum Liquid Glass")
+        .configurationDisplayName("Álbum Glass")
         .description("Fotos, reloj y clima. Material de fondo nativo de iOS, sin marco exterior dibujado.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -801,7 +807,7 @@ private struct AlbumGlassOvalWidget: Widget {
                     innerOpacity: entry.configuration.albumInnerOpacity.fraction,
                     clockOval: true)
         }
-        .configurationDisplayName("Small · Álbum Liquid Glass · Óvalo")
+        .configurationDisplayName("Álbum Glass Oval")
         .description("Fotos, reloj en cápsula interior y clima. Material de fondo nativo de iOS.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -816,7 +822,7 @@ private struct NativeGrimoireWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetNative", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry))
         }
-        .configurationDisplayName("Small · Transparente")
+        .configurationDisplayName("Clásico Transparente")
         .description("Cuatro diseños pequeños con transparencia nativa fija.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -829,7 +835,7 @@ private struct NativeGrimoireMediumWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetNativeMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry))
         }
-        .configurationDisplayName("Medium · Transparente")
+        .configurationDisplayName("Panorama Transparente")
         .description("Medium original con transparencia nativa fija.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
@@ -838,10 +844,12 @@ private struct NativeGrimoireMediumWidget: Widget {
 }
 
 // Full-bleed pearl RGBA surface replaces the old frame for Crystal only.
+#endif
+
 private struct CrystalSurface: View {
     let alpha: Double
     var body: some View {
-        if let url = Bundle.main.url(forResource: "CrystalMediumSurface", withExtension: "png"),
+        if let url = WidgetArtwork.bundle.url(forResource: "CrystalMediumSurface", withExtension: "png"),
            let image = UIImage(contentsOfFile: url.path) {
             Image(uiImage: image)
                 .resizable()
@@ -854,12 +862,13 @@ private struct CrystalSurface: View {
 }
 
 // Medium original only; no effect on existing widget kinds or appearance preferences.
+#if !GRIMOIRE_HOST
 private struct CrystalMediumWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GrimoireWidgetCrystalMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             ClearView(entry: crystalEntry(entry), crystal: true)
         }
-        .configurationDisplayName("Medium · Crystal")
+        .configurationDisplayName("Panorama Crystal")
         .description("Medium original con superficie perlada translúcida y reflejos suaves.")
         .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
@@ -902,7 +911,7 @@ private struct CrystalSmallWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetCrystalSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry), surface: .crystal)
         }
-        .configurationDisplayName("Small · Crystal")
+        .configurationDisplayName("Clásico Crystal")
         .description("Cuatro diseños pequeños configurables con la superficie seleccionada.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -915,7 +924,7 @@ private struct AlbumCrystalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystal", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: false)
         }
-        .configurationDisplayName("Small · Álbum Crystal")
+        .configurationDisplayName("Álbum Crystal")
         .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -928,7 +937,7 @@ private struct AlbumCrystalOvalWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystalOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: true)
         }
-        .configurationDisplayName("Small · Álbum Crystal · Óvalo")
+        .configurationDisplayName("Álbum Crystal Oval")
         .description("Fotos, reloj y clima; acciones y opacidad de foto conservadas.")
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
@@ -971,3 +980,36 @@ struct GrimoireWidgetsBundle: WidgetBundle {
         MediumWidgetsBundle().body
     }
 }
+
+#endif
+
+#if GRIMOIRE_HOST
+/// Uses the production widget views and bundled artwork, never its provider,
+/// permissions, network, persistent navigation, or live photo library.
+@MainActor enum ClassicWidgetPreview {
+    @ViewBuilder static func render(_ kind: WidgetPreviewKind) -> some View {
+        let sample = WidgetPreviewSample.now
+        let config = ClearConfiguration()
+        let original = Entry(date: sample, page: .home, weather: WidgetPreviewSample.weather,
+                             glass: WidgetPreviewSample.forecast, configuration: config)
+        switch kind {
+        case .classic, .classicClear, .classicCrystal:
+            FamilyRoot(entry: original, surface: kind == .classicCrystal ? .crystal : .original, previewFamily: .systemSmall)
+        case .panorama, .panoramaClear, .panoramaCrystal:
+            if kind == .panoramaCrystal { ClearView(entry: original, crystal: true) }
+            else { FamilyRoot(entry: original, previewFamily: .systemMedium) }
+        case .album, .albumGlass, .albumGlassOval, .albumCrystal, .albumCrystalOval:
+            AlbumSmallView(photo: WidgetPreviewSample.photo, albumSelected: true,
+                weather: WidgetPreviewSample.weather,
+                appearance: kind == .albumGlass || kind == .albumGlassOval ? .liquidGlass : .clear,
+                shortcut: nil, clockShortcut: nil, weatherShortcut: nil,
+                outerOpacity: kind == .album ? 0.9 : 0, innerOpacity: 1,
+                clockOval: kind == .albumGlassOval || kind == .albumCrystalOval)
+                .background {
+                    if kind == .albumCrystal || kind == .albumCrystalOval { WidgetSurfaceLayer(surface: .crystal) }
+                }
+        default: Color.clear
+        }
+    }
+}
+#endif

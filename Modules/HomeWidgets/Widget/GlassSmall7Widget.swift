@@ -70,7 +70,7 @@ struct GlassSmallView: View {
                 let y = [274.0, 534.0, 800.0, 1064.0, 1328.0][i] * s
                 Group {
                     if let asset = hour?.asset {
-                        Image(asset).resizable()
+                        Image(asset, bundle: WidgetArtwork.bundle).resizable()
                             .widgetAccentedRenderingMode(.fullColor)
                             .scaledToFit()
                     } else {

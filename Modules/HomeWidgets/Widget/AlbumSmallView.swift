@@ -71,7 +71,7 @@ private final class AlbumImageRequest: @unchecked Sendable {
 
 private enum AlbumTypography {
     static let registered: Void = {
-        if let url = Bundle.main.url(forResource: "Dosis-Bold", withExtension: "ttf") {
+        if let url = WidgetArtwork.bundle.url(forResource: "Dosis-Bold", withExtension: "ttf") {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
     }()
@@ -348,7 +348,7 @@ struct AlbumSmallView: View {
     }
     @ViewBuilder private var weatherIcon: some View {
         if let name = AlbumWeatherGlyph.asset(condition: weather.appleCondition, code: weather.code, day: weather.isDay),
-           let url = Bundle.main.url(forResource: "AlbumWeather-" + name, withExtension: "png"),
+           let url = WidgetArtwork.bundle.url(forResource: "AlbumWeather-" + name, withExtension: "png"),
            let image = UIImage(contentsOfFile: url.path) {
             Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
         } else {

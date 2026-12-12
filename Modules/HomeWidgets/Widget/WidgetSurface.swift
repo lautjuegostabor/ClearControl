@@ -20,7 +20,7 @@ struct WidgetSurfaceLayer: View {
                 Color.clear
             case .crystal:
                 let name = wide ? "CrystalSharedMedium" : "CrystalSharedSmall"
-                if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+                if let url = WidgetArtwork.bundle.url(forResource: name, withExtension: "png"),
                    let image = UIImage(contentsOfFile: url.path) {
                     Image(uiImage: image)
                         .resizable()

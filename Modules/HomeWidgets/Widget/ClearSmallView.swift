@@ -73,7 +73,7 @@ struct ClearSmallView: View {
                 .frame(width: 800 * s, height: 260 * s, alignment: .leading)
                 .position(x: 600 * s, y: 1264 * s)
             if let asset = ClearCondition.asset(reading.code, day: reading.isDay) {
-                Image(asset).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+                Image(asset, bundle: WidgetArtwork.bundle).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
                     .frame(width: 400 * s, height: 400 * s)
                     .position(x: 1200 * s, y: 1164 * s)
                     .accessibilityHidden(true)

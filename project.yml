@@ -29,6 +29,20 @@ targets:
       - path: Modules/HomeWidgets/Widget/AlbumConfiguration.swift
       - path: Modules/HomeWidgets/Widget/SmallInfoBatteryPolicy.swift
       - path: Modules/HomeWidgets/Widget/HelloEventPolicy.swift
+      - path: Modules/HomeWidgets/Widget/WidgetArtwork.swift
+      - path: Modules/HomeWidgets/Widget/GrimoireWidget.swift
+      - path: Modules/HomeWidgets/Widget/Medium04Widget.swift
+      - path: Modules/HomeWidgets/Widget/Medium04Geometry.swift
+      - path: Modules/HomeWidgets/Widget/SmallInfoWidget.swift
+      - path: Modules/HomeWidgets/Widget/GlassSmall7Widget.swift
+      - path: Modules/HomeWidgets/Widget/GlassSmallForecast.swift
+      - path: Modules/HomeWidgets/Widget/ClearSmallView.swift
+      - path: Modules/HomeWidgets/Widget/ClearSmall21View.swift
+      - path: Modules/HomeWidgets/Widget/Small21BandGeometry.swift
+      - path: Modules/HomeWidgets/Widget/AlbumSmallView.swift
+      - path: Modules/HomeWidgets/Widget/AlbumWeatherGlyph.swift
+      - path: Modules/HomeWidgets/Widget/AlbumSchedule.swift
+      - path: Modules/HomeWidgets/Widget/WidgetSurface.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.grimoire.app

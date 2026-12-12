@@ -127,7 +127,7 @@ def assemble(candidate, grimoire, widgets, output):
         icons = {"ui-"+item["off"]["asset"]+"-"+mode+".png"
                  for item in controls for mode in ("black","white")}
         icons |= {"ui-"+name+"-black.png" for name in (
-            "paintpalette","slider_horizontal_3","square_grid_2x2","signature",
+            "paintpalette","slider_horizontal_3","square_grid_2x2","widget_catalog","signature",
             "questionmark_circle","arrow_clockwise","arrow_clockwise_circle",
             "stethoscope","gear","checkmark_circle","chevron_right","doc_text",
             "doc_on_doc","checkmark","bell_slash","person_badge_key","arrow_up_right",
