@@ -1,5 +1,5 @@
 //! Local-only, explicitly initiated setup. No credential logging, certificate changes or unattended login.
-use std::{ffi::{CStr,CString,c_char},path::Path,sync::{Mutex,atomic::{AtomicBool,Ordering}},time::Duration};
+use std::{ffi::{CStr,CString,c_char},path::Path,sync::{Arc,Mutex,atomic::{AtomicBool,AtomicUsize,Ordering}},time::Duration};
 use serde_json::{Value,json};
 use rand::Rng;
 use crate::{apple::{gsa,anisette},device::session::Session,pairing::{host,record::{HostIdentity,PairingRecord}},state};
@@ -22,14 +22,15 @@ fn start(dir:String,operation:Operation)->bool {
     if !Path::new(&dir).is_absolute() || BUSY.swap(true,Ordering::SeqCst){return false;}
     CANCEL.store(false,Ordering::SeqCst);if let Ok(mut a)=ANSWER.lock(){*a=None;}
     update(json!({"phase":"starting"}));
-    let launched=std::thread::Builder::new().name("clearsetup".into()).spawn(move ||{
+    let timeout=if matches!(&operation,Operation::Auth{..}){360}else{150};
+    let launched=std::thread::Builder::new().name("grimoire-setup".into()).spawn(move ||{
         let _guard=Guard;
         let result=std::panic::catch_unwind(||{
             let _lock=crate::LOCK.try_lock().map_err(|_|"engine_busy")?;
             std::env::set_var("BARISTORE_HOME",dir);
             let rt=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|_|"engine_unavailable")?;
             let r=rt.block_on(async {tokio::select! {
-                result=tokio::time::timeout(Duration::from_secs(150),run(operation))=>result.unwrap_or(Err("timeout")),
+                result=tokio::time::timeout(Duration::from_secs(timeout),run(operation))=>result.unwrap_or(Err("timeout")),
                 _=wait_cancel()=>Err("cancelled")
             }});
             rt.shutdown_timeout(Duration::from_secs(2));r
@@ -69,16 +70,32 @@ async fn run(op:Operation)->Result<&'static str,&'static str>{
         Operation::Auth{email,password,server}=>{
             if !anisette::SERVERS.contains(&server.as_str()){return Err("server_not_allowed");}
             update(json!({"phase":"authenticating"}));
-            let used=std::sync::atomic::AtomicBool::new(false);
-            let ask=move |kind:gsa::CodeKind,_:Option<String>| -> std::pin::Pin<Box<dyn std::future::Future<Output=Option<String>>+Send>> {
-                if used.swap(true,Ordering::SeqCst){return Box::pin(async{None});}
+            // At most two independent challenges plus one explicit correction
+            // of a rejected code. No automatic sign-in, SMS or server rotation.
+            let prompts=AtomicUsize::new(0);
+            let corrected=AtomicBool::new(false);
+            let limited=Arc::new(AtomicBool::new(false));
+            let limit_flag=limited.clone();
+            let ask=move |kind:gsa::CodeKind,hint:Option<String>| -> std::pin::Pin<Box<dyn std::future::Future<Output=Option<String>>+Send>> {
+                let retry=hint.is_some();
+                let challenge=prompts.fetch_add(1,Ordering::SeqCst)+1;
+                if challenge>3 || (retry && corrected.swap(true,Ordering::SeqCst)){
+                    limit_flag.store(true,Ordering::SeqCst);
+                    return Box::pin(async{None});
+                }
                 Box::pin(async move{
-                    update(json!({"phase":"twoFactor","kind":if kind==gsa::CodeKind::Sms{"sms"}else{"trustedDevice"}}));
-                    loop{if cancelled(){return None;}let answer=ANSWER.lock().ok().and_then(|mut x|x.take());if let Some(code)=answer{update(json!({"phase":"authenticating"}));return Some(code);}tokio::time::sleep(Duration::from_millis(150)).await;}
+                    update(json!({"phase":"twoFactor","kind":if kind==gsa::CodeKind::Sms{"sms"}else{"trustedDevice"},"challenge":challenge,"rejected":retry}));
+                    loop {
+                        if cancelled(){return None;}
+                        let answer=ANSWER.lock().ok().and_then(|mut x|x.take());
+                        if let Some(code)=answer{return Some(code);}
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                    }
                 })
             };
-            // Only the explicitly selected route; no fallback across servers or claims.
-            gsa::grimoire_signing_login_once(&email,&password,&server,&ask).await.map_err(|_|"authentication_stopped")?;
+            let result=gsa::grimoire_signing_login_once(&email,&password,&server,&ask).await;
+            if limited.load(Ordering::SeqCst){return Err("authentication_verification_limit");}
+            result?;
             Ok("authenticated")
         }
     }
@@ -93,7 +110,12 @@ async fn run(op:Operation)->Result<&'static str,&'static str>{
 #[no_mangle]pub extern "C" fn grimoire_signing_setup_poll()->*mut c_char {response(STATE.lock().ok().and_then(|x|x.clone()).unwrap_or(json!({"phase":"idle"})))}
 #[no_mangle]pub unsafe extern "C" fn grimoire_signing_setup_code(code:*const c_char)->bool {
     let Some(code)=string(code,6) else{return false;};if code.len()!=6 || !code.bytes().all(|b|b.is_ascii_digit()){return false;}
-    if STATE.lock().ok().and_then(|x|x.as_ref().and_then(|v|v.get("phase")).and_then(Value::as_str).map(str::to_owned)).as_deref()!=Some("twoFactor"){return false;}
-    if let Ok(mut a)=ANSWER.lock(){if a.is_none(){*a=Some(code);return true;}}false
+    let Ok(mut state)=STATE.lock() else{return false;};
+    if state.as_ref().and_then(|v|v.get("phase")).and_then(Value::as_str)!=Some("twoFactor"){return false;}
+    if let Ok(mut a)=ANSWER.lock(){if a.is_none(){
+        *a=Some(code);
+        *state=Some(json!({"phase":"authenticating"}));
+        return true;
+    }}false
 }
 #[no_mangle]pub extern "C" fn grimoire_signing_setup_cancel(){CANCEL.store(true,Ordering::SeqCst);}

@@ -57,23 +57,21 @@ private final class PermissionBluetoothObserver: NSObject, CBCentralManagerDeleg
                 LabeledContent(name, value: rows.indices.contains(index) ? rows[index] : "Consultando…")
             }
             LabeledContent("Red local", value: "Al configurar firma")
-            Text("Concedé únicamente los permisos que quieras utilizar. El acceso a red local se solicita durante el emparejamiento real; iOS no permite consultar su autorización directamente.")
+            Text("La red local se solicita al configurar la firma.")
                 .font(.caption).foregroundStyle(.secondary)
             Button {
                 Task { await requestAll() }
             } label: {
-                PlumpyLabel(busy ? "Configurando…" : "Configurar permisos", icon: "checkmark.circle")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.borderedProminent).disabled(busy)
+                GrimoireActionLabel(title: busy ? "Configurando…" : "Configurar permisos", icon: "checkmark.circle", busy: busy)
+            }.buttonStyle(.plain).disabled(busy).opacity(busy ? 0.65 : 1)
             Button {
                 guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                 UIApplication.shared.open(url) { ok in
                     if !ok { Task { @MainActor in message = "No se pudieron abrir Ajustes." } }
                 }
             } label: {
-                PlumpyLabel("Abrir Ajustes de Grimoire", icon: "gear")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.bordered).disabled(busy)
+                GrimoireActionLabel(title: "Abrir Ajustes de Grimoire", icon: "gear", prominent: false)
+            }.buttonStyle(.plain).disabled(busy)
             if !message.isEmpty { Text(message).font(.caption).foregroundStyle(.secondary) }
             Text("Para los controles, activá Centro de notificaciones y desactivá tiras, sonidos y pantalla bloqueada. Elegí acceso completo a Fotos y Calendario si usás álbumes o Hello.")
                 .font(.footnote)

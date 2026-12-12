@@ -72,3 +72,30 @@ struct GrimoireToggleStyle: ToggleStyle {
             .accessibilityValue(configuration.isOn ? "Activado" : "Desactivado")
     }
 }
+
+
+/// Same explicit foreground/background contrast as the main Grimoire actions.
+/// Never inherit a white foreground over a white prominent system button.
+struct GrimoireActionLabel: View {
+    @Environment(\.colorScheme) private var scheme
+    let title: String
+    let icon: String
+    var prominent = true
+    var busy = false
+    var body: some View {
+        let darkSurface = prominent ? scheme == .light : scheme == .dark
+        let background = prominent
+            ? (darkSurface ? Color(white: 0.10) : Color(white: 0.94))
+            : (darkSurface ? Color(white: 0.23) : Color(white: 0.91))
+        HStack(spacing: 9) {
+            if busy { ProgressView().controlSize(.small).tint(darkSurface ? .white : .black) }
+            else { PlumpyIcon(icon, lightInk: darkSurface) }
+            Text(title).fontWeight(.medium)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(darkSurface ? Color.white : Color(white: 0.08))
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .background(background, in: RoundedRectangle(cornerRadius: 12))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+    }
+}

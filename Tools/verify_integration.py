@@ -33,6 +33,12 @@ def check_source():
     assert "GlobalStateStore.run(" not in read("App/GrimoireDiagnosticView.swift")
     assert "renovar_firma" in registry
     assert "GrimoirePermissionsPanel()" in read("App/GrimoireApp.swift")
+    assert "GrimoireActionLabel(" in read("App/GrimoirePermissionsPanel.swift")
+    assert ".borderedProminent" not in read("App/GrimoirePermissionsPanel.swift")
+    assert "for _ in 0..2" in read("Signing/login_once.rs")
+    assert "challenge>3" in read("Signing/setup.rs")
+    assert "authentication_stopped" not in read("Signing/setup.rs")
+    assert "Emparejamiento conservado" in read("App/GrimoireSigningSetup.swift")
     assert "requestAuthorization" not in read("Modules/HomeWidgets/App/GrimoireWidgetsPage.swift")
     assert "ShortcutBridge.receiptReport()" in read("App/GrimoireDiagnosticView.swift")
     assert "BRAND_SHA256" in read("Tools/package_grimoire.py")
