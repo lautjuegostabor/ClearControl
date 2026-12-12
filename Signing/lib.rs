@@ -181,7 +181,18 @@ async fn renew(input: Input) -> Result<u64,String> {
     let team_id=team(&old[0]).ok_or("profile_invalid")?.to_string();
     if !old.iter().all(|p|team(p)==Some(team_id.as_str())) {return Err("profile_identity_mismatch".into());}
     let record=std::fs::read(state::path("pairing.plist")).ok().and_then(|x|PairingRecord::from_bytes(&x)).ok_or("pairing_missing")?;
-    let session=Session::open(&record).await.map_err(|_|"vpn_or_pairing_unavailable")?;
+    // The VPN may still be connecting when the notification automation invokes
+    // the host. Retry only the authenticated local connection, before portal
+    // access or any installation. A generic VPN interface is not evidence.
+    let mut connected=None;
+    for attempt in 0..3 {
+        match tokio::time::timeout(Duration::from_secs(8),Session::open(&record)).await {
+            Ok(Ok(session))=>{connected=Some(session);break;},
+            _ if attempt<2=>tokio::time::sleep(Duration::from_secs(1)).await,
+            _=>break,
+        }
+    }
+    let session=connected.ok_or("vpn_or_pairing_unavailable")?;
     if !old.iter().all(|p|device_allowed(p,&session.udid)) {return Err("device_mismatch".into());}
     // gsa::resume uses the imported session; it never initiates a password login.
     let (gs,account)=gsa::resume().await.map_err(|e| match e.as_str() {

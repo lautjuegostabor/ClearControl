@@ -638,5 +638,22 @@
       ]
     },
     "symbol_scale_target": 0.81
+  },
+  {
+    "id": "renovar_firma",
+    "name": "Renovar firma",
+    "type": "button",
+    "action": "Conectar VPN de desarrollo y renovar perfiles de Grimoire",
+    "on": null,
+    "off": {
+      "asset": "cc_renew_signing_button",
+      "file": "Artwork/cc_renew_signing_button.svg",
+      "source": "Grimoire · escudo original de dos capas",
+      "colors": [
+        "#666666",
+        "#FFFFFF"
+      ]
+    },
+    "symbol_scale_target": 0.81
   }
 ]

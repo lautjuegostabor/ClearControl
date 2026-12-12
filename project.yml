@@ -40,7 +40,7 @@ targets:
         TARGETED_DEVICE_FAMILY: '1'
         COMPRESS_PNG_FILES: 'NO'
         STRIP_PNG_TEXT: 'NO'
-        OTHER_LDFLAGS: ['$(inherited)', '$(PROJECT_DIR)/Signing/Native/libgrimoire.signing.a', '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreFoundation', '-liconv', '-lresolv', '-lz', '-lc++']
+        OTHER_LDFLAGS: ['$(inherited)', '$(PROJECT_DIR)/Signing/Native/libgrimoire_signing.a', '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreFoundation', '-liconv', '-lresolv', '-lz', '-lc++']
     info:
       path: App/Info.plist
       properties:

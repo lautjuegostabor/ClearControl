@@ -34,7 +34,7 @@ print('Theme isolation checks passed.')
 import json
 c={x['id']:x for x in json.loads(pathlib.Path('controls.json').read_text())}
 t=json.loads(pathlib.Path('theme-assets.json').read_text())['overrides']
-assert len(c)==28 and c['datos_router']['name']==c['datos_alt']['name']==c['datos']['name']
+assert len(c)==29 and c['datos_router']['name']==c['datos_alt']['name']==c['datos']['name']
 assert c['wifi_alt']['name']==c['wifi']['name'] and c['chatgpt_taco']['name']==c['chatgpt']['name']
 assert 'cc_linterna_on' not in t and 'cc_linterna_off' not in t
 assert 'icons8-group-96.png' in t['cc_airdrop_on']['source']
@@ -57,3 +57,7 @@ assert 'case coloridoSmallGreen' in a
 assert 'raw == "favoritesBlue" ? .favoritesGreen' in a
 assert 'Image("cc_wifi_on_favorites_green")' in w
 assert 'preview-colorido-small-green' in a and 'preview-favorites-blue' not in a
+
+assert c['renovar_firma']['off']['asset']=='cc_renew_signing_button'
+assert 'RenewSigningControl()' in w
+assert 'token: "renovar_firma"' in pathlib.Path('Shared/ControlCatalog.swift').read_text()

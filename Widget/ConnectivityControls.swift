@@ -160,7 +160,7 @@ private struct NativeButton {
         return StaticControlConfiguration(kind: spec.kind, provider: AppearanceValueProvider()) { appearance in
             ControlWidgetButton(action: ConnectivityIntent(setting: spec.token)) {
                 Label {
-                    Text(id == "brillo_min" ? "Ejecutar" : "Abrir")
+                    Text(id == "renovar_firma" ? "Renovar" : (id == "brillo_min" ? "Ejecutar" : "Abrir"))
                 } icon: {
                     if id == "chatgpt" && !appearance.isFavorites {
                         // The coffee glyph has two separate solid paths (cup and lid/face).
@@ -176,7 +176,7 @@ private struct NativeButton {
                 }
             }
         }.displayName(LocalizedStringResource(stringLiteral: spec.name))
-        .description("Ejecuta la acción asociada en Atajos.")
+        .description(LocalizedStringResource(stringLiteral: id == "renovar_firma" ? "Activa la VPN de desarrollo mediante tu automatización y solicita renovar los tres perfiles de Grimoire." : "Ejecuta la acción asociada en Atajos."))
     }
 }
 
@@ -278,6 +278,9 @@ struct RegisteredControl27: ControlWidget {
 struct RegisteredControl28: ControlWidget {
     var body: some ControlWidgetConfiguration { NativeToggle(id: "datos_router").body }
 }
+struct RenewSigningControl: ControlWidget {
+    var body: some ControlWidgetConfiguration { NativeButton(id: "renovar_firma").body }
+}
 struct SystemControlsA: WidgetBundle {
     var body: some Widget {
         RegisteredControl1()
@@ -317,6 +320,7 @@ struct SystemControlsC: WidgetBundle {
         RegisteredControl26()
         RegisteredControl27()
         RegisteredControl28()
+        RenewSigningControl()
     }
 }
 

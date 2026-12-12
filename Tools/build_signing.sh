@@ -27,5 +27,5 @@ export SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
 export IPHONEOS_DEPLOYMENT_TARGET=27.0
 cd "$UP"
 cargo build --locked --release --lib --target aarch64-apple-ios
-cp target/aarch64-apple-ios/release/libgrimoire.signing.a "$ROOT/Signing/Native/libgrimoire.signing.a"
-test -s "$ROOT/Signing/Native/libgrimoire.signing.a"
+cp target/aarch64-apple-ios/release/libgrimoire_signing.a "$ROOT/Signing/Native/libgrimoire_signing.a"
+test -s "$ROOT/Signing/Native/libgrimoire_signing.a"

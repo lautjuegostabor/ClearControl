@@ -234,7 +234,7 @@ struct SetupView: View {
         [("Conectividad", ["avion","airdrop","wifi","wifi_alt","datos","datos_alt","datos_router","bluetooth","hotspot","vpn"]),
          ("Pantalla", ["rotacion","nocturna","punto_blanco","oscuro"]),
          ("Sistema", ["ahorro","linterna","silencio","no_molestar"]),
-         ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","chatgpt_taco","reloj","brillo_min","refresh_stark","refresh_fantasy"])]
+         ("Acciones rápidas", ["lector_qr","qr","chatgpt","chatgpt_r2","chatgpt_taco","reloj","brillo_min","refresh_stark","refresh_fantasy","renovar_firma"])]
     }
 
     private var controlsPage: some View {
@@ -307,6 +307,8 @@ struct SetupView: View {
                     }
                     if spec.id.hasPrefix("refresh_") {
                         Text("No requiere otro atajo. Consulta las fuentes disponibles y conserva los estados sin verificar.").font(.caption).foregroundStyle(.secondary)
+                    } else if spec.id == "renovar_firma" {
+                        Text("En Atajos: conectá LocalDevVPN por nombre, esperá a que esté disponible, ejecutá Renovar perfiles de Grimoire y finalizá la solicitud con su identificador. No se desconecta una VPN cuyo estado previo no pueda comprobarse.").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text(spec.usesLegacyAlternation ? "Conservá la acción de alternar de tu automatización actual." : "Conservá los códigos y acciones existentes. Los sufijos _on y _off requieren activar o desactivar explícitamente.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -327,6 +329,7 @@ struct SetupView: View {
         case "brillo_min": return "Establece el brillo al 0 %."
         case "chatgpt", "chatgpt_r2", "chatgpt_taco": return "Abre ChatGPT mediante la misma automatización existente."
         case "reloj": return "Abre la app Reloj. En tu automatización, añadí el código reloj y la acción Abrir app → Reloj."
+        case "renovar_firma": return "En tu automatización de Grimoire, para el código renovar_firma, conectá explícitamente la VPN de desarrollo (no la VPN de uso general) y ejecutá Renovar perfiles de Grimoire. La acción solo confirma éxito después de releer los tres perfiles."
         case "refresh_stark", "refresh_fantasy": return "Consulta los estados disponibles sin cambiar ajustes; actualiza los controles y conserva los desconocidos."
         default: return "Cambia " + spec.name + " mediante Atajos."
         }

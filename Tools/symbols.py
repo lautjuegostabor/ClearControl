@@ -5,9 +5,9 @@ assets.mkdir(exist_ok=True)
 info={'author':'xcode','version':1}
 (assets/'Contents.json').write_text(json.dumps({'info':info}))
 controls=json.loads((root/'controls.json').read_text())
-assert len(controls)==28 and len({x['id'] for x in controls})==28
+assert len(controls)==29 and len({x['id'] for x in controls})==29
 expected={s['asset']:s for c in controls for s in [c.get('on'),c.get('off'),c.get('charging')] if s}
-assert len(expected)==48
+assert len(expected)==49
 import tempfile
 ET.register_namespace('', 'http://www.w3.org/2000/svg')
 
@@ -157,6 +157,6 @@ for name,spec in expected.items():
 for spec in list(theme['overrides'].values()) + theme['additional']:
     make_anchored(spec['asset'],spec,SCALE)
 required = set(expected) | {n+'_small' for n in expected} | {s['asset'] for s in list(theme['overrides'].values()) + theme['additional']}
-assert len(required)==117
+assert len(required)==119
 assert all((assets/(n+'.symbolset')/'Contents.json').exists() for n in required)
 print(f'Validated {len(required)} symbols at unified visible scale {SCALE:.3f}%')
