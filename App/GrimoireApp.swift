@@ -10,8 +10,8 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     static let shared = AppearanceNotificationDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
-        if request.identifier.hasPrefix("grimoire.signing.result.") && request.content.title == "Grimoire · Firma" {
-            return [.list, .banner]
+        if request.identifier == RenewalResultNotification.identifier && request.content.title == RenewalResultNotification.title {
+            return [.list]
         }
         if request.identifier == "grimoire.signing.warning48" || request.identifier == "grimoire.signing.warning24" {
             return [.list, .banner, .sound]
