@@ -49,6 +49,7 @@ private enum Store {
     }
 }
 
+#if !GRIMOIRE_HOST
 struct SelectPage: AppIntent {
     static var title: LocalizedStringResource = "Cambiar pantalla"
     static var openAppWhenRun = false
@@ -61,8 +62,10 @@ struct SelectPage: AppIntent {
         return .result()
     }
 }
+#endif
 
 // Consume taps on the informational home panel without launching the host.
+#if !GRIMOIRE_HOST
 struct StayOnWidget: AppIntent {
     static var title: LocalizedStringResource = "Permanecer en Grimoire"
     static var openAppWhenRun = false
@@ -72,6 +75,7 @@ struct StayOnWidget: AppIntent {
         return .result()
     }
 }
+#endif
 
 enum SmallDesign: String, AppEnum {
     case glass, clear, animated, album
@@ -81,6 +85,30 @@ enum SmallDesign: String, AppEnum {
     ]
 }
 
+#if GRIMOIRE_HOST
+// Preview-only values: not registered as App Intents.
+struct ClearConfiguration {
+    var home: SystemShortcut? = nil
+    var mediumBackgroundOpacity: AlbumOpacity = .full
+    var mediumImageOpacity: AlbumOpacity = .full
+    var mediumButtonOpacity: AlbumOpacity = .full
+    var weather: SystemShortcut? = nil
+    var calendar: SystemShortcut? = nil
+    var design: SmallDesign = .glass
+    var album: AlbumEntity? = nil
+    var albumAction: SystemShortcut? = nil
+    var albumClockAction: SystemShortcut? = nil
+    var albumWeatherAction: SystemShortcut? = nil
+    var albumRotation: AlbumRotation = .halfHour
+    var albumOpacity: AlbumOpacity = .ninetyFive
+    var albumOuterOpacity: AlbumOpacity = .ninety
+    var albumInnerOpacity: AlbumOpacity = .full
+    var albumOrder: AlbumOrder = .shuffled
+    var activityAction: SystemShortcut? = nil
+    var activityProvider: ActivityProvider = .miFitness
+    var customActivitySource: String? = nil
+}
+#else
 struct ClearConfiguration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Acciones de Grimoire"
     static var description: IntentDescription = "Elegí las aplicaciones que abrirá cada pantalla."
@@ -148,6 +176,7 @@ struct ClearConfiguration: WidgetConfigurationIntent {
     }
     init() {}
 }
+#endif
 
 private struct Entry: TimelineEntry {
     let date: Date
@@ -350,19 +379,33 @@ private struct ClearView: View {
         switch entry.page {
         case .home:
             if let shortcut = entry.configuration.home {
+                #if GRIMOIRE_HOST
+                HomePage(date: entry.date, s: s, imageAlpha: entry.configuration.mediumImageOpacity.fraction)
+                        .contentShape(.interaction, RoundedRectangle(cornerRadius: 100 * s))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inicio, fecha actual")
+                #else
                 Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                     HomePage(date: entry.date, s: s, imageAlpha: entry.configuration.mediumImageOpacity.fraction)
                         .contentShape(.interaction, RoundedRectangle(cornerRadius: 100 * s))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inicio, fecha actual")
+                #endif
             } else {
+                #if GRIMOIRE_HOST
+                HomePage(date: entry.date, s: s, imageAlpha: entry.configuration.mediumImageOpacity.fraction)
+                        .contentShape(.interaction, RoundedRectangle(cornerRadius: 100 * s))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Inicio, fecha actual")
+                #else
                 Button(intent: StayOnWidget()) {
                     HomePage(date: entry.date, s: s, imageAlpha: entry.configuration.mediumImageOpacity.fraction)
                         .contentShape(.interaction, RoundedRectangle(cornerRadius: 100 * s))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Inicio, fecha actual")
+                #endif
             }
         case .calendar:
             action(entry.configuration.calendar, page: .calendar) {
@@ -381,13 +424,25 @@ private struct ClearView: View {
     // An unconfigured control stays in the widget; there is no old URL relay.
     @ViewBuilder private func action<V: View>(_ shortcut: SystemShortcut?, page: Page, @ViewBuilder content: () -> V) -> some View {
         if let shortcut {
+            #if GRIMOIRE_HOST
+            content().contentShape(.interaction, RoundedRectangle(cornerRadius: 70))
+                .buttonStyle(.plain)
+                .accessibilityHint("Abrir aplicación configurada")
+            #else
             Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) { content().contentShape(.interaction, RoundedRectangle(cornerRadius: 70)) }
                 .buttonStyle(.plain)
                 .accessibilityHint("Abrir aplicación configurada")
+            #endif
         } else {
+            #if GRIMOIRE_HOST
+            content().contentShape(.interaction, RoundedRectangle(cornerRadius: 70))
+                .buttonStyle(.plain)
+                .accessibilityHint("Elegí la aplicación en Editar widget")
+            #else
             Button(intent: StayOnWidget()) { content().contentShape(.interaction, RoundedRectangle(cornerRadius: 70)) }
                 .buttonStyle(.plain)
                 .accessibilityHint("Elegí la aplicación en Editar widget")
+            #endif
         }
     }
 }
@@ -558,6 +613,16 @@ private struct NavigationRail: View {
             bottomTrailingRadius: (page == .weather ? 86 : 14) * s,
             topTrailingRadius: (page == .calendar ? 86 : 14) * s
         )
+        #if GRIMOIRE_HOST
+        return OriginalImage(name: active == page ? asset + "On" : asset, alpha: alpha)
+                .frame(width: 173 * s, height: height * s)
+                .contentShape(.interaction, shape)
+                .contentShape(.hoverEffect, shape)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: active == page)
+        .buttonStyle(.plain)
+        .accessibilityLabel(page.label)
+        .accessibilityAddTraits(active == page ? .isSelected : [])
+        #else
         return Button(intent: SelectPage(page)) {
             OriginalImage(name: active == page ? asset + "On" : asset, alpha: alpha)
                 .frame(width: 173 * s, height: height * s)
@@ -568,6 +633,7 @@ private struct NavigationRail: View {
         .buttonStyle(.plain)
         .accessibilityLabel(page.label)
         .accessibilityAddTraits(active == page ? .isSelected : [])
+        #endif
     }
 }
 

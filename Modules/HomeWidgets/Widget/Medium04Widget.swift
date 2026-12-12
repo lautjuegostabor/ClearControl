@@ -7,6 +7,18 @@ import UIKit
 // Original Widgy export: Lokki, Medium Widget 1.
 // The export uses independent 0...1600 horizontal/vertical design coordinates.
 // PNGs are the original unmodified resources; no screenshot of the wallpaper.
+#if GRIMOIRE_HOST
+// Preview-only values: not registered as App Intents.
+struct Medium04Configuration {
+    var home: SystemShortcut? = nil
+    var clock: SystemShortcut? = nil
+    var calendar: SystemShortcut? = nil
+    var weather: SystemShortcut? = nil
+    var backgroundOpacity: AlbumOpacity = .full
+    var imageOpacity: AlbumOpacity = .full
+    var buttonOpacity: AlbumOpacity = .full
+}
+#else
 struct Medium04Configuration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Info"
     @Parameter(title: "Acción del saludo") var home: SystemShortcut?
@@ -29,6 +41,7 @@ struct Medium04Configuration: WidgetConfigurationIntent {
     }
     init() {}
 }
+#endif
 
 private struct Medium04Entry: TimelineEntry {
     let date: Date
@@ -120,17 +133,29 @@ private struct Medium04View: View {
     // Neutral regions use the same extension-only intent as unconfigured controls.
     @ViewBuilder private func action<V: View>(_ shortcut: SystemShortcut?, label: String, @ViewBuilder content: () -> V) -> some View {
         if let shortcut {
+            #if GRIMOIRE_HOST
+            content().contentShape(.interaction, Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            #else
             Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                 content().contentShape(.interaction, Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
+            #endif
         } else {
+            #if GRIMOIRE_HOST
+            content().contentShape(.interaction, Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel(label)
+            #else
             Button(intent: StayOnGlassSmall()) {
                 content().contentShape(.interaction, Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
+            #endif
         }
     }
 

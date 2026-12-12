@@ -13,6 +13,21 @@ private enum InfoFinish {
         switch self { case .color: return 0.95; case .pastel: return 1; case .liquid: return 0.55; case .crystal: return 0.25 }
     }
 }
+#if GRIMOIRE_HOST
+// Preview-only values: not registered as App Intents.
+struct SmallInfoConfiguration {
+    var showHello: Bool = true
+    var japanese: Bool = false
+    var pastelWeather: Bool = false
+    var outer: AlbumOpacity? = nil
+    var inner: AlbumOpacity? = nil
+    var home: SystemShortcut? = nil
+    var clock: SystemShortcut? = nil
+    var calendar: SystemShortcut? = nil
+    var event: SystemShortcut? = nil
+    var weather: SystemShortcut? = nil
+}
+#else
 struct SmallInfoConfiguration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Hello"
     @Parameter(title: "Mostrar Hello", default: true) var showHello: Bool
@@ -40,6 +55,7 @@ struct SmallInfoConfiguration: WidgetConfigurationIntent {
         }
     }
 }
+#endif
 private struct SmallInfoEntry: TimelineEntry {
     let date: Date
     let reading: WeatherReading
@@ -120,13 +136,21 @@ private struct SmallInfoView: View {
     @ViewBuilder private func tap<V: View>(_ shortcut: SystemShortcut?, label: String, @ViewBuilder content: () -> V) -> some View {
         Group {
             if let shortcut {
+                #if GRIMOIRE_HOST
+                content().contentShape(.interaction, Rectangle())
+                #else
                 Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                     content().contentShape(.interaction, Rectangle())
                 }
+                #endif
             } else {
+                #if GRIMOIRE_HOST
+                content().contentShape(.interaction, Rectangle())
+                #else
                 Button(intent: StayOnGlassSmall()) {
                     content().contentShape(.interaction, Rectangle())
                 }
+                #endif
             }
         }
         .buttonStyle(.plain)

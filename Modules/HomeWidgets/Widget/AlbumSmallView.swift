@@ -177,13 +177,21 @@ struct AlbumSmallView: View {
                                  @ViewBuilder content: () -> V) -> some View {
         Group {
             if let shortcut {
+                #if GRIMOIRE_HOST
+                content().contentShape(.interaction, Rectangle())
+                #else
                 Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                     content().contentShape(.interaction, Rectangle())
                 }
+                #endif
             } else {
+                #if GRIMOIRE_HOST
+                content().contentShape(.interaction, Rectangle())
+                #else
                 Button(intent: StayOnGlassSmall()) {
                     content().contentShape(.interaction, Rectangle())
                 }
+                #endif
             }
         }
         .buttonStyle(.plain)

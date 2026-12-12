@@ -28,13 +28,21 @@ struct ClearSmallView: View {
             let shape = RoundedRectangle(cornerRadius: 320 * s)
             Group {
                 if let shortcut {
+                    #if GRIMOIRE_HOST
+                    artwork(s).contentShape(.interaction, shape)
+                    #else
                     Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                         artwork(s).contentShape(.interaction, shape)
                     }
+                    #endif
                 } else {
+                    #if GRIMOIRE_HOST
+                    artwork(s).contentShape(.interaction, shape)
+                    #else
                     Button(intent: StayOnGlassSmall()) {
                         artwork(s).contentShape(.interaction, shape)
                     }
+                    #endif
                 }
             }.buttonStyle(.plain)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

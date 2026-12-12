@@ -2,12 +2,14 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
+#if !GRIMOIRE_HOST
 struct StayOnGlassSmall: AppIntent {
     static var title: LocalizedStringResource = "Permanecer en Glass Small 7"
     static var openAppWhenRun = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
     func perform() async throws -> some IntentResult { WidgetInteraction.mark(); return .result() }
 }
+#endif
 
 struct GlassSmallView: View {
     let forecast: GlassForecast
@@ -27,13 +29,21 @@ struct GlassSmallView: View {
             let shape = RoundedRectangle(cornerRadius: 320 * s)
             Group {
                 if let shortcut {
+                    #if GRIMOIRE_HOST
+                    artwork(s: s).contentShape(.interaction, shape)
+                    #else
                     Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                         artwork(s: s).contentShape(.interaction, shape)
                     }
+                    #endif
                 } else {
+                    #if GRIMOIRE_HOST
+                    artwork(s: s).contentShape(.interaction, shape)
+                    #else
                     Button(intent: StayOnGlassSmall()) {
                         artwork(s: s).contentShape(.interaction, shape)
                     }
+                    #endif
                 }
             }
             .buttonStyle(.plain)

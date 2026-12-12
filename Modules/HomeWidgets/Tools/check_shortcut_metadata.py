@@ -41,6 +41,9 @@ for directory, is_host in [(host, True), (widget, False)]:
     auto = {a['actionIdentifier'] for a in metadata.get('autoShortcuts', [])}
     if is_host:
         assert ids <= auto, 'Missing host AppShortcuts'
+        # Preview views must not register real home-widget configurations or tap intents.
+        preview_only = {'ClearConfiguration','Medium04Configuration','SmallInfoConfiguration','AlbumWidgetConfiguration','AlbumGlassConfiguration','SelectPage','StayOnWidget','StayOnGlassSmall','AdvanceSmall21'}
+        assert not preview_only & actions.keys(), ('Unexpected widget intents in host', preview_only & actions.keys())
         assert 'RenewGrimoireSigningIntent' in actions, 'Missing host-only signing action'
         root=(directory/'Metadata.appintents/root.ssu.yaml').read_text()
         assert root.splitlines().count('    bundleIdentifier: '+info['CFBundleIdentifier'])==1

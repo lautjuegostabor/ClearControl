@@ -33,6 +33,7 @@ enum Small21Navigation {
         return tap
     }
 }
+#if !GRIMOIRE_HOST
 struct AdvanceSmall21: AppIntent {
     static var title: LocalizedStringResource = "Siguiente pantalla de Clear Small"
     static var openAppWhenRun = false
@@ -46,6 +47,7 @@ struct AdvanceSmall21: AppIntent {
         return .result()
     }
 }
+#endif
 enum BatteryReader {
     private static let key = "grimoire.widgets.battery.cache.v2"
     private struct Reading: Codable { let value: Int; let at: Date }
@@ -132,18 +134,30 @@ struct ClearSmall21View: View {
             VStack(spacing: 0) {
                 Group {
                     if let shortcut {
+                        #if GRIMOIRE_HOST
+                        band(s, lower: false).contentShape(.interaction, Rectangle()).accessibilityLabel("Abrir acción de \(subtitle)")
+                        #else
                         Button(intent: RunSystemShortcutIntent(shortcut: shortcut)) {
                             band(s, lower: false).contentShape(.interaction, Rectangle())
                         }.accessibilityLabel("Abrir acción de \(subtitle)")
+                        #endif
                     } else {
+                        #if GRIMOIRE_HOST
+                        band(s, lower: false).contentShape(.interaction, Rectangle()).accessibilityLabel("Sin acción configurada")
+                        #else
                         Button(intent: StayOnGlassSmall()) {
                             band(s, lower: false).contentShape(.interaction, Rectangle())
                         }.accessibilityLabel("Sin acción configurada")
+                        #endif
                     }
                 }.buttonStyle(.plain)
+                #if GRIMOIRE_HOST
+                band(s, lower: true).contentShape(.interaction, Rectangle()).buttonStyle(.plain).accessibilityLabel("Siguiente pantalla")
+                #else
                 Button(intent: AdvanceSmall21(page.next)) {
                     band(s, lower: true).contentShape(.interaction, Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Siguiente pantalla")
+                #endif
             }
             .frame(width: 1600*s,height: 1600*s)
             .frame(maxWidth: .infinity,maxHeight: .infinity)
