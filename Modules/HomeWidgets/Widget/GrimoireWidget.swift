@@ -1013,28 +1013,17 @@ private struct AlbumCrystalOvalWidget: Widget {
 
 // Keep the registry grouped by family and by design. The sub-bundles
 // avoid result-builder arity limits; no additional extension is required.
-private struct SmallWidgetsBundle: WidgetBundle {
+// Match the standalone widget extension's direct registration for the original
+// Glass variants. Retain the complete current catalog and all stable kind IDs.
+private struct SurfaceVariantsBundle: WidgetBundle {
     var body: some Widget {
-        GrimoireWidget()
-        NativeGrimoireWidget()
         CrystalSmallWidget()
-        DedicatedAlbumWidget()
-        AlbumGlassWidget()
-        AlbumGlassOvalWidget()
         AlbumCrystalWidget()
         AlbumCrystalOvalWidget()
-        SmallInfoBundle().body
-    }
-}
-
-private struct MediumWidgetsBundle: WidgetBundle {
-    var body: some Widget {
+        Medium04CrystalWidget()
         GrimoireMediumWidget()
         NativeGrimoireMediumWidget()
-        CrystalMediumWidget()
-        Medium04GrimoireWidget()
-        Medium04GlassWidget()
-        Medium04CrystalWidget()
+        SmallInfoBundle().body
     }
 }
 
@@ -1042,8 +1031,15 @@ private struct MediumWidgetsBundle: WidgetBundle {
 struct GrimoireWidgetsBundle: WidgetBundle {
     init() { GWInstallGlassDescriptorHook() }
     var body: some Widget {
-        SmallWidgetsBundle().body
-        MediumWidgetsBundle().body
+        GrimoireWidget()
+        DedicatedAlbumWidget()
+        AlbumGlassWidget()
+        AlbumGlassOvalWidget()
+        Medium04GrimoireWidget()
+        Medium04GlassWidget()
+        NativeGrimoireWidget()
+        CrystalMediumWidget()
+        SurfaceVariantsBundle().body
     }
 }
 

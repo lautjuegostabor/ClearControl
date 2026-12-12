@@ -1,0 +1,23 @@
+name: Grimoire widget recovery tests (no IPA)
+on:
+  push:
+    branches: [fix/grimoire-widget-interaction-isolation]
+    paths: ['.github/workflows/widget-recovery-tests.yml', 'Modules/HomeWidgets/**', 'Tools/test_widgets.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/verify_integration.py
+      - run: python3 Tools/recovery_gate.py
+      - run: python3 -m compileall -q Tools Modules/HomeWidgets/Tools Signing
+  widgets:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Tools/test_widgets.sh

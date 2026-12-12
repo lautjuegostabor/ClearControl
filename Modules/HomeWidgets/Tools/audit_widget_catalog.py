@@ -21,10 +21,16 @@ hello_types = ["SmallInfoColorWidget", "SmallInfoPastelWidget", "SmallInfoGlassW
 def registered(source, name):
     body = source.split("struct "+name+": WidgetBundle {", 1)[1].split("\n}", 1)[0]
     return re.findall(r"^        (\w+)\(\)(?:\.body)?$", body, re.M)
-assert registered(widget,"SmallWidgetsBundle") == small_types + ["SmallInfoBundle"]
-assert registered(widget,"MediumWidgetsBundle") == medium_types
+direct = registered(widget,"GrimoireWidgetsBundle")
+surfaces = registered(widget,"SurfaceVariantsBundle")
+assert direct == ["GrimoireWidget", "DedicatedAlbumWidget", "AlbumGlassWidget",
+                  "AlbumGlassOvalWidget", "Medium04GrimoireWidget", "Medium04GlassWidget",
+                  "NativeGrimoireWidget", "CrystalMediumWidget", "SurfaceVariantsBundle"]
+assert surfaces == ["CrystalSmallWidget", "AlbumCrystalWidget", "AlbumCrystalOvalWidget",
+                    "Medium04CrystalWidget", "GrimoireMediumWidget", "NativeGrimoireMediumWidget",
+                    "SmallInfoBundle"]
 assert registered(small,"SmallInfoBundle") == hello_types
-assert registered(widget,"GrimoireWidgetsBundle") == ["SmallWidgetsBundle","MediumWidgetsBundle"]
+assert sorted(direct[:-1] + surfaces[:-1]) == sorted(small_types + medium_types)
 sources = widget + medium + small
 kinds = re.findall(r'AppIntentConfiguration\(kind: "([^"]+)"',sources)
 assert len(kinds) == len(set(kinds)) == 18, kinds

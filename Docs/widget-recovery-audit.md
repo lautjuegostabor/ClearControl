@@ -11,3 +11,7 @@ Recovery scope:
 - regression tests cover mixed failed and successful descriptors, original immutability, native Glass siblings, and preservation of unknown fields.
 
 No visual assets, opacities, geometry, catalog membership, control motor, signing, bundle identifiers, or language changed. No new IPA generated or device verification performed. Confirm the existing macOS tests and metadata audit before any release; a signed iPhone test is still required. This change addresses a confirmed all-or-nothing failure mode, not a proven diagnosis of the user's installed device.
+
+## Catalog experiment
+
+Restore the standalone extension's direct registration for its retained original Glass kinds. Hello's sub-bundle and all 18 current widget kind IDs and size families remain unchanged; gallery ordering may change. This is an isolated experiment, not an established cause. No view or provider is altered by this catalog change.
