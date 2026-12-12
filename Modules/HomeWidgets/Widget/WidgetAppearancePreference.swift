@@ -218,3 +218,10 @@ func GWReportAppearance(_ mode: Int32, _ revision: UInt64, _ outcome: Int32) {
     WidgetAppearancePreference.report(mode: mode, revision: revision, outcome: outcome)
 }
 
+
+
+@_cdecl("GWReportFixedMaterial")
+func GWReportFixedMaterial(_ index: Int32, _ before: Int32, _ after: Int32, _ source: Int32) {
+    guard WidgetAppearancePreference.isExtension else { return }
+    FixedMaterialReceipt.publish(index: Int(index), before: Int(before), after: Int(after), source: Int(source))
+}

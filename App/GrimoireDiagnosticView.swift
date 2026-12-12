@@ -107,6 +107,7 @@ private enum CandidateProbe {
                 + "\n\nWidgets añadidos:\n" + installed
                 + "\nApariencia: " + WidgetAppearancePreference.current().label + " · entrega: " + delivery
                 + "\n" + WidgetAppearancePreference.transportStatus()
+                + "\nMaterial por variante (antes → salida de la extensión; no prueba de composición):\n" + FixedMaterialReceipt.report()
                 + "\nClima y actividad (comprobantes de WidgetKit):\n" + ShortcutBridge.receiptReport()
                 + "\n" + Self.permissions(notifications.authorizationStatus)
                 + "\n\nFirma: " + (signing.configured ? "sesión configurada" : "sin configurar")

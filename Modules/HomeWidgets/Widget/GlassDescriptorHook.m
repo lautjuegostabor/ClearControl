@@ -246,6 +246,61 @@ static id GWPatchResult(id original, Class resultClass, Class descriptorClass, C
     }
 }
 
+// Independent observation of the actual outgoing descriptor result. Never change
+// the object or invoke a guessed getter. The result's own coder is the same
+// known interface used by the material patch. Unknown schemas stay unknown.
+#if !defined(GW_GLASS_TESTING)
+extern void GWReportFixedMaterial(int32_t kindIndex, int32_t before, int32_t after, int32_t source);
+#endif
+@interface GWMaterialReadbackArchiver : NSKeyedArchiver
+@property(nonatomic,copy) NSArray *observedDescriptors;
+@end
+@implementation GWMaterialReadbackArchiver
+- (void)encodeObject:(id)object forKey:(NSString *)key {
+    if ([key isEqualToString:@"widgetDescriptors"] && [object isKindOfClass:NSArray.class])
+        self.observedDescriptors=[object copy];
+    [super encodeObject:object forKey:key];
+}
+@end
+
+// 0 = absent/unknown, 1 = observed style 0, 2 = style 1, 3 = style 2,
+// 4 = other style, 5 = conflicting duplicate entries, 6 = missing getter.
+static NSArray<NSNumber *> *GWMaterialReadback(id result) {
+    NSMutableArray<NSNumber *> *values=[@[@0,@0,@0,@0] mutableCopy];
+    if (!result) return values;
+    @try {
+        if (!GWMethodMatches(class_getInstanceMethod(object_getClass(result),@selector(encodeWithCoder:)),'v',3))
+            return values;
+        GWMaterialReadbackArchiver *reader=[[GWMaterialReadbackArchiver alloc] initRequiringSecureCoding:YES];
+        [(id<NSCoding>)result encodeWithCoder:reader];
+        NSArray *descriptors=reader.observedDescriptors;
+        // This diagnostic does not require serialized bytes or an additional decode.
+        NSArray *kinds=@[@"GrimoireWidgetSmallInfoGlass",@"GrimoireWidgetAlbumGlass",
+                         @"GrimoireWidgetAlbumGlassOval",@"GrimoireWidgetMedium04Glass"];
+        for (id descriptor in descriptors) {
+            SEL key=NSSelectorFromString(@"kind");
+            if (!GWMethodMatches(class_getInstanceMethod(object_getClass(descriptor),key),'@',2)) continue;
+            id kind=((id(*)(id,SEL))objc_msgSend)(descriptor,key);
+            NSUInteger index=[kinds indexOfObject:kind ?: @""];
+            if (index==NSNotFound) continue;
+            NSInteger value=6;
+            @try {
+                SEL style=NSSelectorFromString(@"preferredBackgroundStyle");
+                if ([descriptor respondsToSelector:style]) {
+                    id number=[descriptor valueForKey:@"preferredBackgroundStyle"];
+                    if ([number isKindOfClass:NSNumber.class]) {
+                        NSInteger raw=[number integerValue];
+                        value=raw>=0 && raw<=2 ? raw+1 : 4;
+                    }
+                }
+            } @catch (NSException *exception) { (void)exception; }
+            if (values[index].integerValue && values[index].integerValue!=value) value=5;
+            values[index]=@(value);
+        }
+    } @catch (NSException *exception) { (void)exception; }
+    return values;
+}
+
 typedef void (^GWCompletion)(id);
 typedef void (*GWFetchIMP)(id,SEL,GWCompletion);
 static GWFetchIMP GWOriginalAll=NULL;
@@ -277,6 +332,20 @@ static void GWForward(GWFetchIMP original,id self,SEL command,GWCompletion compl
         } @catch (NSException *exception) { (void)exception; patched=result; }
         GWReportAppearance(mode,revision,mode==GWAppearanceSystem ? 0 : (patched!=result ? 1 : 2));
         completion(patched);
+#if !defined(GW_GLASS_TESTING)
+        // Observation runs after delivering the original completion and cannot
+        // veto a working widget. It does not imply acceptance by SpringBoard.
+        @try {
+            NSArray<NSNumber *> *before=GWMaterialReadback(result);
+            NSArray<NSNumber *> *after=patched==result ? before : GWMaterialReadback(patched);
+            int32_t source=command==NSSelectorFromString(@"getAllCurrentDescriptorsWithCompletion:")?1:2;
+            for (int32_t i=0;i<4;i++) {
+                // Do not replace a real observation with an unrelated/empty fetch.
+                if (before[i].intValue || after[i].intValue)
+                    GWReportFixedMaterial(i,before[i].intValue,after[i].intValue,source);
+            }
+        } @catch (NSException *exception) { (void)exception; }
+#endif
     });
 }
 static void GWAll(id self,SEL cmd,GWCompletion completion) {GWForward(GWOriginalAll,self,cmd,completion);}
@@ -325,6 +394,7 @@ void GWInstallGlassDescriptorHook(void) {
 #if defined(GW_GLASS_TESTING)
 id GWTestPatch(id original,Class result,Class desc,Class control) {return GWPatchResult(original,result,desc,control,GWAppearanceBlur);}
 id GWTestPatchMode(id original,Class result,Class desc,Class control,NSInteger mode) {return GWPatchResult(original,result,desc,control,mode);}
+NSArray<NSNumber *> *GWTestMaterialReadback(id result) { return GWMaterialReadback(result); }
 BOOL GWTestFetchSignature(Method method) {return GWFetchSignature(method);}
 BOOL GWTestInstall(Class cls,SEL sel,IMP replacement,IMP *saved) {
     GWFetchIMP previous=(GWFetchIMP)*saved;

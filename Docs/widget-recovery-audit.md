@@ -13,3 +13,7 @@ Recovery scope:
 No visual assets, opacities, geometry, catalog membership, control motor, signing, bundle identifiers, or language changed. No new IPA generated or device verification performed. Confirm the existing macOS tests and metadata audit before any release; a signed iPhone test is still required. This change addresses a confirmed all-or-nothing failure mode, not a proven diagnosis of the user's installed device.
 
 The catalog ordering experiment was withdrawn: no evidence establishes that ordering changes the material. Preserve the user's size grouping. A defect in runtime descriptor delivery cannot be proven from the unsigned archive. The global appearance receipt only reports the aggregate result and masks independent fixed-material outcomes when the global selection is System; investigate per-kind actual values and delivery before changing visual policy.
+
+## Fixed material observation
+
+Added a read-only per-kind probe of original and outgoing result for the four native Glass variants. It uses the existing effective-host Darwin Notify namespace (optional, cosmetic only), with separate timestamped receipt per kind. It never reorders the catalog, refreshes descriptors, changes materials, or claims SpringBoard acceptance. Existing global selection is not needed. Receipts may be absent if no fetch or cross-process transport is available. Tests exercise original and decoded style readback. Device behavior remains unverified.

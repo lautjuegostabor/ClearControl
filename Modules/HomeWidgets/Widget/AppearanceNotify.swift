@@ -117,3 +117,45 @@ final class AppearanceNotifyBus {
         if try descriptor.read() != raw { try descriptor.write(raw) }
     }
 }
+
+
+// Independent fixed-material receipts. Cosmetic observations only; no app
+// identifiers beyond the existing effective namespace, no user content.
+// These are extension-side readbacks, not proof of SpringBoard composition.
+enum FixedMaterialReceipt {
+    static let names = ["Hello Glass", "Álbum Glass", "Álbum Glass Oval", "Info Glass"]
+    private static let values = ["sin lectura", "estilo 0", "estilo 1", "estilo 2", "otro estilo", "duplicados distintos", "getter no disponible"]
+    private static let lock = NSLock()
+    private static var channels: [Int: AppearanceNotifyChannel] = [:]
+    private static func channel(_ index: Int) throws -> AppearanceNotifyChannel {
+        lock.lock(); defer { lock.unlock() }
+        if let existing = channels[index] { return existing }
+        guard names.indices.contains(index),
+              let host = AppearanceWire.hostBundleID(bundleURL: Bundle.main.bundleURL, bundleID: Bundle.main.bundleIdentifier ?? ""),
+              let scope = AppearanceWire.namespace(hostBundleID: host) else { throw AppearanceNotifyError.invalidNamespace }
+        let created = try AppearanceNotifyChannel(scope + ".fixedMaterial." + String(index))
+        channels[index] = created
+        return created
+    }
+    static func publish(index: Int, before: Int, after: Int, source: Int) {
+        guard values.indices.contains(before), values.indices.contains(after), (1...2).contains(source) else { return }
+        let seconds = UInt64(Date().timeIntervalSince1970)
+        let raw = (seconds << 8) | (UInt64(source) << 6) | (UInt64(after) << 3) | UInt64(before)
+        do { try channel(index).write(raw) }
+        catch { /* Optional diagnostic transport; no appearance change. */ }
+    }
+    static func report() -> String {
+        names.enumerated().map { index, name in
+            do {
+                let raw = try channel(index).read()
+                guard raw != 0 else { return name + ": sin comprobante" }
+                let before = Int(raw & 7), after = Int((raw >> 3) & 7), source = Int((raw >> 6) & 3)
+                let seconds = Double(raw >> 8)
+                guard values.indices.contains(before), values.indices.contains(after), (1...2).contains(source),
+                      seconds > 0, seconds <= Date().timeIntervalSince1970 + 60 else { return name + ": comprobante inválido" }
+                let date = Date(timeIntervalSince1970: seconds)
+                return name + ": " + values[before] + " → " + values[after] + " · " + (source == 1 ? "todos" : "actuales") + " · " + date.formatted(date: .abbreviated, time: .standard)
+            } catch { return name + ": transporte no disponible" }
+        }.joined(separator: "\n")
+    }
+}

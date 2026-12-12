@@ -6,6 +6,7 @@ int32_t GWReadAppearance(uint64_t *revision) { if (revision) *revision=0; return
 void GWReportAppearance(int32_t mode,uint64_t revision,int32_t outcome) { (void)mode;(void)revision;(void)outcome; }
 extern id GWTestPatchMode(id,Class,Class,Class,NSInteger);
 extern id GWTestPatch(id,Class,Class,Class);
+extern NSArray<NSNumber *> *GWTestMaterialReadback(id);
 extern BOOL GWTestFetchSignature(Method);
 extern BOOL GWTestInstall(Class,SEL,IMP,IMP *);
 static void check(BOOL ok,NSString *message) {
@@ -239,6 +240,12 @@ int main(void){@autoreleasepool{
     check(partialThrow!=throws && partialThrow.widgetDescriptors.count==3 && !own.transparent,@"exception isolated");
     check(!((GWTestDescriptor *)partialThrow.widgetDescriptors[1]).transparent,@"throwing descriptor retains original");
     check(((GWTestDescriptor *)partialThrow.widgetDescriptors[2]).preferredBackgroundStyle==2,@"exception does not discard native material sibling");
+    GWTestDescriptor *helloProbe=descriptor(GWTestDescriptor.class,@"GrimoireWidgetSmallInfoGlass");
+    GWTestResult *observation=result(@[helloProbe,glassAlbum,m04glass],@[]);
+    check([GWTestMaterialReadback(observation) isEqual:@[@1,@1,@0,@1]],@"readback before styling, absent oval stays unknown");
+    GWTestResult *styledObservation=patch(observation);
+    check([GWTestMaterialReadback(styledObservation) isEqual:@[@3,@3,@0,@3]],@"readback decoded style 2, independent of order");
+    check([GWTestMaterialReadback(observation) isEqual:@[@1,@1,@0,@1]],@"diagnostic does not mutate original");
     GWTestResult *onlyFailed=result(@[failed],@[]);
     check(patch(onlyFailed)==onlyFailed,@"no successful copies returns original");
     check(GWTestPatch(original,NSObject.class,GWTestDescriptor.class,GWTestControl.class)==original,@"unknown result class");
