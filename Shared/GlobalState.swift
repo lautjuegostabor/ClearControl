@@ -345,7 +345,7 @@ enum GlobalRefreshError: LocalizedError {
     case busy
     var errorDescription: String? { "Ya hay una consulta de estados en curso." }
 }
-struct RefreshSystemStatesIntent: AppIntent {
+struct GrimoireRefreshSystemStatesIntent: AppIntent {
     static let title: LocalizedStringResource = "Actualizar estados de Grimoire"
     static let description = IntentDescription("Consulta los ajustes disponibles sin cambiarlos. Mantiene los estados que no puede verificar.")
     static var openAppWhenRun: Bool = false

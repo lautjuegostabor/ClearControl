@@ -75,7 +75,7 @@ struct AppearanceValueProvider: ControlValueProvider {
         return .init(enabled: live ?? ControlState.read(id), charging: charging, appearance: appearance)
     }
 }
-struct NativeToggleIntent: SetValueIntent {
+struct GrimoireNativeToggleIntent: SetValueIntent {
     static let title: LocalizedStringResource = "Cambiar ajuste Grimoire"
     static let isDiscoverable = false
     static var openAppWhenRun: Bool = false
@@ -124,7 +124,7 @@ private struct NativeToggle {
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
         return StaticControlConfiguration(kind: spec.kind, provider: NativeValueProvider(id: id)) { snapshot in
-            ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: NativeToggleIntent(id: id)) { enabled in
+            ControlWidgetToggle(LocalizedStringResource(stringLiteral: spec.name), isOn: snapshot.enabled || (id == "ahorro" && snapshot.charging), action: GrimoireNativeToggleIntent(id: id)) { enabled in
                 Label {
                     Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
@@ -158,7 +158,7 @@ private struct NativeButton {
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
         return StaticControlConfiguration(kind: spec.kind, provider: AppearanceValueProvider()) { appearance in
-            ControlWidgetButton(action: ConnectivityIntent(setting: spec.token)) {
+            ControlWidgetButton(action: GrimoireExecuteControlIntent(setting: spec.token)) {
                 Label {
                     Text(id == "renovar_firma" ? "Renovar" : (id == "brillo_min" ? "Ejecutar" : "Abrir"))
                 } icon: {
@@ -246,7 +246,7 @@ struct RegisteredControl20: ControlWidget {
     var body: some ControlWidgetConfiguration {
         let spec = ControlSpec.spec(id)
         return StaticControlConfiguration(kind: spec.kind, provider: AppearanceValueProvider()) { appearance in
-            ControlWidgetButton(action: RefreshSystemStatesIntent()) {
+            ControlWidgetButton(action: GrimoireRefreshSystemStatesIntent()) {
                 Label("Actualizar", image: appearance.symbol(spec.off))
                     .symbolRenderingMode(.multicolor)
             }

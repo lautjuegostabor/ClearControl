@@ -15,7 +15,7 @@ private enum ActionCompletionSignal {
     static func post(_ uuid: String) { name(uuid).withCString { ccActionAckPost($0) } }
 }
 
-struct ConnectivityIntent: AppIntent {
+struct GrimoireExecuteControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Ejecutar acción Grimoire"
     static var isDiscoverable = false
     static var openAppWhenRun: Bool = false
@@ -29,7 +29,7 @@ struct ConnectivityIntent: AppIntent {
 }
 
 // Used by the existing notification automation. The correlation ID is unchanged.
-struct CompleteConnectivityIntent: AppIntent {
+struct GrimoireCompleteControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Finalizar solicitud Grimoire"
     static let description = IntentDescription("Elimina el aviso de la automatización completada y solicita recargar el control.")
     static var openAppWhenRun: Bool = false
@@ -55,7 +55,7 @@ struct CompleteConnectivityIntent: AppIntent {
 }
 
 // Triggered by both Charger automations, no process or timer stays alive.
-struct RefreshBatteryControlIntent: AppIntent {
+struct GrimoireReloadBatteryControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Actualizar icono de batería Grimoire"
     static let description = IntentDescription("Recarga el control de ahorro y su símbolo de carga. Usar al conectar y desconectar el cargador.")
     static var openAppWhenRun: Bool = false
@@ -165,7 +165,7 @@ enum BatteryEventState {
     }
 }
 
-struct SetBatteryChargingIntent: AppIntent {
+struct GrimoireSetChargingIntent: AppIntent {
     static let title: LocalizedStringResource = "Establecer carga de batería Grimoire"
     static let description = IntentDescription("Indica explícitamente si el cargador está conectado o desconectado.")
     static var openAppWhenRun: Bool = false

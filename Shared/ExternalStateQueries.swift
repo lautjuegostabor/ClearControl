@@ -128,7 +128,7 @@ enum ExternalObservationError: LocalizedError {
         }
     }
 }
-struct RecordExternalStatesIntent: AppIntent {
+struct GrimoireRecordExternalStatesIntent: AppIntent {
     static let title: LocalizedStringResource = "Registrar estados consultados Grimoire"
     static let description = IntentDescription("Devuelve exclusivamente lecturas reales de la automatización actualizar_estados. Dejá vacíos los ajustes sin lectura.")
     static var openAppWhenRun: Bool = false
@@ -148,7 +148,7 @@ struct RecordExternalStatesIntent: AppIntent {
 
 // Personal automations for the specific No molestar Focus call this intent
 // when it turns on and off, including changes made outside Grimoire.
-struct RecordDoNotDisturbChange: AppIntent {
+struct GrimoireRecordFocusChangeIntent: AppIntent {
     static let title: LocalizedStringResource = "Registrar cambio de No molestar en Grimoire"
     static var openAppWhenRun: Bool = false
     @Parameter(title: "No molestar activado") var active: Bool

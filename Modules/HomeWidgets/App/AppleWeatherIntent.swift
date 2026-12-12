@@ -45,8 +45,8 @@ private actor ShortcutWriter {
         return "Atajos: ejecución directa en WidgetKit · build \(build). " + data + " " + WidgetInteraction.diagnostic()
     }
 }
-struct AppleWeatherUpdateIntent: AppIntent {
-    static var title: LocalizedStringResource = "Guardar clima de Apple"
+struct GrimoireImportWeatherJSONIntent: AppIntent {
+    static var title: LocalizedStringResource = "Guardar clima de Apple en Grimoire"
     static var description = IntentDescription("Guarda un pronóstico de Apple para Grimoire.")
     static var isDiscoverable = true
     static var openAppWhenRun = false
@@ -61,8 +61,8 @@ struct AppleWeatherUpdateIntent: AppIntent {
 }
 // Native measurements retain their units; dates stay as dates. No JSON or
 // locale-dependent string parsing. Keep the old action for existing shortcuts.
-struct NativeAppleWeatherIntent: AppIntent {
-    static var title: LocalizedStringResource = "Actualizar clima Apple (sin JSON)"
+struct GrimoireImportAppleWeatherIntent: AppIntent {
+    static var title: LocalizedStringResource = "Actualizar clima Apple en Grimoire"
     static var description = IntentDescription("Recibe directamente los detalles de Clima de Apple: ubicación, temperatura, condición y las listas del pronóstico.")
     static var isDiscoverable = true
     static var openAppWhenRun = false
@@ -100,7 +100,7 @@ struct NativeAppleWeatherIntent: AppIntent {
     }
 }
 
-struct ActivityUpdateIntent: AppIntent {
+struct GrimoireImportActivityIntent: AppIntent {
     static var title: LocalizedStringResource = "Guardar actividad Grimoire"
     static var description = IntentDescription("Guarda totales de una sola fuente sin enviar datos fuera del dispositivo.")
     static var isDiscoverable = true
@@ -116,7 +116,7 @@ struct ActivityUpdateIntent: AppIntent {
         return .result(value: "Actividad guardada y releída dentro de WidgetKit. Recarga solicitada; Diagnóstico Grimoire permite comprobar el timeline.")
     }
 }
-struct GrimoireWidgetStatusIntent: AppIntent {
+struct GrimoireInspectWidgetDataIntent: AppIntent {
     static var title: LocalizedStringResource = "Diagnóstico Grimoire"
     static var isDiscoverable = true
     static var openAppWhenRun = false
@@ -127,7 +127,7 @@ struct GrimoireWidgetStatusIntent: AppIntent {
         return .result(value: result)
     }
 }
-struct HelloBatteryEventIntent: AppIntent {
+struct GrimoireWidgetChargingEventIntent: AppIntent {
     static var title: LocalizedStringResource = "Actualizar batería Grimoire"
     static var description = IntentDescription("Acción heredada para conservar tus automatizaciones. Hello ahora muestra el próximo evento.")
     static var isDiscoverable = true
@@ -146,10 +146,10 @@ struct HelloBatteryEventIntent: AppIntent {
 #if GRIMOIRE_HOST
 struct GrimoireWidgetShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: AppleWeatherUpdateIntent(), phrases: ["Guardar clima en \(.applicationName)"], shortTitle: "Guardar clima de Apple", systemImageName: "cloud.sun")
-        AppShortcut(intent: ActivityUpdateIntent(), phrases: ["Guardar actividad en \(.applicationName)"], shortTitle: "Guardar actividad", systemImageName: "figure.walk")
-        AppShortcut(intent: GrimoireWidgetStatusIntent(), phrases: ["Diagnóstico de \(.applicationName)"], shortTitle: "Diagnóstico Grimoire", systemImageName: "info.circle")
-        AppShortcut(intent: HelloBatteryEventIntent(), phrases: ["Actualizar batería en \(.applicationName)"], shortTitle: "Actualizar batería", systemImageName: "battery.100percent")
+        AppShortcut(intent: GrimoireImportWeatherJSONIntent(), phrases: ["Guardar clima en \(.applicationName)"], shortTitle: "Clima Grimoire", systemImageName: "cloud.sun")
+        AppShortcut(intent: GrimoireImportActivityIntent(), phrases: ["Guardar actividad en \(.applicationName)"], shortTitle: "Actividad Grimoire", systemImageName: "figure.walk")
+        AppShortcut(intent: GrimoireInspectWidgetDataIntent(), phrases: ["Diagnóstico de \(.applicationName)"], shortTitle: "Diagnóstico Grimoire", systemImageName: "info.circle")
+        AppShortcut(intent: GrimoireWidgetChargingEventIntent(), phrases: ["Actualizar batería en \(.applicationName)"], shortTitle: "Batería Grimoire", systemImageName: "battery.100percent")
 
     }
 }

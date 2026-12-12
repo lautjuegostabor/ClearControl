@@ -1,18 +1,39 @@
 #!/usr/bin/env python3
 import json, pathlib, sys, plistlib
 host, widget = map(pathlib.Path, sys.argv[1:3])
-ids = {"AppleWeatherUpdateIntent", "ActivityUpdateIntent", "GrimoireWidgetStatusIntent", "HelloBatteryEventIntent"}
+ids = {"GrimoireImportWeatherJSONIntent", "GrimoireImportActivityIntent", "GrimoireInspectWidgetDataIntent", "GrimoireWidgetChargingEventIntent"}
 target = [{'extensionPointIdentifier':'com.apple.widgetkit-extension','type':3}]
+
+# All user-facing intent identifiers must belong to this application.
+retired = set(["AppleWeatherUpdateIntent","NativeAppleWeatherIntent","ActivityUpdateIntent","HelloBatteryEventIntent","GrimoireWidgetStatusIntent","ConnectivityIntent","CompleteConnectivityIntent","RefreshBatteryControlIntent","SetBatteryChargingIntent","RefreshSystemStatesIntent","RecordExternalStatesIntent","RecordDoNotDisturbChange","NativeToggleIntent","ClearSignPreventiveIntent","ClearWidgetStatusIntent"])
+def check_identity(directory, expected_bundle):
+    info=plistlib.loads((directory/"Info.plist").read_bytes())
+    assert info["CFBundleIdentifier"]==expected_bundle
+    assert info["CFBundleName"]=="Grimoire"
+    folder=directory/"Metadata.appintents"
+    for path in folder.rglob("*"):
+        if path.is_file() and path.suffix in (".json",".yaml",".actionsdata",".strings",".plist"):
+            data=path.read_bytes().lower()
+            assert not any(x in data for x in (b"clearwidget",b"clearsign",b"clearcontrol")), path
+    actions=json.loads((folder/"extract.actionsdata").read_bytes())["actions"]
+    assert not retired & actions.keys(), retired & actions.keys()
+    for name,action in actions.items():
+        qualified=action.get("fullyQualifiedTypeName","")
+        assert not qualified or qualified.startswith(info["CFBundleExecutable"]+"."),(name,qualified)
+    return actions
+
+check_identity(host,"com.grimoire.app")
+check_identity(widget,"com.grimoire.app.widgets")
 for directory, is_host in [(host, True), (widget, False)]:
     info = plistlib.loads((directory / 'Info.plist').read_bytes())
     assert info['CFBundleName'] == 'Grimoire'
     metadata = json.loads((directory / 'Metadata.appintents/extract.actionsdata').read_bytes())
     actions = metadata['actions']
-    assert ids | {"NativeAppleWeatherIntent"} <= actions.keys(), ('Missing external actions',directory)
-    for name in ids | {"NativeAppleWeatherIntent"}:
+    assert ids | {"GrimoireImportAppleWeatherIntent"} <= actions.keys(), ('Missing external actions',directory)
+    for name in ids | {"GrimoireImportAppleWeatherIntent"}:
         a = actions[name]
         assert a.get('isDiscoverable') is True and a.get('allowedTargets') == target, (name,a.get('allowedTargets'))
-    native = actions['NativeAppleWeatherIntent']
+    native = actions['GrimoireImportAppleWeatherIntent']
     # The compiler must emit every declared field in both targets.
     serialized = json.dumps(native, ensure_ascii=False)
     for param in ('location','currentTemperature','currentCondition','hourlyDates','hourlyTemperatures','hourlyConditions','todayLow','tomorrowHigh'):
@@ -43,6 +64,8 @@ for directory, is_host in [(host, True), (widget, False)]:
 print('Host registration, identical external action targets, widget navigation, original identifier verified. Runtime routing still requires device validation.')
 if len(sys.argv)>3:
     controls=pathlib.Path(sys.argv[3])
-    control_actions=json.loads((controls/'Metadata.appintents/extract.actionsdata').read_bytes())['actions']
+    control_actions=check_identity(controls,"com.grimoire.app.controls")
+    expected_controls={"GrimoireCompleteControlIntent","GrimoireReloadBatteryControlIntent","GrimoireSetChargingIntent","GrimoireRefreshSystemStatesIntent","GrimoireRecordExternalStatesIntent","GrimoireRecordFocusChangeIntent"}
+    assert expected_controls <= control_actions.keys() and expected_controls <= check_identity(host,"com.grimoire.app").keys()
     assert 'RenewGrimoireSigningIntent' not in control_actions
-    assert not (ids | {'NativeAppleWeatherIntent'}) & control_actions.keys(), 'Home widget actions leaked into controls'
+    assert not (ids | {'GrimoireImportAppleWeatherIntent'}) & control_actions.keys(), 'Home widget actions leaked into controls'
