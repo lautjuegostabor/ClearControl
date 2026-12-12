@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Fail closed on mismatched catalogs, identities, resources or target boundaries."""
+import argparse, json, pathlib, plistlib, re, subprocess
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+def read(path): return (ROOT/path).read_text()
+def check_source():
+    catalog=json.loads(read("controls.json"))
+    ids=[item["id"] for item in catalog]
+    assert len(ids)==29 and len(ids)==len(set(ids))
+    registry=read("Shared/ControlCatalog.swift")
+    assert set(re.findall(r'\.init\(id: "([^"]+)"',registry))==set(ids)
+    for item in catalog:
+        assert (ROOT/item["off"]["file"]).is_file()
+        for state in ("on","off","charging"):
+            if item.get(state):
+                assert (ROOT/item[state]["file"]).is_file(),item["id"]
+    control=read("Widget/ConnectivityControls.swift")
+    assert set(re.findall(r'(?:NativeToggle|NativeButton|RefreshControl)\(id: "([^"]+)"\)',control))==set(ids)
+    project=read("project.yml")
+    for identifier in ("com.grimoire.app","com.grimoire.app.controls","com.grimoire.app.widgets"):
+        assert "PRODUCT_BUNDLE_IDENTIFIER: "+identifier+"\n" in project
+    assert "libgrimoire_signing.a" in project
+    assert "GrimoireControlsExtension.appex" in read("App/GrimoireSigning.swift")
+    assert "GrimoireWidgetsExtension.appex" in read("App/GrimoireSigning.swift")
+    assert "REQUIRED_PROFILE_COUNT: usize = 3" in read("Signing/lib.rs")
+    assert "RenewGrimoireSigningIntent" in read("App/GrimoireSigningIntent.swift")
+    assert "GlobalStateStore.run(" not in read("App/GrimoireDiagnosticView.swift")
+    assert "renovar_firma" in registry
+    subprocess.run(["python3",str(ROOT/"Modules/HomeWidgets/Tools/audit_widget_catalog.py")],check=True)
+    print("Source catalogs and integration contracts verified.")
+def check_bundle(app):
+    expected={"Grimoire": "com.grimoire.app", "GrimoireControlsExtension": "com.grimoire.app.controls", "GrimoireWidgetsExtension": "com.grimoire.app.widgets"}
+    assert {p.stem for p in (app/"PlugIns").glob("*.appex")}==set(expected)-{"Grimoire"}
+    for name,identifier in expected.items():
+        bundle=app if name=="Grimoire" else app/"PlugIns"/(name+".appex")
+        info=plistlib.loads((bundle/"Info.plist").read_bytes())
+        assert info["CFBundleIdentifier"]==identifier
+        assert info["CFBundleName"]=="Grimoire"
+        assert info["CFBundleShortVersionString"]=="1.0.0" and info["CFBundleVersion"]=="50"
+        assert info["CFBundleExecutable"]==name
+        assert (bundle/name).is_file()
+        if name!="Grimoire":
+            assert info["NSExtension"]["NSExtensionPointIdentifier"]=="com.apple.widgetkit-extension"
+            assert info["CFBundleDisplayName"]=="Grimoire"
+        else:
+            assert info["CFBundleDisplayName"]=="\u2800"
+    print("Three unsigned bundle identities and executable inventory verified.")
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--bundle",type=pathlib.Path);args=p.parse_args()
+    check_source()
+    if args.bundle:check_bundle(args.bundle)

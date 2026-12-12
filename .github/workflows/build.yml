@@ -1,16 +1,34 @@
-name: Build Grimoire native cache
+name: Build Grimoire 1.0 candidate
 on:
-  push:
-    branches: [development/grimoire-0.6.6-native-cache, work/grimoire-sync-controls, development/grimoire-0.6.7-integrated]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-26-intel
-    timeout-minutes: 30
+    runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Select iOS 27 SDK or newer
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, re, subprocess, os
+          candidates = []
+          for app in glob.glob('/Applications/Xcode*.app'):
+              developer = app + '/Contents/Developer'
+              env = dict(os.environ, DEVELOPER_DIR=developer)
+              p = subprocess.run(['xcodebuild','-version'], env=env, text=True, capture_output=True)
+              match = re.search(r'Xcode (\d+(?:\.\d+)*)', p.stdout)
+              if match and int(match.group(1).split('.')[0]) >= 27:
+                  candidates.append((tuple(map(int, match.group(1).split('.'))), developer))
+          if not candidates:
+              raise SystemExit('Xcode 27 or newer is required for direct application actions')
+          selected = max(candidates)[1]
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('DEVELOPER_DIR=' + selected + '\n')
+          PY
       - name: Construct a temporary compiler interface from verified firmware exports
         run: |
           set -euo pipefail
@@ -36,11 +54,11 @@ jobs:
               src=original/"Modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface"
           s=src.read_text()
           assert "-module-name WidgetKit" in s
-          assert "disablesControlStateCaching" not in s
+          has_native = "disablesControlStateCaching" in s
           declaration="\n@available(iOS 18.0, *)\nextension SwiftUI.ControlWidgetConfiguration {\n  @_Concurrency.MainActor @preconcurrency public func disablesControlStateCaching() -> some SwiftUI.ControlWidgetConfiguration\n}\n"
           for name in ["arm64e-apple-ios.swiftinterface","arm64-apple-ios.swiftinterface"]:
-              (modules/name).write_text(s+declaration)
-              (framework/"Modules/WidgetKit.swiftmodule"/name).write_text(s+declaration)
+              (modules/name).write_text(s if has_native else s+declaration)
+              (framework/"Modules/WidgetKit.swiftmodule"/name).write_text(s if has_native else s+declaration)
           # Do not let a serialized prebuilt module override the experimental declaration.
           for p in (framework/"Modules/WidgetKit.swiftmodule").glob("*.swiftmodule"):
               if p.is_file(): p.unlink()
@@ -65,16 +83,19 @@ jobs:
           }
           EOF
           # Build the actual module from the reconstructed interface explicitly, rather than relying on module filename discovery.
-          xcrun --sdk iphoneos swiftc -frontend -compile-module-from-interface native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface -module-name WidgetKit -target arm64-apple-ios26.0 -sdk "$SDK" -module-cache-path "$PWD/native-abi/ios-module-cache" -o native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftmodule 2>&1 | tee native-abi/module.log
+          xcrun --sdk iphoneos swiftc -frontend -compile-module-from-interface native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftinterface -module-name WidgetKit -target arm64-apple-ios27.0 -sdk "$SDK" -module-cache-path "$PWD/native-abi/ios-module-cache" -o native-abi/modules/WidgetKit.swiftmodule/arm64-apple-ios.swiftmodule 2>&1 | tee native-abi/module.log
           # Verify both compiler-generated references before packaging the application.
-          xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios26.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
+          xcrun --sdk iphoneos swiftc -emit-library -module-name LabNativeProbe -target arm64-apple-ios27.0 -sdk "$SDK" -I "$PWD/native-abi/modules" -F "$PWD/native-abi/frameworks" -module-cache-path "$PWD/native-abi/ios-module-cache" native-abi/probe.swift -o native-abi/probe.dylib 2>&1 | tee native-abi/probe.log
           nm -u native-abi/probe.dylib | tee native-abi/probe-symbols.txt
           grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' native-abi/probe-symbols.txt
           grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' native-abi/probe-symbols.txt
           otool -L native-abi/probe.dylib | tee native-abi/probe-loads.txt
           grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit' native-abi/probe-loads.txt
-      - name: Check recovered behavior and presentation
-        run: python3 Tools/recovery_gate.py
+      - name: Verify source and widget regression suites
+        run: |
+          python3 Tools/verify_integration.py
+          python3 Tools/recovery_gate.py
+          bash Tools/test_widgets.sh
       - name: Generate and audit symbols
         run: |
           command -v xcodegen || brew install xcodegen
@@ -93,15 +114,15 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios
-      - name: Build pinned ClearSign profile renewal library
-        run: bash Tools/build_clearsign.sh
+      - name: Build pinned Grimoire signing profile renewal library
+        run: bash Tools/build_signing.sh
       - name: Generate Xcode project
         run: xcodegen generate
       - name: Compile Swift and link application
         timeout-minutes: 10
         run: |
           set -o pipefail
-          xcodebuild -project ClearControl.xcodeproj -scheme ClearControl -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
+          xcodebuild -project Grimoire.xcodeproj -scheme Grimoire -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO "OTHER_SWIFT_FLAGS=-I $PWD/native-abi/modules -F $PWD/native-abi/frameworks" "FRAMEWORK_SEARCH_PATHS=$PWD/native-abi/frameworks" -resultBundlePath build-result.xcresult build 2>&1 | tee build.log
       - name: Upload build diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,12 +137,17 @@ jobs:
       - name: Package
         run: |
           set -euo pipefail
-          app=build/Build/Products/Release-iphoneos/ClearControl.app
-          ext="$app/PlugIns/ClearControlExtension.appex"
-          test -s "$app/ClearControl"
+          app=build/Build/Products/Release-iphoneos/Grimoire.app
+          ext="$app/PlugIns/GrimoireControlsExtension.appex"
+          test -s "$app/Grimoire"
           test -s "$app/Assets.car"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist" | grep -Fx AppIcon
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Info.plist" | grep -Fx Grimoire
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Info.plist" | grep -Fx Grimoire
+          widgets="$app/PlugIns/GrimoireWidgetsExtension.appex"
+          test -s "$widgets/GrimoireWidgetsExtension"
+          test -s "$widgets/Metadata.appintents/extract.actionsdata"
+          python3 Modules/HomeWidgets/Tools/check_shortcut_metadata.py "$app" "$widgets" "$ext"
+          python3 Tools/verify_integration.py --bundle "$app"
           test -s "$app/ui-icons-audit.json"
           for image in App/ui-*.png; do cp "$image" "$app/$(basename "$image")"; done
           for image in header-home.jpg header-controls.jpg header-signature.jpg preview-pastel.png preview-negro.png preview-colorido-small.png preview-favorites-green.png preview-colorido-small-green.png; do
@@ -133,25 +159,25 @@ jobs:
             fi
             cmp "App/$image" "$app/$image"
           done
-          test -s "$ext/ClearControlExtension"
-          nm -u "$ext/ClearControlExtension" > build/native-cache-symbols.txt
+          test -s "$ext/GrimoireControlsExtension"
+          nm -u "$ext/GrimoireControlsExtension" > build/native-cache-symbols.txt
           grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryF' build/native-cache-symbols.txt
           grep -F '_$s7SwiftUI26ControlWidgetConfigurationP0D3KitE08disablesC12StateCachingQryFQOMQ' build/native-cache-symbols.txt
-          otool -L "$ext/ClearControlExtension" | grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit'
+          otool -L "$ext/GrimoireControlsExtension" | grep -F '/System/Library/Frameworks/WidgetKit.framework/WidgetKit'
           test -z "$(find "$app" -name WidgetKit.framework -o -name probe.dylib)"
-          for plist in "$app/Info.plist" "$ext/Info.plist"; do
+          for plist in "$app/Info.plist" "$ext/Info.plist" "$widgets/Info.plist"; do
             /usr/libexec/PlistBuddy -c 'Set :MinimumOSVersion 27.2.1' "$plist"
           done
           test -s "$ext/Assets.car"
           xcrun assetutil --info "$ext/Assets.car" > build/control-assets.json
-          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==48; t=json.load(open("theme-assets.json")); expected=e|{n+"_small" for n in e}|{s["asset"] for s in list(t["overrides"].values())+t["additional"]}; assert len(expected)==117 and expected<=a, expected-a'
+          python3 -c 'import json; c=json.load(open("controls.json")); e={s["asset"] for x in c for s in [x.get("on"),x.get("off"),x.get("charging")] if s}; a={x.get("Name") for x in json.load(open("build/control-assets.json"))}; assert len(e)==49; t=json.load(open("theme-assets.json")); expected=e|{n+"_small" for n in e}|{s["asset"] for s in list(t["overrides"].values())+t["additional"]}; assert len(expected)==119 and expected<=a, expected-a'
           /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext/Info.plist" | grep -Fx com.apple.widgetkit-extension
-          for plist in "$app/Info.plist" "$ext/Info.plist"; do
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.6.13
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 41
+          for plist in "$app/Info.plist" "$ext/Info.plist" "$widgets/Info.plist"; do
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 1.0.0
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx 50
           done
-          /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.clearcontrol.app.clearsign
-          test -s Signing/Native/libclearsign.a
+          /usr/libexec/PlistBuddy -c 'Print :BGTaskSchedulerPermittedIdentifiers:0' "$app/Info.plist" | grep -Fx com.grimoire.app.signing
+          test -s Signing/Native/libgrimoire_signing.a
           /usr/libexec/PlistBuddy -c 'Print :NSBonjourServices:0' "$app/Info.plist" | grep -Fx _remotepairing-pairable-host._tcp
           python3 - <<'PY'
           import json, pathlib, xml.etree.ElementTree as ET
@@ -165,19 +191,21 @@ jobs:
           assert w['on']['colors']==['#202020','#A6A6A6','#A6A6A6']
           assert [p.attrib['fill'] for p in ET.parse(w['on']['file']).getroot().findall('{*}path')]==w['on']['colors']
           PY
-          nm -g "$app/ClearControl" > build/native-symbols.txt
-          for sym in clearsign_setup_pair clearsign_setup_verify clearsign_setup_auth clearsign_setup_code clearsign_refresh clearcontrol_diagnose_states; do
+          nm -g "$app/Grimoire" > build/native-symbols.txt
+          for sym in grimoire_signing_setup_pair grimoire_signing_setup_verify grimoire_signing_setup_auth grimoire_signing_setup_code grimoire_signing_refresh grimoire_diagnose_states; do
             grep -q "_$sym$" build/native-symbols.txt
           done
           test -s "$app/Metadata.appintents/extract.actionsdata"
           test -s "$ext/Metadata.appintents/extract.actionsdata"
+          # Candidate is deliberately not a final IPA. Private artwork must be
+          # restored from the two approved original installations on the local packager.
           mkdir -p Payload
           cp -R "$app" Payload/
-          zip -qry Grimoire-v0.6.13-compiled-base.ipa Payload
-          unzip -t Grimoire-v0.6.13-compiled-base.ipa
-          shasum -a 256 Grimoire-v0.6.13-compiled-base.ipa
+          zip -qry Grimoire-v1.0.0-private-packaging-required.zip Payload
+          unzip -t Grimoire-v1.0.0-private-packaging-required.zip
+          shasum -a 256 Grimoire-v1.0.0-private-packaging-required.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Grimoire-v0.6.13-compiled-base
-          path: Grimoire-v0.6.13-compiled-base.ipa
+          name: Grimoire-v1.0.0-private-packaging-required
+          path: Grimoire-v1.0.0-private-packaging-required.zip
           if-no-files-found: error

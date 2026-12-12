@@ -1,0 +1,16 @@
+name: Grimoire source validation
+on:
+  push:
+    branches: [development/grimoire-1.0-unified]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/verify_integration.py
+      - run: python3 Tools/recovery_gate.py
+      - run: python3 -m compileall -q Tools Modules/HomeWidgets/Tools Signing

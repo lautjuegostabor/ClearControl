@@ -20,6 +20,7 @@ for directory, is_host in [(host, True), (widget, False)]:
     auto = {a['actionIdentifier'] for a in metadata.get('autoShortcuts', [])}
     if is_host:
         assert ids <= auto, 'Missing host AppShortcuts'
+        assert 'RenewGrimoireSigningIntent' in actions, 'Missing host-only signing action'
         root=(directory/'Metadata.appintents/root.ssu.yaml').read_text()
         assert root.splitlines().count('    bundleIdentifier: '+info['CFBundleIdentifier'])==1
     else:
@@ -35,8 +36,13 @@ for directory, is_host in [(host, True), (widget, False)]:
                 assert entity["contentTypeIdentifier"] == "com.apple.appintents.SystemShortcut", key
             print("Hello configuration and all five native SystemShortcut parameters emitted")
         assert not ids & auto, 'Duplicate shortcut provider'
-        assert 'ClearSignPreventiveIntent' not in actions, 'Signing action leaked into widget'
+        assert 'RenewGrimoireSigningIntent' not in actions, 'Signing action leaked into widget'
         assert actions['AdvanceSmall21'].get('allowedTargets') == target
         assert actions['AdvanceSmall21'].get('isDiscoverable') is True
         assert 'SelectPage' in actions
 print('Host registration, identical external action targets, widget navigation, original identifier verified. Runtime routing still requires device validation.')
+if len(sys.argv)>3:
+    controls=pathlib.Path(sys.argv[3])
+    control_actions=json.loads((controls/'Metadata.appintents/extract.actionsdata').read_bytes())['actions']
+    assert 'RenewGrimoireSigningIntent' not in control_actions
+    assert not (ids | {'NativeAppleWeatherIntent'}) & control_actions.keys(), 'Home widget actions leaked into controls'
