@@ -108,6 +108,19 @@ def assemble(candidate, grimoire, widgets, output):
             replacements[WID+n] = data
         for n in base|{"HelloIconManifest.json"}|{n for n in flat(w,OLD_WID) if re.fullmatch(r"SmallInfo(?:WeatherPastel-[\w-]+|Battery(?:Critical|Saving)?|Recharge)\.png",n)}:
             replacements[WID+n] = read(w,OLD_WID+n)
+        # Check every control row and the app navigation icons against the
+        # merged inventory. Original icons override regenerated versions.
+        controls = json.loads((ROOT/"controls.json").read_text())
+        icons = {"ui-"+item["off"]["asset"]+"-"+mode+".png"
+                 for item in controls for mode in ("black","white")}
+        icons |= {"ui-"+name+"-black.png" for name in (
+            "paintpalette","slider_horizontal_3","square_grid_2x2","signature",
+            "questionmark_circle","arrow_clockwise","arrow_clockwise_circle",
+            "stethoscope","gear","checkmark_circle","chevron_right","doc_text",
+            "doc_on_doc","checkmark","bell_slash","person_badge_key","arrow_up_right",
+            "bell","info_circle","trash","xmark","shield_checkered")}
+        for name in icons:
+            require(APP+name in replacements or APP+name in c.namelist(), "Missing Plumpy artwork: "+name)
         # Preserve original icon references, not the candidate fallback artwork.
         new_info = plistlib.loads(read(c, APP+"Info.plist"))
         old_info = plistlib.loads(read(g, OLD_APP+"Info.plist"))

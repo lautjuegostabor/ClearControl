@@ -30,12 +30,28 @@ enum ShortcutReceipt {
     private static func write(_ record: Record, _ kind: Kind, _ defaults: UserDefaults) {
         if let bytes = try? JSONEncoder().encode(record) { defaults.set(bytes, forKey: key(kind)) }
     }
+    // Only timestamps and acknowledgement flags cross the existing authorized
+    // Keychain group. Never export source names, activity values or forecasts.
+    struct Summary: Codable {
+        let received: Date
+        let acknowledged: Date?
+    }
+    private static func publish(_ record: Record, kind: Kind, defaults: UserDefaults) {
+        #if os(iOS)
+        guard defaults === UserDefaults.standard,
+              Bundle.main.bundleURL.lastPathComponent == "GrimoireWidgetsExtension.appex" else { return }
+        try? ShortcutBridge.publishReceipt(Summary(received: record.probe.created,
+            acknowledged: record.ack?.time), kind: kind)
+        #endif
+    }
     private static func current(_ record: Record, at now: Date) -> Bool {
         (0...86400).contains(now.timeIntervalSince(record.probe.created))
     }
     private static func replace(_ kind: Kind, at now: Date, source: String? = nil,
                                 steps: Int? = nil, kcal: Double? = nil, defaults: UserDefaults) {
-        write(Record(probe: Probe(id: UUID(), created: now, source: source, steps: steps, kcal: kcal), ack: nil), kind, defaults)
+        let record = Record(probe: Probe(id: UUID(), created: now, source: source, steps: steps, kcal: kcal), ack: nil)
+        write(record, kind, defaults)
+        publish(record, kind: kind, defaults: defaults)
     }
     static func startWeather(at now: Date, defaults: UserDefaults = .standard) {
         lock.lock(); defer { lock.unlock() }
@@ -72,6 +88,7 @@ enum ShortcutReceipt {
             guard matches else { continue }
             record.ack = Ack(id: p.id, time: now)
             write(record, kind, defaults)
+            publish(record, kind: kind, defaults: defaults)
         }
     }
     static func status(at now: Date = Date(), defaults: UserDefaults = .standard) -> String? {

@@ -1,6 +1,7 @@
 import AppIntents
 import Foundation
 import UserNotifications
+import UIKit
 
 /// Invoked by the user's existing notification automation after connecting
 /// the explicitly selected development VPN. The host owns the signing vault.
@@ -16,7 +17,15 @@ struct RenewGrimoireSigningIntent: AppIntent {
         guard !signing.running, !signing.setupActive else { throw RenewalIntentError("La firma está ocupada.") }
         signing.update()
         guard signing.configured else { throw RenewalIntentError("Configurá primero la firma de Grimoire.") }
-        let success = await signing.renew()
+        // Request the system's bounded background allowance. Expiration is
+        // cancellation, not evidence that renewal succeeded.
+        let work = Task { @MainActor in await signing.renew() }
+        let background = UIApplication.shared.beginBackgroundTask(withName: "Grimoire · Firma") {
+            work.cancel()
+            Task { @MainActor in signing.cancelCurrentRenewal() }
+        }
+        defer { if background != .invalid { UIApplication.shared.endBackgroundTask(background) } }
+        let success = await work.value
         let message = signing.status
         let content = UNMutableNotificationContent()
         content.title = "Grimoire · Firma"

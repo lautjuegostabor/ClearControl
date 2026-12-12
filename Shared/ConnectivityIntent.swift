@@ -231,6 +231,12 @@ enum ConnectivityBridge {
             observedDelivery = observedDelivery || present
             do { try await Task.sleep(nanoseconds: 150_000_000) } catch { return }
         }
+        // Renewal uses a longer automation. The acknowledgement is receipt only;
+        // never remove its request merely because the short control wait expired.
+        if setting == "renovar_firma" {
+            removeStaleRequests(await center.deliveredNotifications())
+            return
+        }
         // A request not yet observed as delivered may still be queued by iOS.
         // Do not cancel its opportunity to trigger the existing automation.
         let remaining = await center.deliveredNotifications()

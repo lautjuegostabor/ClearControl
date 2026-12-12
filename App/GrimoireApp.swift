@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 import WidgetKit
 import UIKit
+import EventKit
 
 // Foreground delivery must reach Notification Center too; keep all other
 // foreground notifications at their existing default presentation behavior.
@@ -45,9 +46,6 @@ struct SetupView: View {
     @State private var appearance = AppearancePreference.saved
     @State private var appearanceBusy = false
     @State private var appearanceStatus = ""
-    @State private var permission = "Comprobando…"
-    @State private var authorized = false
-    @State private var permissionBusy = false
     @State private var helpStatus = ""
     @State private var controlStatus = ""
     @State private var copied: String?
@@ -102,14 +100,16 @@ struct SetupView: View {
         .font(.system(.body, design: .default))
         .tint(ink)
         .toggleStyle(GrimoireToggleStyle())
-        .task { await readPermission() }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
+            guard scenePhase == .active, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+            for kind in HelloEventPolicy.kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 // Preserve the original activation refresh; the system may have changed outside the app.
                 ControlCenter.shared.reloadAllControls()
                 GrimoireSigning.shared.update()
                 GrimoireSigning.shared.schedule()
-                Task { await readPermission() }
             }
         }
     }
@@ -319,7 +319,7 @@ struct SetupView: View {
                     if spec.id.hasPrefix("refresh_") {
                         Text("No requiere otro atajo. Consulta las fuentes disponibles y conserva los estados sin verificar.").font(.caption).foregroundStyle(.secondary)
                     } else if spec.id == "renovar_firma" {
-                        Text("En Atajos: conectá LocalDevVPN por nombre, esperá a que esté disponible, ejecutá Renovar perfiles de Grimoire y finalizá la solicitud con su identificador. No se desconecta una VPN cuyo estado previo no pueda comprobarse.").font(.caption).foregroundStyle(.secondary)
+                        Text("En Atajos: primero finalizá la solicitud con su identificador; después conectá LocalDevVPN por nombre y ejecutá Renovar perfiles de Grimoire. La confirmación inicial solo indica recepción. No se desconecta una VPN cuyo estado previo no pueda comprobarse.").font(.caption).foregroundStyle(.secondary)
                     } else {
                         Text(spec.usesLegacyAlternation ? "Conservá la acción de alternar de tu automatización actual." : "Conservá los códigos y acciones existentes. Los sufijos _on y _off requieren activar o desactivar explícitamente.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -340,7 +340,7 @@ struct SetupView: View {
         case "brillo_min": return "Establece el brillo al 0 %."
         case "chatgpt", "chatgpt_r2", "chatgpt_taco": return "Abre ChatGPT mediante la misma automatización existente."
         case "reloj": return "Abre la app Reloj. En tu automatización, añadí el código reloj y la acción Abrir app → Reloj."
-        case "renovar_firma": return "En tu automatización de Grimoire, para el código renovar_firma, conectá explícitamente la VPN de desarrollo (no la VPN de uso general) y ejecutá Renovar perfiles de Grimoire. La acción solo confirma éxito después de releer los tres perfiles."
+        case "renovar_firma": return "En tu automatización de Grimoire, para el código renovar_firma, confirmá la recepción, conectá explícitamente la VPN de desarrollo (no la VPN de uso general) y ejecutá Renovar perfiles de Grimoire. La acción solo confirma éxito después de releer los tres perfiles."
         case "refresh_stark", "refresh_fantasy": return "Consulta los estados disponibles sin cambiar ajustes; actualiza los controles y conserva los desconocidos."
         default: return "Cambia " + spec.name + " mediante Atajos."
         }
@@ -374,27 +374,7 @@ struct SetupView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header("Ayuda")
                 editorialCard("A tu ritmo.", subtitle: "GUÍA", image: "header-signature-crop")
-                panel {
-                    Text("Permisos").font(.headline)
-                    LabeledContent("Notificaciones", value: permission)
-                    if !authorized {
-                        action("Autorizar notificaciones", symbol: "bell", busy: permissionBusy) {
-                            permissionBusy = true
-                            Task { @MainActor in
-                                defer { permissionBusy = false }
-                                do { _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]); await readPermission() }
-                                catch { permission = error.localizedDescription }
-                            }
-                        }
-                    }
-                    action("Abrir Ajustes", symbol: "gear") {
-                        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-                        UIApplication.shared.open(url) { ok in
-                            if !ok { Task { @MainActor in helpStatus = "No se pudo abrir Ajustes." } }
-                        }
-                    }
-                    Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para Grimoire. En los filtros de Atajos usá el título Grimoire. Volvé a seleccionar las acciones de esta instalación.").font(.footnote)
-                }
+                panel { GrimoirePermissionsPanel() }
                 panel {
                     Text("Manual de configuración").font(.headline)
                     Text("Guía completa de Grimoire, con instrucciones y enlaces para configurar Atajos, controles y firma. Disponible sin conexión.").font(.subheadline).foregroundStyle(.secondary)
@@ -441,17 +421,6 @@ struct SetupView: View {
         }.background(background).navigationBarTitleDisplayMode(.inline)
     }
 
-    private func readPermission() async {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        switch settings.authorizationStatus {
-        case .authorized: permission = "Autorizadas"
-        case .provisional: permission = "Provisionales"
-        case .denied: permission = "Denegadas"
-        case .notDetermined: permission = "Sin solicitar"
-        default: permission = "Estado no disponible"
-        }
-    }
     private func applyAppearance(_ mode: AppearanceMode) {
         guard !appearanceBusy else { return }
         appearanceBusy = true

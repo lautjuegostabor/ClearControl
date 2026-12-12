@@ -310,11 +310,12 @@ private struct SignReceipt:Codable {
             schedule()
         }
     }
+    func cancelCurrentRenewal() { if running { nativeCancelRefresh() } }
     func renew(automaticRun:Bool=false) async -> Bool {
         guard !running,!setupActive,let data=GrimoireSigningVault.load() else{return false}
         let profiles=EmbeddedProfile.installed()
         guard profiles.count==EmbeddedProfile.requiredCount,let until=currentExpiry(profiles) else{status="Faltan perfiles válidos de Grimoire, Controles o Widgets.";return false}
-        guard until>Date() else{status="Firma vencida: recuperá la instalación con BariStore.";return false}
+        guard until>Date() else{status="Firma vencida: volvé a firmar la instalación con tu firmador.";return false}
         if automaticRun {
             guard automatic,until.timeIntervalSinceNow<=5*86400 else{return true}
             let last=UserDefaults.standard.double(forKey:attemptKey)
@@ -335,7 +336,7 @@ private struct SignReceipt:Codable {
             }.value
             try Task.checkCancellation()
             // Preserve the prior session on failure.
-            guard response.result.ok,let e=response.result.expiry else{
+            guard response.result.ok,response.result.profilesVerified == true,let e=response.result.expiry else{
                 status="Renovación no confirmada: "+Self.explanation(response.result.code)
                 return false
             }

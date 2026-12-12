@@ -30,8 +30,9 @@ struct PlumpyIcon: View {
                         .foregroundStyle(iconInk)
                 }
             } else {
-                Image(systemName: isControl ? "circle" : name).resizable().scaledToFit()
-                    .foregroundStyle(iconInk)
+                // The packaging gate requires all used artwork. Do not substitute
+                // an unrelated glyph if a damaged installation lacks an asset.
+                Color.clear
             }
         }.frame(width: size, height: size).accessibilityHidden(true)
     }

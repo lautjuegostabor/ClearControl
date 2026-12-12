@@ -9,8 +9,8 @@ enum ShortcutBridgeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingProfile: return "No se encontró la identidad de la firma instalada."
-        case .denied(let s): return "No hay acceso al puente local de GrimoireWidget (Keychain \(s))."
-        case .unverified: return "El widget aún no confirmó el puente local. Ejecutá Diagnóstico GrimoireWidget con un widget añadido."
+        case .denied(let s): return "No hay acceso al puente local de Grimoire (Keychain \(s))."
+        case .unverified: return "El widget aún no confirmó el puente local. Ejecutá Diagnóstico Grimoire con un widget añadido."
         case .invalid: return "Datos del puente local inválidos."
         }
     }
@@ -102,6 +102,30 @@ enum ShortcutBridge {
     static func reportAppearance(_ receipt: AppearanceDescriptorReceipt) throws {
         try put(receipt, appearanceKey("descriptor"))
         guard try appearanceDescriptor() == receipt else { throw ShortcutBridgeError.invalid }
+    }
+    // Read-only on the host; writes originate only in the widget extension.
+    static func publishReceipt(_ receipt: ShortcutReceipt.Summary, kind: ShortcutReceipt.Kind) throws {
+        guard Bundle.main.bundleURL.lastPathComponent == "GrimoireWidgetsExtension.appex" else {
+            throw ShortcutBridgeError.invalid
+        }
+        try put(receipt, appearanceKey("receipt." + kind.rawValue))
+    }
+    static func receiptReport(at now: Date = Date()) -> String {
+        do {
+            return try [ShortcutReceipt.Kind.weather, .activity].map { kind in
+                guard let receipt = try get(ShortcutReceipt.Summary.self, appearanceKey("receipt." + kind.rawValue)) else {
+                    return kind.label + ": sin comprobante accesible"
+                }
+                guard (0...86400).contains(now.timeIntervalSince(receipt.received)) else {
+                    return kind.label + ": comprobante anterior a 24 h o fecha no válida"
+                }
+                let date = receipt.received.formatted(date: .abbreviated, time: .shortened)
+                let confirmed = receipt.acknowledged.map { $0 >= receipt.received && $0 <= now } ?? false
+                return kind.label + ": " + date + (confirmed ? " · timeline confirmado" : " · recibido, timeline pendiente")
+            }.joined(separator: "\n")
+        } catch {
+            return "No hay acceso comprobado al grupo Keychain de widgets. Ejecutá Diagnóstico Grimoire en Atajos para leer los comprobantes directamente en WidgetKit. No equivale a un fallo de clima o actividad."
+        }
     }
     static func beginProbe() throws {
         try put(Probe(id: UUID(), created: Date()), "probe")

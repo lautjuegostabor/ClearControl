@@ -69,6 +69,10 @@ private struct SmallInfoProvider: AppIntentTimelineProvider {
         }
         let now = Date()
         let cache = ForecastDisk.cached(at: now)
+        if !context.isPreview {
+            ShortcutReceipt.confirmTimeline(at: now, weatherSource: cache?.source,
+                weatherFetchedAt: cache?.fetchedAt, activity: nil)
+        }
         let event = context.isPreview ? HelloEventReading.preview : await HelloCalendarSource.shared.read(at: now)
         let refresh = HelloEventPolicy.refresh(at: now, event: event, weather: ForecastDisk.nextRefresh(at: now, cache: cache))
         return Timeline(entries: [SmallInfoEntry(date: now, reading: cache?.reading(at: now) ?? .empty,

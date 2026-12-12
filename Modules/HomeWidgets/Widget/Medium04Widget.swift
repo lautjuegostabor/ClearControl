@@ -50,6 +50,10 @@ private struct Medium04Provider: AppIntentTimelineProvider {
         }
         let now = Date()
         let cache = ForecastDisk.cached(at: now)
+        if !context.isPreview {
+            ShortcutReceipt.confirmTimeline(at: now, weatherSource: cache?.source,
+                weatherFetchedAt: cache?.fetchedAt, activity: nil)
+        }
         let next = ForecastDisk.nextRefresh(at: now, cache: cache)
         let midnight = Calendar.autoupdatingCurrent.dateInterval(of: .day, for: now)?.end ?? now.addingTimeInterval(3600)
         let nextHour = Date(timeIntervalSince1970: (floor(now.timeIntervalSince1970 / 3600) + 1) * 3600)

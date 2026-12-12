@@ -74,6 +74,8 @@ private enum CandidateProbe {
                     Text(report).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
                         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                    Link("Consultar comprobantes directamente en Atajos", destination: URL(string: "shortcuts://")!)
+                        .font(.footnote)
                     Button {
                         UIPasteboard.general.string = report
                         copied = true
@@ -105,7 +107,7 @@ private enum CandidateProbe {
                 + "\n\nWidgets añadidos:\n" + installed
                 + "\nApariencia: " + WidgetAppearancePreference.current().label + " · entrega: " + delivery
                 + "\n" + WidgetAppearancePreference.transportStatus()
-                + "\nClima y actividad: las cachés de la extensión no se leen como si fueran locales al host."
+                + "\nClima y actividad (comprobantes de WidgetKit):\n" + ShortcutBridge.receiptReport()
                 + "\n" + Self.permissions(notifications.authorizationStatus)
                 + "\n\nFirma: " + (signing.configured ? "sesión configurada" : "sin configurar")
                 + "\nVencimiento conocido: " + expiry + "\n" + signing.status

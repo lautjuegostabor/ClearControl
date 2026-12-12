@@ -40,7 +40,7 @@ enum AppearanceNotifyError: LocalizedError {
     case invalidNamespace, invalidValue, operation(String, UInt32), readback
     var errorDescription: String? {
         switch self {
-        case .invalidNamespace: return "Identidad de GrimoireWidget no reconocida."
+        case .invalidNamespace: return "Identidad de Grimoire no reconocida."
         case .invalidValue: return "Valor de apariencia inválido."
         case .operation(let name, let status): return "Darwin Notify \(name): \(status)."
         case .readback: return "El sistema no conservó el valor enviado."
