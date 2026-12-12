@@ -14,7 +14,9 @@ else:
     subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','1024x1024','--output',str(icon/'icon.png')],check=True)
 (icon/'Contents.json').write_text(json.dumps({'info':info,'images':[{'filename':'icon.png','idiom':'universal','platform':'ios','size':'1024x1024'}]}))
 # The extension originates local notifications. Supply its own copy of the
-# approved launcher icon, with explicit bundle metadata in project.yml.
+# temporary build artwork, with explicit bundle metadata in project.yml.
+# The private packager replaces both extension icons with brand-frieren.png.
+# Host launcher icon remains unchanged.
 for size, suffix in [(60,''),(120,'@2x'),(180,'@3x')]:
     subprocess.run(['sips','-z',str(size),str(size),str(icon/'icon.png'),'--out',str(root/'Widget'/('GrimoireNotificationIcon'+suffix+'.png'))],check=True)
 # Use the exact same approved extension artwork in the home widget extension.

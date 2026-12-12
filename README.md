@@ -25,3 +25,5 @@ El empaquetador conserva los binarios y metadatos nuevos, transfiere exclusivame
 ## Extensión del catálogo
 
 Para un control: actualizar controls.json y su SVG, ControlCatalog.swift, el registro de la extensión y el grupo de presentación. Los validadores rechazan diferencias. Para un widget: registrar su configuración en el bundle de Modules/HomeWidgets/Widget, conservar la configuración independiente y ampliar la auditoría y las pruebas correspondientes.
+
+The final private packager derives the extension notification PNGs from the verified in-app brand image, at 60/120/180 px. The app's original launcher artwork is preserved. iOS controls whether a notification displays the containing app icon rather than the extension's own icon; this is not a guaranteed separate icon for host notifications.

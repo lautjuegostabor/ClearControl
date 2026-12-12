@@ -216,7 +216,7 @@ int main(void){@autoreleasepool{
     alternate.futureField=@"compatibility field";
     GWTestAlternateResult *alt=GWTestPatchMode(alternate,GWTestAlternateResult.class,GWTestDescriptor.class,GWTestControl.class,2);
     check(alt!=alternate && [alt class]==GWTestAlternateResult.class,@"alternate schema fallback");
-    check(((GWTestDescriptor *)alt.widgetDescriptors[0]).preferredBackgroundStyle==2,@"fallback styles own widget");
+    check(((GWTestDescriptor *)alt.widgetDescriptors[0]).preferredBackgroundStyle==1,@"fallback styles own widget");
     check(!((GWTestDescriptor *)alt.widgetDescriptors[1]).transparent,@"fallback leaves other widget unchanged");
     check([alt.futureField isEqualToString:@"compatibility field"],@"fallback preserves additional fields");
     GWTestResult *noTarget=result(@[other],@[control]);

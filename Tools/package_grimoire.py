@@ -18,6 +18,7 @@ OLD_WID = OLD_WAPP + "PlugIns/ClearWidgetExtension.appex/"
 ALBUM = json.loads((WT / "album_resource_hashes.json").read_text())
 KNOWN = {
     "Assets.car": "f8b9aa563c7565e16d4a65201c5aeff314d5099b4581551bf038b322d282a2e2",
+    "Dosis-Bold.ttf": "dd3c44279a82d13cd08f1e7d3f4b3cfa9ea1c536b3f35882a0f6a6cee44e18f7",
     "VolteRounded-Bold.ttf": "b3d000f9cf04b72278c3194876de2abb62e302bd6d9acabacd936549c0a3e822",
     "CrystalMediumSurface.png": "c9413a543b4d037441b512455716553839c998f74c3acb68e8fba7098474ad4a",
     "CrystalSharedMedium.png": "65f90b15e75733426b31651459edaea9f821273ba127c4b9fcf6f7130c727a87",
@@ -31,6 +32,7 @@ KNOWN = {
 HEADER_FILES = ("brand-frieren.png", "header-home.jpg", "header-controls.jpg",
                 "header-grimoire.jpg", "header-help.jpg", "header-signature-crop.jpg")
 ICONS = ("GrimoireNotificationIcon.png", "GrimoireNotificationIcon@2x.png", "GrimoireNotificationIcon@3x.png")
+BRAND_SHA256 = "e111834b6cb139cabcf3c93a75168be602f9ff6374070613f4101b0e82e019a5"
 def require(ok, msg):
     if not ok: raise ValueError(msg)
 def digest(data): return hashlib.sha256(data).hexdigest()
@@ -93,9 +95,20 @@ def assemble(candidate, grimoire, widgets, output):
         for n in flat(g,OLD_APP):
             if re.fullmatch(r"ui-[\w-]+\.png",n):
                 replacements[APP+n] = read(g,OLD_APP+n)
-        for n in ICONS:
-            for prefix in (CTRL,WID):
-                replacements[prefix+n] = read(g, OLD_CTRL+n)
+        # Use the approved in-app mark, not the launcher artwork, in both extensions.
+        from PIL import Image
+        brand = replacements[APP+"brand-frieren.png"]
+        require(digest(brand)==BRAND_SHA256, "Unexpected in-app brand image")
+        notification_hashes = {}
+        with Image.open(io.BytesIO(brand)) as original:
+            require(original.size==(1254,1254), "Unexpected brand dimensions")
+            original = original.convert("RGBA")
+            for name,size in zip(ICONS,(60,120,180)):
+                data=io.BytesIO()
+                original.resize((size,size),Image.Resampling.LANCZOS).save(data,format="PNG")
+                for prefix in (CTRL,WID):
+                    replacements[prefix+name] = data.getvalue()
+                    notification_hashes[prefix+name] = digest(data.getvalue())
         hello = json.loads(read(w,OLD_WID+"HelloIconManifest.json"))
         base = {"SmallInfoCalendar.png","SmallInfoEventPlus.png","SmallInfoEventOne.png"}
         weather = {n for n in ALBUM if n.endswith(".png")}
@@ -158,6 +171,11 @@ def assemble(candidate, grimoire, widgets, output):
                     i.compress_type=zipfile.ZIP_DEFLATED
                     out.writestr(i,data)
             with zipfile.ZipFile(pending) as out:
+                for name,expected in notification_hashes.items():
+                    require(digest(out.read(name))==expected, "Notification icon mismatch: "+name)
+                require(digest(out.read(APP+"brand-frieren.png"))==BRAND_SHA256,"In-app mark mismatch")
+                for name in appicons:
+                    require(out.read(APP+name)==read(g,OLD_APP+name), "Launcher icon changed: "+name)
                 checked(out)
                 require(out.testzip() is None,"ZIP CRC failure")
                 for n,h in hashes.items():

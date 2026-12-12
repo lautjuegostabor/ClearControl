@@ -1,4 +1,4 @@
-name: Build Grimoire 1.0 candidate
+name: Build Grimoire 1.0 integrated catalog
 on:
   workflow_dispatch:
   push:

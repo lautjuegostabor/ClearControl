@@ -35,6 +35,8 @@ def check_source():
     assert "GrimoirePermissionsPanel()" in read("App/GrimoireApp.swift")
     assert "requestAuthorization" not in read("Modules/HomeWidgets/App/GrimoireWidgetsPage.swift")
     assert "ShortcutBridge.receiptReport()" in read("App/GrimoireDiagnosticView.swift")
+    assert "BRAND_SHA256" in read("Tools/package_grimoire.py")
+    assert "notification_hashes" in read("Tools/package_grimoire.py")
     assert "response.result.profilesVerified == true" in read("App/GrimoireSigning.swift")
     assert '"profilesVerified":true' in read("Signing/lib.rs")
     assert '"profilesVerified":false' in read("Signing/lib.rs")
