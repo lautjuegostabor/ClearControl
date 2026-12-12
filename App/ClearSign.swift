@@ -42,12 +42,26 @@ private struct EmbeddedProfile {
             signingCertificateSHA256=nil;expires=exp
         }
     }
+    // Inventory is explicit: never silently renew a subset of the installed app.
+    // Read effective bundle identifiers from the signed bundles (sideload may rewrite them).
+    static let requiredExtensions = ["ClearControlExtension.appex", "GrimoireWidgetsExtension.appex"]
+    static let requiredCount = 1 + requiredExtensions.count
     static func installed() -> [EmbeddedProfile] {
         guard let main=EmbeddedProfile(.main),let dir=Bundle.main.builtInPlugInsURL,
-              let urls=try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil),
-              let extURL=urls.first(where:{$0.pathExtension=="appex"}),
-              let ext=Bundle(url:extURL).flatMap(EmbeddedProfile.init) else{return []}
-        return [main,ext]
+              let urls=try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil) else{return []}
+        let extensions=urls.filter{$0.pathExtension=="appex"}
+        guard extensions.count==requiredExtensions.count,
+              Set(extensions.map(\.lastPathComponent))==Set(requiredExtensions) else{return []}
+        var profiles=[main]
+        for name in requiredExtensions {
+            guard let url=extensions.first(where:{$0.lastPathComponent==name}),
+                  let ext=Bundle(url:url).flatMap(EmbeddedProfile.init),
+                  ext.team==main.team,ext.bundleID.hasPrefix(main.bundleID+".") else{return []}
+            profiles.append(ext)
+        }
+        guard Set(profiles.map(\.bundleID)).count==requiredCount,
+              Set(profiles.map(\.uuid)).count==requiredCount else{return []}
+        return profiles
     }
 }
 
@@ -153,7 +167,7 @@ private struct SignReceipt:Codable {
         return SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
     }
     private func currentExpiry(_ profiles:[EmbeddedProfile])->Date? {
-        guard let embedded=profiles.map(\.expires).min(),profiles.count==2 else{return nil}
+        guard let embedded=profiles.map(\.expires).min(),profiles.count==EmbeddedProfile.requiredCount else{return nil}
         if let d=UserDefaults.standard.data(forKey:receiptKey),let r=try? JSONDecoder().decode(SignReceipt.self,from:d),
            r.installation==installation(profiles){return max(embedded,r.expiry)}
         return embedded
@@ -161,8 +175,8 @@ private struct SignReceipt:Codable {
     func update(){
         configured=ClearSignVault.load() != nil
         expiry=currentExpiry(EmbeddedProfile.installed())
-        if !configured{status="Configurá tu cuenta Apple y el emparejamiento directamente en ClearControl."}
-        else if expiry==nil{status="No se pudieron leer los dos perfiles incluidos."}
+        if !configured{status="Configurá tu cuenta Apple y el emparejamiento directamente en Grimoire."}
+        else if expiry==nil{status="No se pudieron leer los tres perfiles incluidos."}
         else if status=="Sin configurar" || status.hasPrefix("Configurá"){status="Sesión guardada. Pendiente de renovación comprobada."}
     }
     func register(){
@@ -299,14 +313,14 @@ private struct SignReceipt:Codable {
     func renew(automaticRun:Bool=false) async -> Bool {
         guard !running,!setupActive,let data=ClearSignVault.load() else{return false}
         let profiles=EmbeddedProfile.installed()
-        guard profiles.count==2,let until=currentExpiry(profiles) else{status="No hay dos perfiles válidos para comprobar.";return false}
+        guard profiles.count==EmbeddedProfile.requiredCount,let until=currentExpiry(profiles) else{status="Faltan perfiles válidos de Grimoire, Controles o Widgets.";return false}
         guard until>Date() else{status="Firma vencida: recuperá la instalación con BariStore.";return false}
         if automaticRun {
             guard automatic,until.timeIntervalSinceNow<=5*86400 else{return true}
             let last=UserDefaults.standard.double(forKey:attemptKey)
             guard Date().timeIntervalSince1970-last>=6*3600 else{return false}
         }
-        running=true;status="Solicitando perfiles de app y extensión…"
+        running=true;status="Solicitando perfiles de Grimoire, Controles y Widgets…"
         UserDefaults.standard.set(Date().timeIntervalSince1970,forKey:attemptKey)
         // Schedule the next attempt before network I/O, even if iOS terminates this task.
         schedule()
@@ -330,7 +344,7 @@ private struct SignReceipt:Codable {
             guard new>until else{status="El vencimiento no se extendió.";return false}
             let receipt=SignReceipt(installation:installation(profiles),expiry:new,at:Date())
             UserDefaults.standard.set(try JSONEncoder().encode(receipt),forKey:receiptKey)
-            expiry=new;status="Ambos perfiles nuevos comprobados en el dispositivo. Vigencia de ejecución aún sujeta a iOS."
+            expiry=new;status="Los tres perfiles nuevos se comprobaron en el dispositivo. Vigencia de ejecución aún sujeta a iOS."
             return true
         }catch{status="Renovación no confirmada: "+error.localizedDescription;return false}
     }
@@ -365,12 +379,13 @@ private struct SignReceipt:Codable {
         case "renewal_identity_missing","renewal_identity_rejected":return "identidad Anisette no disponible o rechazada; sesión original conservada."
         case "session_unavailable","session_route_invalid":return "sesión de Apple no disponible. Requiere configuración local explícita."
         case "vpn_or_pairing_unavailable","pairing_missing":return "LocalDevVPN o emparejamiento no disponible."
+        case "expected_grimoire_profiles":return "faltan los perfiles de Grimoire, Controles o Widgets."
         case "certificate_changed","entitlements_changed","profile_identity_mismatch","device_mismatch":return "el perfil no coincide con la firma instalada; no se instaló."
         case "profile_not_extended":return "Apple todavía no extendió el vencimiento. Se conserva la vigencia anterior; el intento automático se reprogramará."
         case "signing_certificate_expires":return "el certificado de firma limita el vencimiento. Renovar perfiles no puede prolongarlo; requiere firma nueva."
         case "refresh_cancelled":return "iOS interrumpió la tarea; no se confirmó un nuevo vencimiento."
-        case "profile_readback_partial":return "renovación parcial: solo uno de los dos perfiles nuevos está en el dispositivo."
-        case "profile_readback_missing":return "ninguno de los dos perfiles nuevos se encontró en el dispositivo."
+        case "profile_readback_partial":return "renovación parcial: solo una parte de los perfiles nuevos está en el dispositivo."
+        case "profile_readback_missing":return "ninguno de los tres perfiles nuevos se encontró en el dispositivo."
         case "profile_readback_unavailable","profile_readback_refused","profile_readback_invalid":return "no se pudo comprobar la lista de perfiles del dispositivo."
         case "device_install_uncertain","device_install_unconfirmed","device_install_failed":return "instalación incierta; no se registró un nuevo vencimiento."
         case "portal:team_not_authorized":return "la cuenta de firma no pertenece al equipo que firmó esta copia. Usá la instalación con otra cuenta."

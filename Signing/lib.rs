@@ -123,31 +123,54 @@ async fn readback(session: &Session, expected: &[(&[u8], u64)]) -> Result<u64,St
     let installed = reply.get("Payload").and_then(Value::as_array).ok_or("profile_readback_invalid")?;
     verified_expiry(expected, installed)
 }
+const REQUIRED_PROFILE_COUNT: usize = 3;
+// Three 1 MB profiles may each expand by 4/3 in Base64; retain a bounded input.
+const MAX_RENEWAL_INPUT: usize = 4_100_000;
 fn verified_expiry(expected: &[(&[u8], u64)], installed: &[Value]) -> Result<u64,String> {
-    if expected.len() != 2 || expected[0].0 == expected[1].0 { return Err("profile_readback_invalid".into()); }
+    if expected.len() != REQUIRED_PROFILE_COUNT ||
+        expected.iter().enumerate().any(|(i,(bytes,_))| expected[..i].iter().any(|(other,_)| other==bytes)) {
+        return Err("profile_readback_invalid".into());
+    }
     let matched = expected.iter().filter(|(bytes,_)| installed.iter().any(|p| p.as_data() == Some(*bytes))).count();
     match matched {
-        2 => Ok(expected.iter().map(|(_,e)| *e).min().unwrap()),
-        1 => Err("profile_readback_partial".into()),
-        _ => Err("profile_readback_missing".into()),
+        REQUIRED_PROFILE_COUNT => Ok(expected.iter().map(|(_,e)| *e).min().unwrap()),
+        0 => Err("profile_readback_missing".into()),
+        _ => Err("profile_readback_partial".into()),
     }
+}
+fn valid_bundle_inventory(ids: &[&str]) -> bool {
+    if ids.len()!=REQUIRED_PROFILE_COUNT || ids[0].is_empty() {return false;}
+    let prefix=format!("{}.",ids[0]);
+    ids[1..].iter().all(|id| id.starts_with(&prefix) && id.len()>prefix.len()) &&
+        ids.iter().enumerate().all(|(i,id)| !ids[..i].contains(id))
 }
 #[cfg(test)]
 mod readback_tests {
     use super::*;
-    #[test] fn both_exact_profiles_required() {
-        let app = b"test app cms".as_slice(); let widget = b"test widget cms".as_slice();
-        let expected = [(app, 2000), (widget, 1900)];
-        let a = Value::Data(app.to_vec()); let w = Value::Data(widget.to_vec());
-        assert_eq!(verified_expiry(&expected, &[w.clone(), a.clone()]), Ok(1900));
-        assert_eq!(verified_expiry(&expected, &[a.clone()]), Err("profile_readback_partial".into()));
-        assert_eq!(verified_expiry(&expected, &[Value::Data(b"other".to_vec())]), Err("profile_readback_missing".into()));
-        assert_eq!(verified_expiry(&expected, &[a.clone(), a]), Err("profile_readback_partial".into()));
-        assert_eq!(verified_expiry(&[(app, 2000), (app, 2000)], &[w]), Err("profile_readback_invalid".into()));
+    #[test] fn all_three_exact_profiles_required() {
+        let app=b"test app cms".as_slice(); let controls=b"test controls cms".as_slice(); let widgets=b"test widgets cms".as_slice();
+        let expected=[(app,2000),(controls,1900),(widgets,1800)];
+        let a=Value::Data(app.to_vec());let c=Value::Data(controls.to_vec());let w=Value::Data(widgets.to_vec());
+        assert_eq!(verified_expiry(&expected,&[w.clone(),a.clone(),c.clone()]),Ok(1800));
+        assert_eq!(verified_expiry(&expected,&[a.clone(),c.clone()]),Err("profile_readback_partial".into()));
+        assert_eq!(verified_expiry(&expected,&[a.clone()]),Err("profile_readback_partial".into()));
+        assert_eq!(verified_expiry(&expected,&[Value::Data(b"other".to_vec())]),Err("profile_readback_missing".into()));
+        assert_eq!(verified_expiry(&expected,&[a.clone(),a.clone(),c.clone()]),Err("profile_readback_partial".into()));
+        assert_eq!(verified_expiry(&[(app,2000),(app,1900),(widgets,1800)],&[a.clone(),w.clone()]),Err("profile_readback_invalid".into()));
+        assert_eq!(verified_expiry(&expected[..2],&[a,c,w]),Err("profile_readback_invalid".into()));
+    }
+    #[test] fn inventory_rejects_missing_duplicate_and_unrelated_bundles() {
+        assert!(valid_bundle_inventory(&["app","app.controls","app.widgets"]));
+        assert!(valid_bundle_inventory(&["app.TEAM","app.TEAM.controls","app.TEAM.widgets"]));
+        assert!(!valid_bundle_inventory(&["app","app.controls"]));
+        assert!(!valid_bundle_inventory(&["app","app.controls","app.controls"]));
+        assert!(!valid_bundle_inventory(&["app","app.controls","other.widgets"]));
+        assert!(!valid_bundle_inventory(&["app","app.controls","app."]));
+        assert!(!valid_bundle_inventory(&["app","app.controls","app.widgets","app.extra"]));
     }
 }
 async fn renew(input: Input) -> Result<u64,String> {
-    if input.bundles.len()!=2 {return Err("expected_app_and_widget".into());}
+    if !valid_bundle_inventory(&input.bundles.iter().map(|b| b.bundleID.as_str()).collect::<Vec<_>>()) {return Err("expected_grimoire_profiles".into());}
     let mut old=Vec::new();
     for b in &input.bundles {
         let p=profile(&STANDARD.decode(&b.profile).map_err(|_|"profile_invalid")?)?;
@@ -155,9 +178,8 @@ async fn renew(input: Input) -> Result<u64,String> {
         if !id.split_once('.').map(|(_,rest)|rest==b.bundleID).unwrap_or(false) {return Err("profile_identity_mismatch".into());}
         old.push(p);
     }
-    if input.bundles[0].bundleID==input.bundles[1].bundleID {return Err("profile_identity_mismatch".into());}
     let team_id=team(&old[0]).ok_or("profile_invalid")?.to_string();
-    if team(&old[1])!=Some(team_id.as_str()) {return Err("profile_identity_mismatch".into());}
+    if !old.iter().all(|p|team(p)==Some(team_id.as_str())) {return Err("profile_identity_mismatch".into());}
     let record=std::fs::read(state::path("pairing.plist")).ok().and_then(|x|PairingRecord::from_bytes(&x)).ok_or("pairing_missing")?;
     let session=Session::open(&record).await.map_err(|_|"vpn_or_pairing_unavailable")?;
     if !old.iter().all(|p|device_allowed(p,&session.udid)) {return Err("device_mismatch".into());}
@@ -173,7 +195,7 @@ async fn renew(input: Input) -> Result<u64,String> {
     let ids=portal.app_ids(&team_id).await.map_err(|e|portal_failure("listAppIds",e))?;
     let now=SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
     let mut fresh=Vec::new();
-    // Preflight both profiles completely before installing either.
+    // Preflight every profile completely before installing any.
     for (b,p) in input.bundles.iter().zip(old.iter()) {
         let app=ids.iter().find(|a|a.identifier==b.bundleID).ok_or("app_id_missing")?;
         let raw=portal.profile(&team_id,app).await.map_err(|e|portal_failure("downloadTeamProvisioningProfile",e))?;
@@ -197,7 +219,7 @@ async fn renew(input: Input) -> Result<u64,String> {
     }
 }
 fn execute(dir:&str,bytes:&[u8])->Result<u64,String>{
-    if bytes.len()>3_000_000 || !Path::new(dir).is_absolute(){return Err("input_invalid".into());}
+    if bytes.len()>MAX_RENEWAL_INPUT || !Path::new(dir).is_absolute(){return Err("input_invalid".into());}
     let _guard=LOCK.try_lock().map_err(|_|"engine_busy")?;
     let _renewal=RenewalGuard::start();
     REFRESH_CANCEL.store(false,std::sync::atomic::Ordering::SeqCst);
@@ -218,7 +240,7 @@ pub fn recover_profiles(dir:&str,bytes:&[u8])->Result<u64,String>{execute(dir,by
 #[no_mangle]
 pub unsafe extern "C" fn clearsign_refresh(dir:*const c_char,data:*const u8,len:usize)->*mut c_char{
     let result=std::panic::catch_unwind(||{
-        if dir.is_null()||data.is_null()||len>3_000_000{return Err("input_invalid".into());}
+        if dir.is_null()||data.is_null()||len>MAX_RENEWAL_INPUT{return Err("input_invalid".into());}
         let path=CStr::from_ptr(dir).to_str().map_err(|_|"input_invalid")?;
         execute(path,std::slice::from_raw_parts(data,len))
     }).unwrap_or(Err("engine_unavailable".into()));
