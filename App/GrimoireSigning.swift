@@ -8,11 +8,11 @@ import UniformTypeIdentifiers
 import CryptoKit
 import LocalAuthentication
 
-@_silgen_name("clearsign_cancel_refresh")
+@_silgen_name("grimoire_signing_cancel_refresh")
 private func nativeCancelRefresh()
-@_silgen_name("clearsign_refresh")
+@_silgen_name("grimoire_signing_refresh")
 private func nativeRefresh(_ directory: UnsafePointer<CChar>,_ data: UnsafePointer<UInt8>,_ count: Int) -> UnsafeMutablePointer<CChar>?
-@_silgen_name("clearsign_free")
+@_silgen_name("grimoire_signing_free")
 private func nativeFree(_ pointer: UnsafeMutablePointer<CChar>)
 
 private struct EmbeddedProfile {
@@ -30,11 +30,11 @@ private struct EmbeddedProfile {
               let p=try? PropertyListSerialization.propertyList(from:data.subdata(in:start.lowerBound..<end.upperBound),format:nil) as? [String:Any],
               let uuid=p["UUID"] as? String,let team=(p["TeamIdentifier"] as? [String])?.first,let exp=p["ExpirationDate"] as? Date else {return nil}
         bundleID=id;self.uuid=uuid;self.team=team;bytes=data
-        let fingerprint=bundle.object(forInfoDictionaryKey:"ClearSignCertificateSHA256") as? String
+        let fingerprint=(bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateSHA256") ?? bundle.object(forInfoDictionaryKey:"ClearSignCertificateSHA256")) as? String
         let certs=p["DeveloperCertificates"] as? [Data] ?? []
         let matches=certs.filter{cert in SHA256.hash(data:cert).map{String(format:"%02x",$0)}.joined()==fingerprint}
         if let fingerprint,matches.count==1,
-           let notAfter=bundle.object(forInfoDictionaryKey:"ClearSignCertificateExpires") as? NSNumber,
+           let notAfter=(bundle.object(forInfoDictionaryKey:"GrimoireSigningCertificateExpires") ?? bundle.object(forInfoDictionaryKey:"ClearSignCertificateExpires")) as? NSNumber,
            notAfter.doubleValue.isFinite,notAfter.doubleValue>0 {
             signingCertificateSHA256=fingerprint
             expires=min(exp,Date(timeIntervalSince1970:notAfter.doubleValue))
@@ -65,14 +65,14 @@ private struct EmbeddedProfile {
     }
 }
 
-private struct ClearSignError: LocalizedError {
+private struct GrimoireSigningError: LocalizedError {
     let message:String
     var errorDescription:String? {message}
 }
 // Sensitive exported BariStore session and pairing material never leaves device.
 // Only Keychain retains it between runs. No Apple password or signing private key.
-private enum ClearSignVault {
-    static let service="com.clearcontrol.clearsign"
+private enum GrimoireSigningVault {
+    static let service="com.grimoire.signing"
     static let account="baristore-session-v1"
     static var query:[String:Any] {[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:account]}
     static func load()->[String:Data]? {
@@ -86,8 +86,8 @@ private enum ClearSignVault {
         var q=query;q[kSecValueData as String]=d;q[kSecAttrAccessible as String]=kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status=SecItemUpdate(query as CFDictionary,[kSecValueData as String:d,kSecAttrAccessible as String:kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary)
         if status==errSecItemNotFound {
-            guard SecItemAdd(q as CFDictionary,nil)==errSecSuccess else{throw ClearSignError(message:"No se pudo guardar la sesión en Keychain.")}
-        } else if status != errSecSuccess {throw ClearSignError(message:"No se pudo actualizar Keychain.")}
+            guard SecItemAdd(q as CFDictionary,nil)==errSecSuccess else{throw GrimoireSigningError(message:"No se pudo guardar la sesión en Keychain.")}
+        } else if status != errSecSuccess {throw GrimoireSigningError(message:"No se pudo actualizar Keychain.")}
     }
     static func erase(){SecItemDelete(query as CFDictionary)}
     static func allowed(_ name:String)->Bool {
@@ -103,17 +103,17 @@ private enum ClearSignVault {
             let v=try item.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
             guard v.isRegularFile==true,v.isSymbolicLink != true,let n=v.fileSize,n<=256_000 else{continue}
             size += n
-            guard size<=1_000_000 else{throw ClearSignError(message:"Exportación demasiado grande.")}
+            guard size<=1_000_000 else{throw GrimoireSigningError(message:"Exportación demasiado grande.")}
             result[item.lastPathComponent]=try Data(contentsOf:item)
         }
         return try validateSession(result)
     }
     static func validateSession(_ result:[String:Data]) throws -> [String:Data] {
-        guard result.count<=64,result.allSatisfy({allowed($0.key) && $0.value.count<=256_000}),result.values.reduce(0,{$0+$1.count})<=1_000_000 else{throw ClearSignError(message:"Respaldo de sesión inválido.")}
+        guard result.count<=64,result.allSatisfy({allowed($0.key) && $0.value.count<=256_000}),result.values.reduce(0,{$0+$1.count})<=1_000_000 else{throw GrimoireSigningError(message:"Respaldo de sesión inválido.")}
         guard result["account.plist"] != nil,result["pairing.plist"] != nil,
               let route=result["anisette-server"].flatMap({String(data:$0,encoding:.utf8)}),
               route.hasPrefix("https://"),result.keys.contains(where:{$0.hasPrefix("anisette-") && $0.hasSuffix(".plist")})
-        else{throw ClearSignError(message:"Faltan sesión, identidad de anisette o emparejamiento.")}
+        else{throw GrimoireSigningError(message:"Faltan sesión, identidad de anisette o emparejamiento.")}
         return result
     }
 }
@@ -135,11 +135,11 @@ private struct SignReceipt:Codable {
     let at:Date
 }
 
-@MainActor final class ClearSign:ObservableObject {
-    static let shared=ClearSign()
+@MainActor final class GrimoireSigning:ObservableObject {
+    static let shared=GrimoireSigning()
     static var taskID: String? {
         let ids = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
-        let matches = ids.filter { $0.hasSuffix(".clearsign") }
+        let matches = ids.filter { $0.hasSuffix(".signing") }
         return matches.count == 1 ? matches.first : nil
     }
     @Published private(set) var configured=false
@@ -148,20 +148,20 @@ private struct SignReceipt:Codable {
     @Published private(set) var setupActive=false
     @Published private(set) var expiry:Date?
     @Published var automatic:Bool {
-        didSet {UserDefaults.standard.set(automatic,forKey:"clearsign.auto");schedule();Task{await notifications()}}
+        didSet {UserDefaults.standard.set(automatic,forKey:"grimoire.signing.auto");schedule();Task{await notifications()}}
     }
     private var registered=false
-    private let receiptKey="clearsign.receipt.readback.v2"
-    private let attemptKey="clearsign.attempt"
-    private let alertIDs=["clearsign.warning48","clearsign.warning24"]
-    private let alertPreferenceKey="clearsign.expiryAlerts.enabled.v1"
+    private let receiptKey="grimoire.signing.receipt.readback.v2"
+    private let attemptKey="grimoire.signing.attempt"
+    private let alertIDs=["grimoire.signing.warning48","grimoire.signing.warning24"]
+    private let alertPreferenceKey="grimoire.signing.expiryAlerts.enabled.v1"
     @Published private(set) var alertStatus="Comprobá los avisos de vencimiento."
     @Published private(set) var alertPermissionDenied=false
     private var alertsEnabled: Bool {
         // Preserve the previous automatic-renewal users' existing reminders.
         UserDefaults.standard.object(forKey: alertPreferenceKey) as? Bool ?? automatic
     }
-    private init(){automatic=UserDefaults.standard.bool(forKey:"clearsign.auto");update()}
+    private init(){automatic=UserDefaults.standard.bool(forKey:"grimoire.signing.auto");update()}
     private func installation(_ profiles:[EmbeddedProfile])->String {
         let bytes=Data(profiles.map{$0.bundleID+":"+$0.uuid}.joined(separator:"|").utf8)
         return SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
@@ -173,7 +173,7 @@ private struct SignReceipt:Codable {
         return embedded
     }
     func update(){
-        configured=ClearSignVault.load() != nil
+        configured=GrimoireSigningVault.load() != nil
         expiry=currentExpiry(EmbeddedProfile.installed())
         if !configured{status="Configurá tu cuenta Apple y el emparejamiento directamente en Grimoire."}
         else if expiry==nil{status="No se pudieron leer los tres perfiles incluidos."}
@@ -183,7 +183,7 @@ private struct SignReceipt:Codable {
         guard !registered else{return}
         guard let taskID = Self.taskID else { status = "Falta el identificador efectivo de renovación."; return }
         if let root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) {
-            try? FileManager.default.removeItem(at: root.appendingPathComponent("ClearSign-Transient", isDirectory: true))
+            try? FileManager.default.removeItem(at: root.appendingPathComponent("GrimoireSigning-Transient", isDirectory: true))
         }
         registered=BGTaskScheduler.shared.register(forTaskWithIdentifier:taskID,using:nil){task in
             guard let task=task as? BGProcessingTask else{task.setTaskCompleted(success:false);return}
@@ -210,8 +210,8 @@ private struct SignReceipt:Codable {
     @discardableResult func importSession(_ url:URL, fromSetup: Bool = false) -> Bool {
         guard !running, !setupActive || fromSetup else{return false}
         do{
-            let data=try ClearSignVault.readFolder(url)
-            try ClearSignVault.save(data)
+            let data=try GrimoireSigningVault.readFolder(url)
+            try GrimoireSigningVault.save(data)
             configured=true;status="Sesión importada. Probá renovar ahora."
             update();schedule()
             Task{await notifications()}
@@ -221,7 +221,7 @@ private struct SignReceipt:Codable {
     func forget(){
         guard !running,!setupActive else{return}
         UserDefaults.standard.set(false, forKey: alertPreferenceKey)
-        automatic=false;ClearSignVault.erase();configured=false
+        automatic=false;GrimoireSigningVault.erase();configured=false
         status="Sesión eliminada de Keychain."
         alertStatus="Avisos desactivados."
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:alertIDs)
@@ -311,7 +311,7 @@ private struct SignReceipt:Codable {
         }
     }
     func renew(automaticRun:Bool=false) async -> Bool {
-        guard !running,!setupActive,let data=ClearSignVault.load() else{return false}
+        guard !running,!setupActive,let data=GrimoireSigningVault.load() else{return false}
         let profiles=EmbeddedProfile.installed()
         guard profiles.count==EmbeddedProfile.requiredCount,let until=currentExpiry(profiles) else{status="Faltan perfiles válidos de Grimoire, Controles o Widgets.";return false}
         guard until>Date() else{status="Firma vencida: recuperá la instalación con BariStore.";return false}
@@ -339,7 +339,7 @@ private struct SignReceipt:Codable {
                 status="Renovación no confirmada: "+Self.explanation(response.result.code)
                 return false
             }
-            try ClearSignVault.save(response.files)
+            try GrimoireSigningVault.save(response.files)
             let new=Date(timeIntervalSince1970:Double(e))
             guard new>until else{status="El vencimiento no se extendió.";return false}
             let receipt=SignReceipt(installation:installation(profiles),expiry:new,at:Date())
@@ -351,13 +351,13 @@ private struct SignReceipt:Codable {
     nonisolated private static func runNative(data:[String:Data],request:Data) throws -> (result:SignResult,files:[String:Data]){
         let fm=FileManager.default
         let root=try fm.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
-        var dir=root.appendingPathComponent("ClearSign-Transient",isDirectory:true)
+        var dir=root.appendingPathComponent("GrimoireSigning-Transient",isDirectory:true)
         // Only a single native invocation is permitted by the coordinator.
         try? fm.removeItem(at:dir)
         try fm.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.protectionKey:FileProtectionType.completeUntilFirstUserAuthentication,.posixPermissions:0o700])
         var rv=URLResourceValues();rv.isExcludedFromBackup=true;try dir.setResourceValues(rv)
         defer{try? fm.removeItem(at:dir)}
-        for (name,bytes) in data where ClearSignVault.allowed(name){
+        for (name,bytes) in data where GrimoireSigningVault.allowed(name){
             let target=dir.appendingPathComponent(name)
             try bytes.write(to:target,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
             try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:target.path)
@@ -368,10 +368,10 @@ private struct SignReceipt:Codable {
                 return nativeRefresh(path,p,request.count)
             }
         }
-        guard let pointer else{throw ClearSignError(message:"El motor no respondió.")}
+        guard let pointer else{throw GrimoireSigningError(message:"El motor no respondió.")}
         defer{nativeFree(pointer)}
         let response=try JSONDecoder().decode(SignResult.self,from:Data(String(cString:pointer).utf8))
-        let updated=try ClearSignVault.readFolder(dir)
+        let updated=try GrimoireSigningVault.readFolder(dir)
         return (response,updated)
     }
     private static func explanation(_ code:String?)->String{
@@ -406,7 +406,7 @@ struct SigningPanel:View {
     @State private var confirmForget=false
     @State private var alertsBusy=false
     @State private var showAdvanced=false
-    @ObservedObject private var signing=ClearSign.shared
+    @ObservedObject private var signing=GrimoireSigning.shared
     var body:some View{
         Text("Estado de la firma").font(.headline)
         PlumpyLabel(signing.configured ? "Sesión guardada" : "Sin configurar", icon: signing.configured ? "checkmark.circle" : "info.circle").foregroundStyle(.secondary)
@@ -437,14 +437,14 @@ struct SigningPanel:View {
     }
 }
 
-@_silgen_name("clearcontrol_diagnose_states")
+@_silgen_name("grimoire_diagnose_states")
 private func nativeDiagnoseStates(_ directory: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
 
 // Only the pairing files are copied into a protected, temporary directory.
 // No Apple account, Anisette, certificate or renewal action participates.
 @MainActor enum PairingStateDiagnostic {
     static func run() async -> String {
-        guard let vault = ClearSignVault.load(), let pair = vault["pairing.plist"] else {
+        guard let vault = GrimoireSigningVault.load(), let pair = vault["pairing.plist"] else {
             return "{\"connection\":\"pairing_missing\"}"
         }
         var files = ["pairing.plist": pair]
@@ -456,7 +456,7 @@ private func nativeDiagnoseStates(_ directory: UnsafePointer<CChar>) -> UnsafeMu
         do {
             let fm = FileManager.default
             let root = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            var dir = root.appendingPathComponent("ClearControl-Diagnostic-\(UUID().uuidString)", isDirectory: true)
+            var dir = root.appendingPathComponent("Grimoire-Diagnostic-\(UUID().uuidString)", isDirectory: true)
             try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication, .posixPermissions: 0o700])
             defer { try? fm.removeItem(at: dir) }
             var values = URLResourceValues(); values.isExcludedFromBackup = true
@@ -474,7 +474,7 @@ private func nativeDiagnoseStates(_ directory: UnsafePointer<CChar>) -> UnsafeMu
     static func purgeAbandoned() {
         guard let root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false),
               let contents = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return }
-        for item in contents where item.lastPathComponent.hasPrefix("ClearControl-Diagnostic-") {
+        for item in contents where item.lastPathComponent.hasPrefix("Grimoire-Diagnostic-") {
             try? FileManager.default.removeItem(at: item)
         }
     }

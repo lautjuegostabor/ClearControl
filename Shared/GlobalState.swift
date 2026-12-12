@@ -35,7 +35,7 @@ struct StateReport: Codable, Sendable {
             let value = row.value.map { $0 ? "activo" : "inactivo" } ?? "desconocido"
             return "\(name): \(value) [\(row.verified ? "lectura utilizable" : "no verificado")] · \(row.source) · \(row.detail)"
         }
-        return (["ClearControl · \(date) · \(origin)"] + rows).joined(separator: "\n")
+        return (["Grimoire · \(date) · \(origin)"] + rows).joined(separator: "\n")
     }
 }
 private final class RadioObserver: NSObject, CBCentralManagerDelegate {
@@ -211,15 +211,15 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
 }
 
 @MainActor enum GlobalStateStore {
-    static let marker = "clearcontrol.state.snapshot."
-    static let title = "ClearControl actualización"
-    static let reportKey = "clearcontrol.state.report.v2"
-    private static let appliedKey = "clearcontrol.state.applied.v2"
-    private static let stamp = "clearcontrol.native.stamp."
+    static let marker = "grimoire.state.snapshot."
+    static let title = "Grimoire actualización"
+    static let reportKey = "grimoire.state.report.v2"
+    private static let appliedKey = "grimoire.state.applied.v2"
+    private static let stamp = "grimoire.native.stamp."
     private static var running = false
 
     // A request and a read have separate provenance, even when their values agree.
-    private static let observedStamp = "clearcontrol.native.observedAt."
+    private static let observedStamp = "grimoire.native.observedAt."
     static func lastReadDate(_ id: String) -> Date? {
         let defaults = UserDefaults.standard
         let time = defaults.double(forKey: observedStamp + id)
@@ -239,7 +239,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
     static func recordAction(_ id: String, value: Bool) {
         let d = UserDefaults.standard
         d.removeObject(forKey: observedStamp + id)
-        d.set(value, forKey: "clearcontrol.native." + id)
+        d.set(value, forKey: "grimoire.native." + id)
         d.set(Date().timeIntervalSince1970, forKey: stamp + id)
     }
     // Persist only an actual non-nil read. A provider that started before a
@@ -250,7 +250,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
               ControlSpec.find(id)?.isToggle == true, started.isFinite else { return false }
         let d = UserDefaults.standard
         guard started >= d.double(forKey: stamp + id) else { return false }
-        d.set(value, forKey: "clearcontrol.native." + id)
+        d.set(value, forKey: "grimoire.native." + id)
         d.set(started, forKey: stamp + id)
         d.set(started, forKey: observedStamp + id)
         return true
@@ -336,7 +336,7 @@ private final class RadioObserver: NSObject, CBCentralManagerDelegate {
         let center = UNUserNotificationCenter.current()
         let all = await center.deliveredNotifications()
         let ids = events(all).map { $0.request.identifier } + all.filter {
-            $0.request.identifier.hasPrefix(ExternalStateQueries.prefix) && $0.request.content.title == "ClearControl" || FocusChangeBridge.isObservation($0.request)
+            $0.request.identifier.hasPrefix(ExternalStateQueries.prefix) && $0.request.content.title == "Grimoire" || FocusChangeBridge.isObservation($0.request)
         }.map { $0.request.identifier }
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
@@ -346,7 +346,7 @@ enum GlobalRefreshError: LocalizedError {
     var errorDescription: String? { "Ya hay una consulta de estados en curso." }
 }
 struct RefreshSystemStatesIntent: AppIntent {
-    static let title: LocalizedStringResource = "Actualizar estados de ClearControl"
+    static let title: LocalizedStringResource = "Actualizar estados de Grimoire"
     static let description = IntentDescription("Consulta los ajustes disponibles sin cambiarlos. Mantiene los estados que no puede verificar.")
     static var openAppWhenRun: Bool = false
     @MainActor func perform() async throws -> some IntentResult {

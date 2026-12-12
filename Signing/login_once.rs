@@ -1,5 +1,5 @@
 // Appended to the pinned gsa module. Reuses its SRP and 2FA primitives; no server rotation.
-pub async fn clearsign_login_once(email:&str,password:&str,server:&str,ask:&CodeAsker)->Result<(),LoginError>{
+pub async fn grimoire_signing_login_once(email:&str,password:&str,server:&str,ask:&CodeAsker)->Result<(),LoginError>{
     if !SERVERS.contains(&server){return Err(LoginError::Stop("Unapproved anisette route".into()));}
     let advertised=Anisette::advertised(&http_client(),server).await.map_err(other)?;
     let gs=GrandSlam::connect(server,&advertised,Claim::Advertised).await.map_err(other)?;

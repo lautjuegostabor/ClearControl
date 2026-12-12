@@ -9,15 +9,15 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     static let shared = AppearanceNotificationDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
-        if request.identifier == "clearsign.warning48" || request.identifier == "clearsign.warning24" {
+        if request.identifier == "grimoire.signing.warning48" || request.identifier == "grimoire.signing.warning24" {
             return [.list, .banner, .sound]
         }
         if ConnectivityBridge.isActionRequest(request) || FocusChangeBridge.isObservation(request) ||
            (request.identifier == BatteryEventState.marker && request.content.title == BatteryEventState.title) ||
-           (request.identifier.hasPrefix("clearcontrol.appearance.") && request.content.title == "ClearControl apariencia") ||
-           (request.identifier.hasPrefix("clearcontrol.state.snapshot.") && request.content.title == "ClearControl actualización") ||
-           (request.identifier.hasPrefix("clearcontrol.refresh.config.") && request.content.title == "ClearControl configuración") ||
-           (request.identifier.hasPrefix("clearcontrol.external.") && request.content.title == "ClearControl") {
+           (request.identifier.hasPrefix("grimoire.appearance.") && request.content.title == "Grimoire apariencia") ||
+           (request.identifier.hasPrefix("grimoire.state.snapshot.") && request.content.title == "Grimoire actualización") ||
+           (request.identifier.hasPrefix("grimoire.refresh.config.") && request.content.title == "Grimoire configuración") ||
+           (request.identifier.hasPrefix("grimoire.external.") && request.content.title == "Grimoire") {
             return [.list]
         }
         return []
@@ -27,9 +27,9 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
 @main @MainActor struct GrimoireApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = AppearanceNotificationDelegate.shared
-        ClearSignSetup.purgeAbandonedSetup()
+        GrimoireSigningSetup.purgeAbandonedSetup()
         PairingStateDiagnostic.purgeAbandoned()
-        ClearSign.shared.register()
+        GrimoireSigning.shared.register()
         GrimoireWidgetShortcuts.updateAppShortcutParameters()
     }
     var body: some Scene { WindowGroup { SetupView() } }
@@ -37,8 +37,8 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
 @MainActor
 struct SetupView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var setup = ClearSignSetup()
-    @ObservedObject private var signing = ClearSign.shared
+    @StateObject private var setup = GrimoireSigningSetup()
+    @ObservedObject private var signing = GrimoireSigning.shared
     @State private var appearance = AppearancePreference.saved
     @State private var appearanceBusy = false
     @State private var appearanceStatus = ""
@@ -104,8 +104,8 @@ struct SetupView: View {
             if phase == .active {
                 // Preserve the original activation refresh; the system may have changed outside the app.
                 ControlCenter.shared.reloadAllControls()
-                ClearSign.shared.update()
-                ClearSign.shared.schedule()
+                GrimoireSigning.shared.update()
+                GrimoireSigning.shared.schedule()
                 Task { await readPermission() }
             }
         }
@@ -339,13 +339,13 @@ struct SetupView: View {
                 editorialCard("Todo en orden.", subtitle: "FIRMA", image: "header-help")
                 panel { SigningPanel() }
                 if !signing.configured {
-                    panel { ClearSignSetupPanel(setup: setup) }
+                    panel { GrimoireSigningSetupPanel(setup: setup) }
                 } else {
                     NavigationLink {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 16) {
                                 header("Configuración de firma")
-                                panel { ClearSignSetupPanel(setup: setup) }
+                                panel { GrimoireSigningSetupPanel(setup: setup) }
                             }.padding(20)
                         }.background(background)
                     } label: { PlumpyLabel("Configurar otra sesión", icon: "person.badge.key").frame(maxWidth: .infinity, alignment: .leading) }
@@ -379,7 +379,7 @@ struct SetupView: View {
                             if !ok { Task { @MainActor in helpStatus = "No se pudo abrir Ajustes." } }
                         }
                     }
-                    Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para Grimoire. El título interno ClearControl se conserva para no romper los filtros de Atajos.").font(.footnote)
+                    Text("Activá Centro de notificaciones; desactivá tiras, sonidos y pantalla bloqueada para Grimoire. En los filtros de Atajos usá el título Grimoire. Volvé a seleccionar las acciones de esta instalación.").font(.footnote)
                 }
                 panel {
                     Text("Manual de configuración").font(.headline)

@@ -8,10 +8,10 @@ private enum ControlState {
     static func read(_ id: String) -> Bool {
         if id == "ahorro" { return ProcessInfo.processInfo.isLowPowerModeEnabled }
         if id == "grabacion" { return false }
-        if id == "wifi", UserDefaults.standard.object(forKey: "clearcontrol.native.wifi") == nil {
-            return UserDefaults.standard.bool(forKey: "clearcontrol.wifi.plumpy.v3.enabled")
+        if id == "wifi", UserDefaults.standard.object(forKey: "grimoire.native.wifi") == nil {
+            return UserDefaults.standard.bool(forKey: "grimoire.wifi.plumpy.v3.enabled")
         }
-        return UserDefaults.standard.bool(forKey: "clearcontrol.native." + id)
+        return UserDefaults.standard.bool(forKey: "grimoire.native." + id)
     }
     @MainActor static func write(_ id: String, _ value: Bool) {
         guard id != "ahorro", id != "grabacion" else { return }
@@ -76,7 +76,7 @@ struct AppearanceValueProvider: ControlValueProvider {
     }
 }
 struct NativeToggleIntent: SetValueIntent {
-    static let title: LocalizedStringResource = "Cambiar ajuste ClearControl"
+    static let title: LocalizedStringResource = "Cambiar ajuste Grimoire"
     static let isDiscoverable = false
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Control") var id: String
@@ -149,7 +149,7 @@ private struct NativeToggle {
                 }
             }.tint(ControlPalette.tint(id, charging: snapshot.charging, appearance: snapshot.appearance))
         }.disablesControlStateCaching().displayName(LocalizedStringResource(stringLiteral: spec.name))
-        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de ClearControl."))
+        .description(LocalizedStringResource(stringLiteral: id == "grabacion" ? "Sin acción nativa verificada. Usá Grabar pantalla de iOS." : "Control personalizado de Grimoire."))
     }
 }
 @MainActor
@@ -320,7 +320,7 @@ struct SystemControlsC: WidgetBundle {
     }
 }
 
-@main struct ClearControlBundle: WidgetBundle {
+@main struct GrimoireBundle: WidgetBundle {
     var body: some Widget {
         SystemControlsA().body
         SystemControlsB().body

@@ -10,9 +10,9 @@ struct RefreshConfiguration: Codable, Sendable {
 }
 
 @MainActor enum RefreshPreferences {
-    static let prefix = "clearcontrol.refresh.config."
-    static let title = "ClearControl configuración"
-    private static let key = "clearcontrol.refresh.config.v1"
+    static let prefix = "grimoire.refresh.config."
+    static let title = "Grimoire configuración"
+    private static let key = "grimoire.refresh.config.v1"
     static var saved: RefreshConfiguration {
         guard let bytes = UserDefaults.standard.data(forKey: key),
               let value = try? JSONDecoder().decode(RefreshConfiguration.self, from: bytes) else { return .init() }
@@ -64,14 +64,14 @@ struct RefreshConfiguration: Codable, Sendable {
 // Optional shared automation for externally observed settings.
 // The default is disabled, and no external app is downloaded or launched.
 @MainActor enum ExternalStateQueries {
-    static let prefix = "clearcontrol.external."
+    static let prefix = "grimoire.external."
     static let token = "actualizar_estados"
     static func request(_ report: StateReport) async throws {
         let center = UNUserNotificationCenter.current()
         let uuid = UUID().uuidString.lowercased()
         let id = prefix + uuid
         let content = UNMutableNotificationContent()
-        content.title = "ClearControl"
+        content.title = "Grimoire"
         content.body = token
         content.subtitle = uuid
         content.userInfo = ["report": try JSONEncoder().encode(report)]
@@ -99,7 +99,7 @@ struct RefreshConfiguration: Codable, Sendable {
         let id = prefix + requestID.lowercased()
         let center = UNUserNotificationCenter.current()
         guard let event = (await center.deliveredNotifications()).first(where: {
-            $0.request.identifier == id && $0.request.content.title == "ClearControl" && $0.request.content.body == token
+            $0.request.identifier == id && $0.request.content.title == "Grimoire" && $0.request.content.body == token
         }), Date().timeIntervalSince(event.date) < 60,
         let bytes = event.request.content.userInfo["report"] as? Data,
         let original = try? JSONDecoder().decode(StateReport.self, from: bytes) else {
@@ -129,7 +129,7 @@ enum ExternalObservationError: LocalizedError {
     }
 }
 struct RecordExternalStatesIntent: AppIntent {
-    static let title: LocalizedStringResource = "Registrar estados consultados ClearControl"
+    static let title: LocalizedStringResource = "Registrar estados consultados Grimoire"
     static let description = IntentDescription("Devuelve exclusivamente lecturas reales de la automatización actualizar_estados. Dejá vacíos los ajustes sin lectura.")
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Identificador (subtítulo)") var requestID: String
@@ -160,12 +160,12 @@ struct RecordDoNotDisturbChange: AppIntent {
 }
 
 @MainActor enum FocusChangeBridge {
-    private static let prefix = "clearcontrol.focus.observed."
+    private static let prefix = "grimoire.focus.observed."
     private static let control = "no_molestar"
 
     nonisolated static func isObservation(_ request: UNNotificationRequest) -> Bool {
-        request.identifier.hasPrefix("clearcontrol.focus.observed.") && request.content.title == "Grimoire" &&
-        UUID(uuidString: String(request.identifier.dropFirst("clearcontrol.focus.observed.".count))) != nil &&
+        request.identifier.hasPrefix("grimoire.focus.observed.") && request.content.title == "Grimoire" &&
+        UUID(uuidString: String(request.identifier.dropFirst("grimoire.focus.observed.".count))) != nil &&
         request.content.userInfo["active"] is Bool && request.content.userInfo["time"] is Double
     }
 

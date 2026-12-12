@@ -16,7 +16,7 @@ print('Regression gates passed; runtime validation still required.')
 assert 'ActionCompletionSignal.register(token)' in b
 assert 'ActionCompletionSignal.post(requestID)' in b
 assert 'ccActionAckCheck(ackToken)' in b
-assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier = "clearcontrol." + token')
+assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier = "grimoire." + token')
 
 # New theme must not replace or mutate the previous two modes.
 a=pathlib.Path('Shared/AppearancePreference.swift').read_text()

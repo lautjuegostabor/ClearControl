@@ -10,13 +10,13 @@ import UIKit
 @_silgen_name("cc_action_ack_post") private func ccActionAckPost(_ name: UnsafePointer<CChar>)
 
 private enum ActionCompletionSignal {
-    static func name(_ uuid: String) -> String { "com.clearcontrol.action.completed." + uuid.lowercased() }
+    static func name(_ uuid: String) -> String { "com.grimoire.action.completed." + uuid.lowercased() }
     static func register(_ uuid: String) -> Int32 { name(uuid).withCString { ccActionAckRegister($0) } }
     static func post(_ uuid: String) { name(uuid).withCString { ccActionAckPost($0) } }
 }
 
 struct ConnectivityIntent: AppIntent {
-    static let title: LocalizedStringResource = "Ejecutar acción ClearControl"
+    static let title: LocalizedStringResource = "Ejecutar acción Grimoire"
     static var isDiscoverable = false
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Ajuste") var setting: String
@@ -30,7 +30,7 @@ struct ConnectivityIntent: AppIntent {
 
 // Used by the existing notification automation. The correlation ID is unchanged.
 struct CompleteConnectivityIntent: AppIntent {
-    static let title: LocalizedStringResource = "Finalizar solicitud ClearControl"
+    static let title: LocalizedStringResource = "Finalizar solicitud Grimoire"
     static let description = IntentDescription("Elimina el aviso de la automatización completada y solicita recargar el control.")
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Código del ajuste") var setting: String
@@ -44,7 +44,7 @@ struct CompleteConnectivityIntent: AppIntent {
         guard !kinds.isEmpty else { throw BridgeError.invalidSetting }
         guard UUID(uuidString: requestID) != nil else { throw BridgeError.invalidIdentifier }
         ConnectivityBridge.acknowledge(requestID.lowercased())
-        let identifier = "clearcontrol." + requestID.lowercased()
+        let identifier = "grimoire." + requestID.lowercased()
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
@@ -56,7 +56,7 @@ struct CompleteConnectivityIntent: AppIntent {
 
 // Triggered by both Charger automations, no process or timer stays alive.
 struct RefreshBatteryControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Actualizar icono de batería ClearControl"
+    static let title: LocalizedStringResource = "Actualizar icono de batería Grimoire"
     static let description = IntentDescription("Recarga el control de ahorro y su símbolo de carga. Usar al conectar y desconectar el cargador.")
     static var openAppWhenRun: Bool = false
     @MainActor func perform() async throws -> some IntentResult {
@@ -67,10 +67,10 @@ struct RefreshBatteryControlIntent: AppIntent {
 
 // Explicit charger events use the same authorized app/extension notification channel.
 enum BatteryEventState {
-    static let key = "clearcontrol.battery.event.v1"
-    static let marker = "clearcontrol.battery.state"
-    static let title = "ClearControl batería"
-    private static let timestampKey = "clearcontrol.battery.observation.timestamp.v1"
+    static let key = "grimoire.battery.event.v1"
+    static let marker = "grimoire.battery.state"
+    static let title = "Grimoire batería"
+    private static let timestampKey = "grimoire.battery.observation.timestamp.v1"
 
     @MainActor private static func save(_ value: Bool, at timestamp: Double) {
         let defaults = UserDefaults.standard
@@ -166,7 +166,7 @@ enum BatteryEventState {
 }
 
 struct SetBatteryChargingIntent: AppIntent {
-    static let title: LocalizedStringResource = "Establecer carga de batería ClearControl"
+    static let title: LocalizedStringResource = "Establecer carga de batería Grimoire"
     static let description = IntentDescription("Indica explícitamente si el cargador está conectado o desconectado.")
     static var openAppWhenRun: Bool = false
     @Parameter(title: "Conectado") var connected: Bool
@@ -197,12 +197,12 @@ enum ConnectivityBridge {
         let ackToken = ActionCompletionSignal.register(token)
         defer { ccActionAckCancel(ackToken) }
         let content = UNMutableNotificationContent()
-        content.title = "ClearControl"
+        content.title = "Grimoire"
         content.body = setting
         content.subtitle = token
         content.sound = nil
         content.interruptionLevel = .timeSensitive
-        let identifier = "clearcontrol." + token
+        let identifier = "grimoire." + token
         try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         onScheduled?()
         // Keep QR dispatch immediate, but do not abandon its request
@@ -246,8 +246,8 @@ enum ConnectivityBridge {
     static func isActionRequest(_ request: UNNotificationRequest) -> Bool {
         let token = request.content.subtitle
         return UUID(uuidString: token) != nil &&
-            request.identifier == "clearcontrol." + token.lowercased() &&
-            request.content.title == "ClearControl" &&
+            request.identifier == "grimoire." + token.lowercased() &&
+            request.content.title == "Grimoire" &&
             ControlSpec.allowedTokens.contains(request.content.body)
     }
     @MainActor static func removeStaleRequests(_ delivered: [UNNotification]) {

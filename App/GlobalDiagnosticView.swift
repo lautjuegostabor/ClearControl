@@ -55,7 +55,7 @@ private enum CandidateProbe {
     @State private var preferences = RefreshPreferences.saved
     @State private var settingsBusy = false
     @State private var settingsStatus = ""
-    @ObservedObject private var signing = ClearSign.shared
+    @ObservedObject private var signing = GrimoireSigning.shared
 
     var body: some View {
         ScrollView {
@@ -83,7 +83,7 @@ private enum CandidateProbe {
                     Toggle("Consultar también Atajos", isOn: Binding(get: { preferences.externalQueries }, set: { value in
                         var next = preferences; next.externalQueries = value; save(next)
                     })).disabled(busy || settingsBusy)
-                    Text("Opcional. Configurá una sola automatización de notificación de ClearControl, mensaje actualizar_estados, con ejecución inmediata. Consultá Obtener VPN actual (excluí LocalDevVPN), Obtener concentración actual (compará No molestar), Obtener detalles del dispositivo (apariencia actual, compará con oscuro) y, si ya disponés de un lector fiable, datos móviles. Al final usá Registrar estados consultados ClearControl, con el subtítulo de la notificación como identificador y los booleanos obtenidos. Dejá vacía toda lectura no disponible. No agregues acciones que cambien ajustes.").font(.caption).foregroundStyle(.secondary)
+                    Text("Opcional. Configurá una sola automatización de notificación de Grimoire, mensaje actualizar_estados, con ejecución inmediata. Consultá Obtener VPN actual (excluí LocalDevVPN), Obtener concentración actual (compará No molestar), Obtener detalles del dispositivo (apariencia actual, compará con oscuro) y, si ya disponés de un lector fiable, datos móviles. Al final usá Registrar estados consultados Grimoire, con el subtítulo de la notificación como identificador y los booleanos obtenidos. Dejá vacía toda lectura no disponible. No agregues acciones que cambien ajustes.").font(.caption).foregroundStyle(.secondary)
                     Text("Para actualizar No molestar al cambiarlo desde Ajustes, creá dos automatizaciones personales del enfoque No molestar. En Al activar, ejecutá Registrar cambio de No molestar en Grimoire con Sí. En Al desactivar, usá la misma acción con No. Elegí ejecución inmediata en ambas.").font(.caption).foregroundStyle(.secondary)
                     if !settingsStatus.isEmpty { Text(settingsStatus).font(.caption).foregroundStyle(.secondary) }
                 }.padding(16).background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))

@@ -59,10 +59,10 @@ enum AppearanceMode: String, CaseIterable {
 // No new entitlements, App Groups, network calls or shortcut actions.
 @MainActor
 enum AppearancePreference {
-    private static let key = "clearcontrol.appearance.v1"
-    private static let timestampKey = "clearcontrol.appearance.timestamp.v1"
-    private static let markerPrefix = "clearcontrol.appearance."
-    private static let title = "ClearControl apariencia"
+    private static let key = "grimoire.appearance.v1"
+    private static let timestampKey = "grimoire.appearance.timestamp.v1"
+    private static let markerPrefix = "grimoire.appearance."
+    private static let title = "Grimoire apariencia"
 
     static var saved: AppearanceMode {
         AppearanceMode.restored(UserDefaults.standard.string(forKey: key) ?? "") ?? .pastel

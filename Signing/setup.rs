@@ -45,12 +45,12 @@ async fn run(op:Operation)->Result<&'static str,&'static str>{
             let identity=HostIdentity::generate();
             let listener=tokio::net::TcpListener::bind(("::",0)).await.map_err(|_|"listener_failed")?;
             let port=listener.local_addr().map_err(|_|"listener_failed")?.port();
-            let txt:std::collections::BTreeMap<String,String>=host::txt_records(&identity,"ClearControl").into_iter().collect();
+            let txt:std::collections::BTreeMap<String,String>=host::txt_records(&identity,"Grimoire").into_iter().collect();
             update(json!({"phase":"advertise","port":port,"identifier":identity.identifier.clone(),"txt":txt}));
             let (stream,_)=listener.accept().await.map_err(|_|"connection_failed")?;
             // The user must explicitly approve the pairing in iOS Settings; one connection per attempt.
             let log=|_:String|{};
-            let peer=host::PairableHost::new(stream,&identity,"ClearControl",&log).accept(||async{
+            let peer=host::PairableHost::new(stream,&identity,"Grimoire",&log).accept(||async{
                 let code=format!("{:06}",rand::thread_rng().gen_range(0..1_000_000));
                 update(json!({"phase":"pairCode","code":code}));code
             }).await.map_err(|_|"pairing_rejected")?;
@@ -78,22 +78,22 @@ async fn run(op:Operation)->Result<&'static str,&'static str>{
                 })
             };
             // Only the explicitly selected route; no fallback across servers or claims.
-            gsa::clearsign_login_once(&email,&password,&server,&ask).await.map_err(|_|"authentication_stopped")?;
+            gsa::grimoire_signing_login_once(&email,&password,&server,&ask).await.map_err(|_|"authentication_stopped")?;
             Ok("authenticated")
         }
     }
 }
-#[no_mangle]pub unsafe extern "C" fn clearsign_setup_pair(dir:*const c_char)->bool {string(dir,4096).map(|d|start(d,Operation::Pair)).unwrap_or(false)}
-#[no_mangle]pub unsafe extern "C" fn clearsign_setup_verify(dir:*const c_char)->bool {string(dir,4096).map(|d|start(d,Operation::Verify)).unwrap_or(false)}
-#[no_mangle]pub unsafe extern "C" fn clearsign_setup_auth(dir:*const c_char,email:*const c_char,password:*const c_char,server:*const c_char)->bool {
+#[no_mangle]pub unsafe extern "C" fn grimoire_signing_setup_pair(dir:*const c_char)->bool {string(dir,4096).map(|d|start(d,Operation::Pair)).unwrap_or(false)}
+#[no_mangle]pub unsafe extern "C" fn grimoire_signing_setup_verify(dir:*const c_char)->bool {string(dir,4096).map(|d|start(d,Operation::Verify)).unwrap_or(false)}
+#[no_mangle]pub unsafe extern "C" fn grimoire_signing_setup_auth(dir:*const c_char,email:*const c_char,password:*const c_char,server:*const c_char)->bool {
     match (string(dir,4096),string(email,320),string(password,1024),string(server,512)) {
         (Some(d),Some(email),Some(password),Some(server)) if !email.is_empty() && !password.is_empty()=>start(d,Operation::Auth{email,password,server}),_=>false
     }
 }
-#[no_mangle]pub extern "C" fn clearsign_setup_poll()->*mut c_char {response(STATE.lock().ok().and_then(|x|x.clone()).unwrap_or(json!({"phase":"idle"})))}
-#[no_mangle]pub unsafe extern "C" fn clearsign_setup_code(code:*const c_char)->bool {
+#[no_mangle]pub extern "C" fn grimoire_signing_setup_poll()->*mut c_char {response(STATE.lock().ok().and_then(|x|x.clone()).unwrap_or(json!({"phase":"idle"})))}
+#[no_mangle]pub unsafe extern "C" fn grimoire_signing_setup_code(code:*const c_char)->bool {
     let Some(code)=string(code,6) else{return false;};if code.len()!=6 || !code.bytes().all(|b|b.is_ascii_digit()){return false;}
     if STATE.lock().ok().and_then(|x|x.as_ref().and_then(|v|v.get("phase")).and_then(Value::as_str).map(str::to_owned)).as_deref()!=Some("twoFactor"){return false;}
     if let Ok(mut a)=ANSWER.lock(){if a.is_none(){*a=Some(code);return true;}}false
 }
-#[no_mangle]pub extern "C" fn clearsign_setup_cancel(){CANCEL.store(true,Ordering::SeqCst);}
+#[no_mangle]pub extern "C" fn grimoire_signing_setup_cancel(){CANCEL.store(true,Ordering::SeqCst);}

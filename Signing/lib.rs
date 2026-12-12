@@ -23,7 +23,7 @@ use pairing::record::PairingRecord;
 static LOCK: Mutex<()> = Mutex::new(());
 static REFRESH_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[no_mangle]
-pub extern "C" fn clearsign_cancel_refresh(){REFRESH_CANCEL.store(true,std::sync::atomic::Ordering::SeqCst);}
+pub extern "C" fn grimoire_signing_cancel_refresh(){REFRESH_CANCEL.store(true,std::sync::atomic::Ordering::SeqCst);}
 async fn wait_for_refresh_cancel(){
     while !REFRESH_CANCEL.load(std::sync::atomic::Ordering::SeqCst){
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -238,7 +238,7 @@ fn execute(dir:&str,bytes:&[u8])->Result<u64,String>{
 // Same conservative profile-only operation for the independent recovery binary.
 pub fn recover_profiles(dir:&str,bytes:&[u8])->Result<u64,String>{execute(dir,bytes)}
 #[no_mangle]
-pub unsafe extern "C" fn clearsign_refresh(dir:*const c_char,data:*const u8,len:usize)->*mut c_char{
+pub unsafe extern "C" fn grimoire_signing_refresh(dir:*const c_char,data:*const u8,len:usize)->*mut c_char{
     let result=std::panic::catch_unwind(||{
         if dir.is_null()||data.is_null()||len>MAX_RENEWAL_INPUT{return Err("input_invalid".into());}
         let path=CStr::from_ptr(dir).to_str().map_err(|_|"input_invalid")?;
@@ -248,7 +248,7 @@ pub unsafe extern "C" fn clearsign_refresh(dir:*const c_char,data:*const u8,len:
     CString::new(response.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
 }
 #[no_mangle]
-pub unsafe extern "C" fn clearsign_free(value:*mut c_char){if !value.is_null(){drop(CString::from_raw(value));}}
+pub unsafe extern "C" fn grimoire_signing_free(value:*mut c_char){if !value.is_null(){drop(CString::from_raw(value));}}
 
 // Read-only diagnostic entry point. Reuses the authorized pairing, never the Apple account.
 fn diagnostic_find_bool(v: &Value, key: &str, out: &mut Vec<bool>) {
@@ -349,7 +349,7 @@ async fn diagnostic_remote()->Result<serde_json::Value,String>{
               "airplane":state_result(airplane,"AirplaneMode",has_core),"ringer":r,"services":services}))
 }
 #[no_mangle]
-pub unsafe extern "C" fn clearcontrol_diagnose_states(dir:*const c_char)->*mut c_char{
+pub unsafe extern "C" fn grimoire_diagnose_states(dir:*const c_char)->*mut c_char{
     let result=std::panic::catch_unwind(||->Result<serde_json::Value,String>{
         if dir.is_null(){return Err("input_invalid".into());}
         let path=CStr::from_ptr(dir).to_str().map_err(|_|"input_invalid")?;

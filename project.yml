@@ -40,7 +40,7 @@ targets:
         TARGETED_DEVICE_FAMILY: '1'
         COMPRESS_PNG_FILES: 'NO'
         STRIP_PNG_TEXT: 'NO'
-        OTHER_LDFLAGS: ['$(inherited)', '$(PROJECT_DIR)/Signing/Native/libclearsign.a', '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreFoundation', '-liconv', '-lresolv', '-lz', '-lc++']
+        OTHER_LDFLAGS: ['$(inherited)', '$(PROJECT_DIR)/Signing/Native/libgrimoire.signing.a', '-framework', 'Security', '-framework', 'SystemConfiguration', '-framework', 'CoreFoundation', '-liconv', '-lresolv', '-lz', '-lc++']
     info:
       path: App/Info.plist
       properties:
@@ -57,7 +57,7 @@ targets:
         NSPhotoLibraryUsageDescription: "Elegí un álbum de Fotos para mostrarlo localmente en tu widget."
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: "Grimoire consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
-        BGTaskSchedulerPermittedIdentifiers: [com.grimoire.app.clearsign]
+        BGTaskSchedulerPermittedIdentifiers: [com.grimoire.app.signing]
         UIBackgroundModes: [processing]
         NSBonjourServices: ['_remotepairing-pairable-host._tcp']
         NSLocalNetworkUsageDescription: "Grimoire usa el emparejamiento local autorizado para renovar los perfiles de esta instalación."
