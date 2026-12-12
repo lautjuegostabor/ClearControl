@@ -25,7 +25,7 @@ struct SmallInfoBatteryEvent: Codable, Equatable {
     let at: Date
 }
 enum SmallInfoBatteryEventStore {
-    private static let key = "clearwidget.hello.charger.v1"
+    private static let key = "grimoire.widgets.hello.charger.v1"
     static func read(defaults: UserDefaults = .standard) -> SmallInfoBatteryEvent? {
         guard let data = defaults.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(SmallInfoBatteryEvent.self, from: data)
@@ -34,7 +34,7 @@ enum SmallInfoBatteryEventStore {
         defaults.set(try JSONEncoder().encode(event), forKey: key)
         guard read(defaults: defaults) == event else { throw CocoaError(.fileWriteUnknown) }
     }
-    static let kinds = ["ClearWidgetSmallInfoColor", "ClearWidgetSmallInfoGlass", "ClearWidgetSmallInfoCrystal", "ClearWidgetSmallInfoPastel", "ClearWidgetSmallInfoUnified"]
+    static let kinds = ["GrimoireWidgetSmallInfoColor", "GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoPastel", "GrimoireWidgetSmallInfoUnified"]
 }
 extension SmallInfoBatteryPolicy {
     static func recentEvent(_ event: SmallInfoBatteryEvent?, at now: Date, maxAge: TimeInterval) -> Bool {

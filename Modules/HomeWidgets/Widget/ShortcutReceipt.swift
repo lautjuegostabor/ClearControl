@@ -23,7 +23,7 @@ enum ShortcutReceipt {
     private struct Ack: Codable { let id: UUID; let time: Date }
     private struct Record: Codable { let probe: Probe; var ack: Ack? }
     private static let lock = NSLock()
-    private static func key(_ kind: Kind) -> String { "clearwidget.shortcut.local.receipt.v2." + kind.rawValue }
+    private static func key(_ kind: Kind) -> String { "grimoire.widgets.shortcut.local.receipt.v2." + kind.rawValue }
     private static func read(_ kind: Kind, _ defaults: UserDefaults) -> Record? {
         defaults.data(forKey: key(kind)).flatMap { try? JSONDecoder().decode(Record.self, from: $0) }
     }

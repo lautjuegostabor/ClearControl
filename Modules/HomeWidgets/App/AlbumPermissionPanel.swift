@@ -7,15 +7,15 @@ struct AlbumPermissionPanel: View {
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Section("Álbum de fotos") {
-            Text("Agregá ClearWidget pequeño. En Editar widget, elegí Álbum y seleccioná el álbum, la rotación, el orden, la opacidad y la acción al tocar.")
-            Text("Las fotos se leen localmente con PhotoKit. No se suben a servidores de ClearWidget. iOS determina el momento efectivo de la rotación.")
+            Text("Agregá Grimoire pequeño. En Editar widget, elegí Álbum y seleccioná el álbum, la rotación, el orden, la opacidad y la acción al tocar.")
+            Text("Las fotos se leen localmente con PhotoKit. No se suben a servidores de Grimoire. iOS determina el momento efectivo de la rotación.")
                 .font(.caption)
             if status == .authorized {
                 Text("Acceso a Fotos autorizado.")
             } else if status == .limited {
                 Text("Acceso limitado. Para elegir álbumes completos, autorizá acceso completo a Fotos en Ajustes.")
             } else if status == .denied || status == .restricted {
-                Text("Sin acceso a Fotos. Revisá el permiso de ClearWidget en Ajustes.")
+                Text("Sin acceso a Fotos. Revisá el permiso de Grimoire en Ajustes.")
             }
             Button(status == .notDetermined ? "Permitir acceso a Fotos" : "Comprobar permiso de Fotos") {
                 Task { @MainActor in

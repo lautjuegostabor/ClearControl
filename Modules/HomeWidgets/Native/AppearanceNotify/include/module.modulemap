@@ -1,4 +1,4 @@
-module CWNotify [system] {
-    header "CWNotify.h"
+module GWNotify [system] {
+    header "GWNotify.h"
     export *
 }

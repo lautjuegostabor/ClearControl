@@ -9,15 +9,15 @@ enum ShortcutBridgeError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingProfile: return "No se encontró la identidad de la firma instalada."
-        case .denied(let s): return "No hay acceso al puente local de ClearWidget (Keychain \(s))."
-        case .unverified: return "El widget aún no confirmó el puente local. Ejecutá Diagnóstico ClearWidget con un widget añadido."
+        case .denied(let s): return "No hay acceso al puente local de GrimoireWidget (Keychain \(s))."
+        case .unverified: return "El widget aún no confirmó el puente local. Ejecutá Diagnóstico GrimoireWidget con un widget añadido."
         case .invalid: return "Datos del puente local inválidos."
         }
     }
 }
 
 enum ShortcutBridge {
-    private static let service = "com.clearwidget.shortcut.bridge.v1"
+    private static let service = "com.grimoire.widgets.shortcut.bridge.v1"
     private struct Probe: Codable { let id: UUID; let created: Date }
     private struct Ack: Codable {
         let id: UUID
@@ -39,7 +39,7 @@ enum ShortcutBridge {
               let prefix = app.split(separator: ".").first,
               !prefix.isEmpty, prefix.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) })
         else { throw ShortcutBridgeError.missingProfile }
-        return "\(prefix).com.clearwidget.bridge"
+        return "\(prefix).com.grimoire.widgets.bridge"
     }
     private static func query(_ account: String) throws -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrAccessGroup as String: try group(),

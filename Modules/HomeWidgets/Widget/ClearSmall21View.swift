@@ -16,8 +16,8 @@ enum Small21Page: Int, CaseIterable {
 }
 // Independent of medium navigation; instances of this design share the page.
 enum Small21Navigation {
-    private static let key = "clearwidget.small21.page.v1"
-    private static let tapKey = "clearwidget.small21.tap.v1"
+    private static let key = "grimoire.widgets.small21.page.v1"
+    private static let tapKey = "grimoire.widgets.small21.tap.v1"
     private static let lock = NSLock()
     static var page: Small21Page { Small21Page(rawValue: UserDefaults.standard.integer(forKey: key)) ?? .calendar }
     static func select(_ next: Small21Page) {
@@ -47,7 +47,7 @@ struct AdvanceSmall21: AppIntent {
     }
 }
 enum BatteryReader {
-    private static let key = "clearwidget.battery.cache.v2"
+    private static let key = "grimoire.widgets.battery.cache.v2"
     private struct Reading: Codable { let value: Int; let at: Date }
     static func cached(at now: Date) -> Int? {
         guard let data = UserDefaults.standard.data(forKey: key),

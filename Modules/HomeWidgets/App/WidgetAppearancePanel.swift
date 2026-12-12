@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 struct WidgetAppearancePanel: View {
-    @State private var selected = AppearancePreference.current()
+    @State private var selected = WidgetAppearancePreference.current()
     @State private var status = "Sistema es el valor inicial."
     @State private var observation: Task<Void, Never>?
     @State private var descriptorStatus = "Sin solicitud a ChronoServices."
@@ -39,7 +39,7 @@ struct WidgetAppearancePanel: View {
             Text("Liquid Glass prueba el material nativo de SwiftUI, sin fondo de pantalla. La confirmación del descriptor no demuestra refracción óptica.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .onAppear { selected = AppearancePreference.current(); restoreAndRefresh() }
+        .onAppear { selected = WidgetAppearancePreference.current(); restoreAndRefresh() }
         .onChange(of: phase) { _, value in
             if value == .active { restoreAndRefresh() }
             else { observation?.cancel(); observation = nil }
@@ -48,15 +48,15 @@ struct WidgetAppearancePanel: View {
     }
     @MainActor private func restoreAndRefresh() {
         do {
-            selected = AppearancePreference.current()
-            let restored = try AppearancePreference.restoreRequest()
+            selected = WidgetAppearancePreference.current()
+            let restored = try WidgetAppearancePreference.restoreRequest()
             if restored {
                 WidgetCenter.shared.invalidateConfigurationRecommendations()
-                WidgetCenter.shared.reloadTimelines(ofKind:"ClearWidget")
+                WidgetCenter.shared.reloadTimelines(ofKind:"GrimoireWidget")
             }
             if restored { requestDescriptorReload() }
             refreshStatus()
-        } catch { status = "No se pudo enviar la selección: \(error.localizedDescription)"; transportStatus = AppearancePreference.transportStatus() }
+        } catch { status = "No se pudo enviar la selección: \(error.localizedDescription)"; transportStatus = WidgetAppearancePreference.transportStatus() }
     }
     @MainActor private func apply(_ mode: WidgetAppearance) {
         observation?.cancel()
@@ -66,9 +66,9 @@ struct WidgetAppearancePanel: View {
         descriptorStatus = "Selección nueva; lectura pendiente."
         status = "Guardando \(mode.label)…"
         do {
-            try AppearancePreference.select(mode)
+            try WidgetAppearancePreference.select(mode)
             WidgetCenter.shared.invalidateConfigurationRecommendations()
-            WidgetCenter.shared.reloadTimelines(ofKind: "ClearWidget")
+            WidgetCenter.shared.reloadTimelines(ofKind: "GrimoireWidget")
             requestDescriptorReload()
             status = "Selección guardada. Actualización solicitada a iOS."
             observation = Task { @MainActor in
@@ -80,7 +80,7 @@ struct WidgetAppearancePanel: View {
             }
         } catch {
             status = "Selección local: \(mode.label). No se pudo enviar al widget: \(error.localizedDescription)"
-            transportStatus = AppearancePreference.transportStatus()
+            transportStatus = WidgetAppearancePreference.transportStatus()
         }
     }
     @MainActor private func requestDescriptorReload() {
@@ -89,7 +89,7 @@ struct WidgetAppearancePanel: View {
         let mode = selected
         descriptorStatus = "Solicitando recarga del descriptor…"
         let expected = mode == .system ? -1 : (mode == .blur ? 2 : 1)
-        CWReloadOwnDescriptors(expected) { message in
+        GWReloadOwnDescriptors(expected) { message in
             Task { @MainActor in
                 guard reloadID == id else { return }
                 descriptorStatus = message
@@ -98,9 +98,9 @@ struct WidgetAppearancePanel: View {
         }
     }
     @MainActor @discardableResult private func refreshStatus() -> Bool {
-        transportStatus = AppearancePreference.transportStatus()
+        transportStatus = WidgetAppearancePreference.transportStatus()
         do {
-            switch try AppearancePreference.delivery() {
+            switch try WidgetAppearancePreference.delivery() {
             case .initial: status = "Sistema es el valor inicial."
             case .pending:
                 status = "Selección guardada; todavía sin confirmación de WidgetKit."

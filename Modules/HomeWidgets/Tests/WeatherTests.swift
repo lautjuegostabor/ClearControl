@@ -99,7 +99,7 @@ struct WeatherTests {
         precondition(invalidNative([d[0],d[1],d[2],d[3],d[4].addingTimeInterval(3600)], v, c))
         precondition(invalidNative(d, v, ["","Despejado","Despejado","Despejado","Despejado"]))
         let iso = ISO8601DateFormatter()
-        var packet = ["CWAPPLE1", "L|-31,4|-64,2", "C|\(iso.string(from: now))|25,5 °C|Despejado"]
+        var packet = ["GWAPPLE1", "L|-31,4|-64,2", "C|\(iso.string(from: now))|25,5 °C|Despejado"]
         for i in 10...16 {
             packet.append("H|\(iso.string(from: Date(timeIntervalSince1970: Double(times[i]))))|23 °C|Parcialmente nublado")
         }
@@ -115,7 +115,7 @@ struct WeatherTests {
         let invalidPackets = [
             rawText.replacingOccurrences(of: "25,5 °C", with: ""),
             rawText.replacingOccurrences(of: "L|-31,4|-64,2", with: "L||-64,2"),
-            rawText.replacingOccurrences(of: "CWAPPLE1", with: "CWAPPLE2"),
+            rawText.replacingOccurrences(of: "GWAPPLE1", with: "GWAPPLE2"),
             packet.filter { !$0.hasPrefix("H|") }.joined(separator: "\n"),
             packet.filter { !$0.hasPrefix("D|") }.joined(separator: "\n")
         ]
@@ -138,7 +138,7 @@ struct WeatherTests {
         precondition(!ActivityDisk.valid(item,at: item.fetchedAt.addingTimeInterval(86401)))
         precondition(ActivityDisk.normalize("  MI Fitness ") == ActivityDisk.normalize("Mi Fitness"))
         precondition(!ActivityDisk.valid(ActivityReading(source: "",steps: 1,activeKcal: 0,fetchedAt: item.fetchedAt),at: item.fetchedAt))
-        let suite = "ClearWidget.ShortcutReceipt.tests." + UUID().uuidString
+        let suite = "GrimoireWidget.ShortcutReceipt.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         precondition(ShortcutReceipt.status(at: now, defaults: defaults) == nil)

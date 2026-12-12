@@ -28,12 +28,12 @@ enum Page: String, AppEnum {
 
 // Preserve the original medium kind and navigation state for installed widgets.
 private enum Store {
-    private static let key = "clearwidget.navigation.state.v2"
+    private static let key = "grimoire.widgets.navigation.state.v2"
     private static let lock = NSLock()
     static var page: Page {
         let raw = UserDefaults.standard.string(forKey: key)?.split(separator: "|").first.map(String.init)
         return raw.flatMap(Page.init(rawValue:)) ??
-            Page(rawValue: UserDefaults.standard.string(forKey: "clearwidget.activePage.v1") ?? "") ?? .home
+            Page(rawValue: UserDefaults.standard.string(forKey: "grimoire.widgets.activePage.v1") ?? "") ?? .home
     }
     static func select(_ page: Page) {
         lock.lock(); defer { lock.unlock() }
@@ -64,7 +64,7 @@ struct SelectPage: AppIntent {
 
 // Consume taps on the informational home panel without launching the host.
 struct StayOnWidget: AppIntent {
-    static var title: LocalizedStringResource = "Permanecer en ClearWidget"
+    static var title: LocalizedStringResource = "Permanecer en GrimoireWidget"
     static var openAppWhenRun = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
     func perform() async throws -> some IntentResult {
@@ -82,7 +82,7 @@ enum SmallDesign: String, AppEnum {
 }
 
 struct ClearConfiguration: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Acciones de ClearWidget"
+    static var title: LocalizedStringResource = "Acciones de GrimoireWidget"
     static var description: IntentDescription = "Elegí las aplicaciones que abrirá cada pantalla."
     @Parameter(title: "Acción principal") var home: SystemShortcut?
     @Parameter(title: "Opacidad del fondo", default: .full) var mediumBackgroundOpacity: AlbumOpacity
@@ -194,7 +194,7 @@ private struct Provider: AppIntentTimelineProvider {
             todayLow: animated && smallPage == .weather ? cache?.todayMinimum(at: now) : nil,
             weatherSource: cache?.source,
             displayedWeatherFetchedAt: displayedWeatherFetchedAt,
-            appearanceRecord: AppearancePreference.currentRecord())
+            appearanceRecord: WidgetAppearancePreference.currentRecord())
     }
     func placeholder(in context: Context) -> Entry {
         Entry(date: Date(), page: .home, weather: .empty, glass: .empty, configuration: ClearConfiguration())
@@ -213,7 +213,7 @@ private struct Provider: AppIntentTimelineProvider {
         let now = Date()
         let mark = context.isPreview ? nil : WidgetInteraction.current(at: now)
         let tap = mark != nil
-        let appearancePending = !context.isPreview && AppearancePreference.needsTimeline(AppearancePreference.currentRecord())
+        let appearancePending = !context.isPreview && WidgetAppearancePreference.needsTimeline(WidgetAppearancePreference.currentRecord())
         // An appearance-only refresh must not wait for meteorology or battery I/O.
         if !context.isPreview && !tap && !appearancePending {
             await WeatherService.shared.refreshIfDue(at: now)
@@ -257,10 +257,10 @@ private struct Provider: AppIntentTimelineProvider {
             entries = [currentEntry]
         }
         if !context.isPreview {
-            CWInstallGlassDescriptorHook()
-            AppearancePreference.acknowledgeTimeline(currentEntry.appearanceRecord)
-            if CWGlassDescriptorHookAvailable() == 0, let record = AppearancePreference.currentRecord(), record.mode != 0 {
-                AppearancePreference.report(mode:Int32(record.mode),revision:record.revision,outcome:3)
+            GWInstallGlassDescriptorHook()
+            WidgetAppearancePreference.acknowledgeTimeline(currentEntry.appearanceRecord)
+            if GWGlassDescriptorHookAvailable() == 0, let record = WidgetAppearancePreference.currentRecord(), record.mode != 0 {
+                WidgetAppearancePreference.report(mode:Int32(record.mode),revision:record.revision,outcome:3)
             }
             ShortcutReceipt.confirmTimeline(at: date, weatherSource: currentEntry.weatherSource,
                                             weatherFetchedAt: currentEntry.displayedWeatherFetchedAt, activity: currentEntry.activity)
@@ -379,7 +379,7 @@ private struct ClearView: View {
         }
     }
 
-    // Apple's iOS 27 API opens the configured application directly, not ClearWidget.
+    // Apple's iOS 27 API opens the configured application directly, not GrimoireWidget.
     // An unconfigured control stays in the widget; there is no old URL relay.
     @ViewBuilder private func action<V: View>(_ shortcut: SystemShortcut?, page: Page, @ViewBuilder content: () -> V) -> some View {
         if let shortcut {
@@ -618,13 +618,13 @@ private struct FamilyRoot: View {
     }
 }
 
-struct ClearWidget: Widget {
-    init() { CWInstallGlassDescriptorHook() }
+struct GrimoireWidget: Widget {
+    init() { GWInstallGlassDescriptorHook() }
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidget", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidget", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: entry)
         }
-        .configurationDisplayName("ClearWidget")
+        .configurationDisplayName("GrimoireWidget")
         .description("Cuatro diseños pequeños configurables, incluido Álbum, y Clear Medium.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
@@ -692,7 +692,7 @@ private struct DedicatedAlbumProvider: AppIntentTimelineProvider {
 
 private struct DedicatedAlbumWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbum", intent: AlbumWidgetConfiguration.self, provider: DedicatedAlbumProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbum", intent: AlbumWidgetConfiguration.self, provider: DedicatedAlbumProvider()) { entry in
             AlbumSmallView(photo: entry.albumPhoto, albumSelected: entry.configuration.album != nil,
                            weather: entry.glass.current, appearance: .clear,
                            shortcut: entry.configuration.albumAction,
@@ -764,7 +764,7 @@ private struct AlbumGlassProvider: AppIntentTimelineProvider {
 
 private struct AlbumGlassWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumGlass", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumGlass", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             AlbumSmallView(photo: entry.albumPhoto, albumSelected: entry.configuration.album != nil,
                            weather: entry.glass.current, appearance: .liquidGlass,
                            shortcut: entry.configuration.albumAction,
@@ -783,7 +783,7 @@ private struct AlbumGlassWidget: Widget {
 
 private struct AlbumGlassOvalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumGlassOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumGlassOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             AlbumSmallView(photo: entry.albumPhoto, albumSelected: entry.configuration.album != nil,
                            weather: entry.glass.current, appearance: .liquidGlass,
                            shortcut: entry.configuration.albumAction,
@@ -803,12 +803,12 @@ private struct AlbumGlassOvalWidget: Widget {
 
 // Opt-in variant: same layouts, intents and data; fixed transparent descriptor
 // as in the dedicated album. Existing placed widgets keep their preferences.
-private struct NativeClearWidget: Widget {
+private struct NativeGrimoireWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetNative", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetNative", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: nativeEntry(entry))
         }
-        .configurationDisplayName("ClearWidget transparente")
+        .configurationDisplayName("GrimoireWidget transparente")
         .description("Los mismos diseños Small y Medium con la transparencia nativa de Álbum.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
@@ -840,7 +840,7 @@ private struct CrystalSurface: View {
 // Medium original only; no effect on existing widget kinds or appearance preferences.
 private struct CrystalMediumWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetCrystalMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetCrystalMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             ClearView(entry: crystalEntry(entry), crystal: true)
         }
         .configurationDisplayName("Clear Medium · Crystal")
@@ -883,7 +883,7 @@ private struct SurfaceAlbumRoot: View {
 
 private struct CrystalSmallWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetCrystalSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetCrystalSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry), surface: .crystal)
         }
         .configurationDisplayName("Clear Small · Crystal")
@@ -896,7 +896,7 @@ private struct CrystalSmallWidget: Widget {
 
 private struct BlurSmallWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetBlurSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetBlurSmall", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: fixedSurfaceEntry(entry), surface: .blur)
         }
         .configurationDisplayName("Clear Small · Blur")
@@ -909,7 +909,7 @@ private struct BlurSmallWidget: Widget {
 
 private struct BlurMediumWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetBlurMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetBlurMedium", intent: ClearConfiguration.self, provider: Provider()) { entry in
             ClearView(entry: fixedSurfaceEntry(entry), surface: .blur)
         }
         .configurationDisplayName("Clear Medium · Blur")
@@ -922,7 +922,7 @@ private struct BlurMediumWidget: Widget {
 
 private struct AlbumCrystalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumCrystal", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystal", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: false)
         }
         .configurationDisplayName("Álbum · Crystal")
@@ -935,7 +935,7 @@ private struct AlbumCrystalWidget: Widget {
 
 private struct AlbumBlurWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumBlur", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumBlur", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .blur, oval: false)
         }
         .configurationDisplayName("Álbum · Blur")
@@ -948,7 +948,7 @@ private struct AlbumBlurWidget: Widget {
 
 private struct AlbumCrystalOvalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumCrystalOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumCrystalOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .crystal, oval: true)
         }
         .configurationDisplayName("Álbum · Crystal · Óvalo")
@@ -961,7 +961,7 @@ private struct AlbumCrystalOvalWidget: Widget {
 
 private struct AlbumBlurOvalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetAlbumBlurOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetAlbumBlurOval", intent: AlbumGlassConfiguration.self, provider: AlbumGlassProvider()) { entry in
             SurfaceAlbumRoot(entry: entry, surface: .blur, oval: true)
         }
         .configurationDisplayName("Álbum · Blur · Óvalo")
@@ -987,17 +987,17 @@ private struct SurfaceVariantsBundle: WidgetBundle {
 }
 
 @main
-struct ClearWidgetBundle: WidgetBundle {
-    init() { CWInstallGlassDescriptorHook() }
+struct GrimoireWidgetsBundle: WidgetBundle {
+    init() { GWInstallGlassDescriptorHook() }
     var body: some Widget {
-        ClearWidget()
+        GrimoireWidget()
         DedicatedAlbumWidget()
         AlbumGlassWidget()
         AlbumGlassOvalWidget()
-        Medium04ClearWidget()
+        Medium04GrimoireWidget()
         Medium04GlassWidget()
         Medium04BlurWidget()
-        NativeClearWidget()
+        NativeGrimoireWidget()
         CrystalMediumWidget()
         SurfaceVariantsBundle().body
     }

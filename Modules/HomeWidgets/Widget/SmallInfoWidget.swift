@@ -224,7 +224,7 @@ private struct SmallInfoView: View {
 }
 private struct SmallInfoColorWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetSmallInfoColor", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoColor", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .color)
         }
         .configurationDisplayName("Hello · Colorida original")
@@ -237,7 +237,7 @@ private struct SmallInfoColorWidget: Widget {
 
 private struct SmallInfoGlassWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetSmallInfoGlass", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoGlass", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .liquid)
         }
         .configurationDisplayName("Hello · Liquid Glass")
@@ -250,7 +250,7 @@ private struct SmallInfoGlassWidget: Widget {
 
 private struct SmallInfoCrystalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetSmallInfoCrystal", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoCrystal", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .crystal)
         }
         .configurationDisplayName("Hello · Crystal")
@@ -263,7 +263,7 @@ private struct SmallInfoCrystalWidget: Widget {
 
 private struct SmallInfoPastelWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetSmallInfoPastel", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoPastel", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: .pastel)
         }
         .configurationDisplayName("Hello · Colorida nueva")
@@ -275,7 +275,7 @@ private struct SmallInfoPastelWidget: Widget {
 }
 private struct SmallInfoUnifiedWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetSmallInfoUnified", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetSmallInfoUnified", intent: SmallInfoConfiguration.self, provider: SmallInfoProvider()) { entry in
             SmallInfoView(entry: entry, finish: entry.configuration.style, unified: true)
         }
         .configurationDisplayName("Hello · Unificada (experimental)")

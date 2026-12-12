@@ -53,7 +53,7 @@ private struct Medium04Provider: AppIntentTimelineProvider {
         let next = ForecastDisk.nextRefresh(at: now, cache: cache)
         let midnight = Calendar.autoupdatingCurrent.dateInterval(of: .day, for: now)?.end ?? now.addingTimeInterval(3600)
         let nextHour = Date(timeIntervalSince1970: (floor(now.timeIntervalSince1970 / 3600) + 1) * 3600)
-        CWInstallGlassDescriptorHook()
+        GWInstallGlassDescriptorHook()
         // Widgy animates both the indicator X position and fill width against
         // minute-of-day (keyframes at 00:00 and 23:59).
         // Supply dated entries so the clock and indicator move together.
@@ -292,9 +292,9 @@ private struct Medium04View: View {
 
 }
 
-struct Medium04ClearWidget: Widget {
+struct Medium04GrimoireWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetMedium04Clear", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetMedium04Clear", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .clear)
         }
         .configurationDisplayName("Clear Medium 04 · Transparente")
@@ -307,7 +307,7 @@ struct Medium04ClearWidget: Widget {
 
 struct Medium04GlassWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetMedium04Glass", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetMedium04Glass", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .glass)
         }
         .configurationDisplayName("Clear Medium 04 · Liquid Glass")
@@ -320,7 +320,7 @@ struct Medium04GlassWidget: Widget {
 
 struct Medium04BlurWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetMedium04Blur", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetMedium04Blur", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .blur)
         }
         .configurationDisplayName("Clear Medium 04 · Blur")
@@ -333,7 +333,7 @@ struct Medium04BlurWidget: Widget {
 
 struct Medium04CrystalWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "ClearWidgetMedium04Crystal", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
+        AppIntentConfiguration(kind: "GrimoireWidgetMedium04Crystal", intent: Medium04Configuration.self, provider: Medium04Provider()) { entry in
             Medium04View(entry: entry, material: .crystal)
         }
         .configurationDisplayName("Clear Medium 04 · Crystal")

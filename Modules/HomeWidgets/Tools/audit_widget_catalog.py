@@ -7,26 +7,26 @@ import re
 import struct
 
 ROOT = Path(__file__).resolve().parent.parent
-widget = (ROOT / "Widget/ClearWidget.swift").read_text()
+widget = (ROOT / "Widget/GrimoireWidget.swift").read_text()
 medium = (ROOT / "Widget/Medium04Widget.swift").read_text()
 small = (ROOT / "Widget/SmallInfoWidget.swift").read_text()
 hook = (ROOT / "Widget/GlassDescriptorHook.m").read_text()
-bundle = widget.split("@main\nstruct ClearWidgetBundle:", 1)[1]
-for item in ("ClearWidget()", "DedicatedAlbumWidget()", "AlbumGlassWidget()",
-             "AlbumGlassOvalWidget()", "Medium04ClearWidget()", "Medium04GlassWidget()",
-             "Medium04BlurWidget()", "NativeClearWidget()", "CrystalMediumWidget()",
+bundle = widget.split("@main\nstruct GrimoireWidgetsBundle:", 1)[1]
+for item in ("GrimoireWidget()", "DedicatedAlbumWidget()", "AlbumGlassWidget()",
+             "AlbumGlassOvalWidget()", "Medium04GrimoireWidget()", "Medium04GlassWidget()",
+             "Medium04BlurWidget()", "NativeGrimoireWidget()", "CrystalMediumWidget()",
              "SurfaceVariantsBundle().body"):
     assert bundle.splitlines().count('        ' + item) == 1, item
 assert "SmallInfoBundle().body" in widget
-for kind in ("ClearWidgetSmallInfoColor", "ClearWidgetSmallInfoGlass", "ClearWidgetSmallInfoCrystal", "ClearWidgetSmallInfoPastel", "ClearWidgetSmallInfoUnified"):
+for kind in ("GrimoireWidgetSmallInfoColor", "GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoPastel", "GrimoireWidgetSmallInfoUnified"):
     assert small.count('"' + kind + '"') == 1, kind
-for kind in ("ClearWidgetSmallInfoGlass", "ClearWidgetSmallInfoCrystal", "ClearWidgetSmallInfoUnified"):
+for kind in ("GrimoireWidgetSmallInfoGlass", "GrimoireWidgetSmallInfoCrystal", "GrimoireWidgetSmallInfoUnified"):
     assert '@"' + kind + '"' in hook
-assert "ClearWidgetCatalog" not in hook
-for name, finish, kind in (("Color", "color", "ClearWidgetSmallInfoColor"),
-                           ("Glass", "liquid", "ClearWidgetSmallInfoGlass"),
-                           ("Crystal", "crystal", "ClearWidgetSmallInfoCrystal"),
-                           ("Pastel", "pastel", "ClearWidgetSmallInfoPastel")):
+assert "GrimoireWidgetCatalog" not in hook
+for name, finish, kind in (("Color", "color", "GrimoireWidgetSmallInfoColor"),
+                           ("Glass", "liquid", "GrimoireWidgetSmallInfoGlass"),
+                           ("Crystal", "crystal", "GrimoireWidgetSmallInfoCrystal"),
+                           ("Pastel", "pastel", "GrimoireWidgetSmallInfoPastel")):
     declaration = f"private struct SmallInfo{name}Widget: Widget {{"
     block = small.split(declaration, 1)[1].split("\n}\n", 1)[0]
     assert f'AppIntentConfiguration(kind: "{kind}"' in block, name

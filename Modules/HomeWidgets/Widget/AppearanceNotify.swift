@@ -1,6 +1,6 @@
 import Foundation
 import Darwin
-import CWNotify
+import GWNotify
 
 // Public Darwin Notify 64-bit state. ONLY a cosmetic selection travels here.
 // Namespace is device-global and not an authenticated or confidential IPC channel.
@@ -33,14 +33,14 @@ enum AppearanceWire {
     static func namespace(hostBundleID: String) -> String? {
         guard !hostBundleID.isEmpty, hostBundleID.utf8.count <= 155,
               hostBundleID.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 46 || $0 == 45 }) else { return nil }
-        return hostBundleID + ".clearwidget.appearance.notify.v2"
+        return hostBundleID + ".grimoire.widgets.appearance.notify.v2"
     }
 }
 enum AppearanceNotifyError: LocalizedError {
     case invalidNamespace, invalidValue, operation(String, UInt32), readback
     var errorDescription: String? {
         switch self {
-        case .invalidNamespace: return "Identidad de ClearWidget no reconocida."
+        case .invalidNamespace: return "Identidad de GrimoireWidget no reconocida."
         case .invalidValue: return "Valor de apariencia inválido."
         case .operation(let name, let status): return "Darwin Notify \(name): \(status)."
         case .readback: return "El sistema no conservó el valor enviado."
@@ -51,19 +51,19 @@ final class AppearanceNotifyChannel {
     private let token: Int32
     init(_ name: String) throws {
         var t: Int32 = -1
-        let status = name.withCString { CWNotifyRegister($0, &t) }
+        let status = name.withCString { GWNotifyRegister($0, &t) }
         guard status == 0 else { throw AppearanceNotifyError.operation("registro",status) }
         token = t
     }
-    deinit { _ = CWNotifyCancel(token) }
+    deinit { _ = GWNotifyCancel(token) }
     func read() throws -> UInt64 {
         var value: UInt64 = 0
-        let status = CWNotifyGetState(token,&value)
+        let status = GWNotifyGetState(token,&value)
         guard status == 0 else { throw AppearanceNotifyError.operation("lectura",status) }
         return value
     }
     func write(_ value: UInt64) throws {
-        let status = CWNotifySetState(token,value)
+        let status = GWNotifySetState(token,value)
         guard status == 0 else { throw AppearanceNotifyError.operation("escritura",status) }
         guard try read() == value else { throw AppearanceNotifyError.readback }
     }

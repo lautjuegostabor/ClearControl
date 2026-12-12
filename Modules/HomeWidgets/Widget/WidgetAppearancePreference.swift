@@ -73,11 +73,11 @@ private enum AppearanceTransport: String, CaseIterable {
         }
     }
 }
-enum AppearancePreference {
-    private static let key = "clearwidget.appearance.v1"
-    private static let timelineKey = "clearwidget.appearance.local.timeline.v1"
+enum WidgetAppearancePreference {
+    private static let key = "grimoire.widgets.appearance.v1"
+    private static let timelineKey = "grimoire.widgets.appearance.local.timeline.v1"
     private static let lock = NSRecursiveLock()
-    private static let log = Logger(subsystem:"com.clearwidget.app", category:"appearance")
+    private static let log = Logger(subsystem:"com.grimoire.app", category:"appearance")
     static var isExtension: Bool { Bundle.main.bundleURL.pathExtension == "appex" }
     private static func readLocal(_ key: String) -> AppearanceRecord? {
         guard let bytes = UserDefaults.standard.data(forKey:key),
@@ -209,20 +209,20 @@ private enum AppearanceError: LocalizedError {
     }
 }
 
-@_cdecl("CWReadAppearance")
-func CWReadAppearance(_ revision: UnsafeMutablePointer<UInt64>?) -> Int32 {
-    let record = AppearancePreference.currentRecord()
+@_cdecl("GWReadAppearance")
+func GWReadAppearance(_ revision: UnsafeMutablePointer<UInt64>?) -> Int32 {
+    let record = WidgetAppearancePreference.currentRecord()
     revision?.pointee = record?.revision ?? 0
     return Int32(record?.mode ?? 0)
 }
-@_cdecl("CWReportAppearance")
-func CWReportAppearance(_ mode: Int32, _ revision: UInt64, _ outcome: Int32) {
-    AppearancePreference.report(mode: mode, revision: revision, outcome: outcome)
+@_cdecl("GWReportAppearance")
+func GWReportAppearance(_ mode: Int32, _ revision: UInt64, _ outcome: Int32) {
+    WidgetAppearancePreference.report(mode: mode, revision: revision, outcome: outcome)
 }
 
 struct SelectWidgetAppearance: AppIntent {
-    static var title: LocalizedStringResource = "Cambiar apariencia ClearWidget"
-    static var description = IntentDescription("Selecciona el fondo para todos los widgets ClearWidget.")
+    static var title: LocalizedStringResource = "Cambiar apariencia GrimoireWidget"
+    static var description = IntentDescription("Selecciona el fondo para todos los widgets GrimoireWidget.")
     static var openAppWhenRun = false
     static var isDiscoverable = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
@@ -230,9 +230,9 @@ struct SelectWidgetAppearance: AppIntent {
     init() {}
     init(_ mode: WidgetAppearance) { self.mode = mode }
     func perform() async throws -> some IntentResult {
-        try AppearancePreference.select(mode)
+        try WidgetAppearancePreference.select(mode)
         WidgetCenter.shared.invalidateConfigurationRecommendations()
-        WidgetCenter.shared.reloadTimelines(ofKind: "ClearWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: "GrimoireWidget")
         return .result()
     }
 }

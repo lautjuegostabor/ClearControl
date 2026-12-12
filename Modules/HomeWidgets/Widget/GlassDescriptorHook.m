@@ -1,4 +1,4 @@
-// Original ClearWidget implementation. No third-party executable or source is embedded.
+// Original GrimoireWidget implementation. No third-party executable or source is embedded.
 // Private WidgetKit descriptor API: optional at runtime, confined to this extension.
 #import "GlassDescriptorHook.h"
 #import <Foundation/Foundation.h>
@@ -10,41 +10,41 @@
 #import <stdlib.h>
 #import <stdint.h>
 
-static NSString * const CWKind = @"ClearWidget";
-static NSString * const CWAlbumKind = @"ClearWidgetAlbum";
+static NSString * const GWKind = @"GrimoireWidget";
+static NSString * const GWAlbumKind = @"GrimoireWidgetAlbum";
 // Blur requests the host material (style 2). Glass is a separate native SwiftUI
 // composition probe over the transparent descriptor (style 1). No wallpaper image.
-extern int32_t CWReadAppearance(uint64_t *revision);
-extern void CWReportAppearance(int32_t mode,uint64_t revision,int32_t outcome);
-typedef NS_ENUM(NSInteger, CWAppearance) {
-    CWAppearanceSystem=0, CWAppearanceClear=1, CWAppearanceBlur=2, CWAppearanceGlass=3
+extern int32_t GWReadAppearance(uint64_t *revision);
+extern void GWReportAppearance(int32_t mode,uint64_t revision,int32_t outcome);
+typedef NS_ENUM(NSInteger, GWAppearance) {
+    GWAppearanceSystem=0, GWAppearanceClear=1, GWAppearanceBlur=2, GWAppearanceGlass=3
 };
-static BOOL CWActiveMode(NSInteger mode) { return mode>=CWAppearanceClear && mode<=CWAppearanceGlass; }
+static BOOL GWActiveMode(NSInteger mode) { return mode>=GWAppearanceClear && mode<=GWAppearanceGlass; }
 
-static BOOL CWMethodMatches(Method m, char result, unsigned int count) {
+static BOOL GWMethodMatches(Method m, char result, unsigned int count) {
     if (!m || method_getNumberOfArguments(m) != count) return NO;
     char *type = method_copyReturnType(m);
     BOOL ok = type && type[0] == result && !(result == '@' && type[1] == '?');
     free(type);
     return ok;
 }
-static BOOL CWObjectArg(Method m, unsigned int index, BOOL block) {
+static BOOL GWObjectArg(Method m, unsigned int index, BOOL block) {
     if (!m || method_getNumberOfArguments(m) <= index) return NO;
     char *type = method_copyArgumentType(m,index);
     BOOL ok = type && type[0] == '@' && ((type[1] == '?') == block);
     free(type);
     return ok;
 }
-static char CWScalarArg(id object, SEL selector, BOOL booleanOnly) {
+static char GWScalarArg(id object, SEL selector, BOOL booleanOnly) {
     Method m = class_getInstanceMethod(object_getClass(object),selector);
-    if (!CWMethodMatches(m,'v',3)) return 0;
+    if (!GWMethodMatches(m,'v',3)) return 0;
     char *type = method_copyArgumentType(m,2);
     char c = type && type[0] && !type[1] ? type[0] : 0;
     free(type);
     if (booleanOnly) return c == 'B' || c == 'c' ? c : 0;
     return c && strchr("cCsSiIlLqQ",c) ? c : 0;
 }
-static void CWSetScalar(id object, SEL selector, char encoding, NSInteger value) {
+static void GWSetScalar(id object, SEL selector, char encoding, NSInteger value) {
     // Respect the actual ObjC scalar ABI, including BOOL and NSInteger encodings.
     switch (encoding) {
         case 'B': ((void(*)(id,SEL,bool))objc_msgSend)(object,selector,value != 0); break;
@@ -61,38 +61,38 @@ static void CWSetScalar(id object, SEL selector, char encoding, NSInteger value)
     }
 }
 
-static NSInteger CWDescriptorMode(id obj, Class descriptorClass, Class controlClass, NSInteger requested) {
+static NSInteger GWDescriptorMode(id obj, Class descriptorClass, Class controlClass, NSInteger requested) {
     if (!obj || !descriptorClass || ![obj isKindOfClass:descriptorClass]) return NO;
     if (controlClass && [obj isKindOfClass:controlClass]) return NO;
     SEL kind = NSSelectorFromString(@"kind");
-    if (!CWMethodMatches(class_getInstanceMethod(object_getClass(obj),kind),'@',2)) return NO;
+    if (!GWMethodMatches(class_getInstanceMethod(object_getClass(obj),kind),'@',2)) return NO;
     id value = ((id(*)(id,SEL))objc_msgSend)(obj,kind);
-    if (![value isKindOfClass:NSString.class]) return CWAppearanceSystem;
+    if (![value isKindOfClass:NSString.class]) return GWAppearanceSystem;
     // The independent glass album uses the existing native material route (style 2).
-    if ([value isEqualToString:@"ClearWidgetSmallInfoGlass"] ||
-        [value isEqualToString:@"ClearWidgetAlbumGlass"] ||
-        [value isEqualToString:@"ClearWidgetAlbumGlassOval"] ||
-        [value isEqualToString:@"ClearWidgetMedium04Glass"] ||
-        [value isEqualToString:@"ClearWidgetMedium04Blur"] ||
-        [value isEqualToString:@"ClearWidgetBlurSmall"] ||
-        [value isEqualToString:@"ClearWidgetBlurMedium"] ||
-        [value isEqualToString:@"ClearWidgetAlbumBlur"] ||
-        [value isEqualToString:@"ClearWidgetAlbumBlurOval"]) return CWAppearanceBlur;
-    if ([value isEqualToString:@"ClearWidgetSmallInfoUnified"] ||
-        [value isEqualToString:@"ClearWidgetSmallInfoCrystal"] ||
-        [value isEqualToString:@"ClearWidgetMedium04Clear"] ||
-        [value isEqualToString:@"ClearWidgetCrystalMedium"] ||
-        [value isEqualToString:@"ClearWidgetCrystalSmall"] ||
-        [value isEqualToString:@"ClearWidgetAlbumCrystal"] ||
-        [value isEqualToString:@"ClearWidgetAlbumCrystalOval"] ||
-        [value isEqualToString:@"ClearWidgetMedium04Crystal"]) return CWAppearanceClear;
-    if ([value isEqualToString:CWAlbumKind] || [value isEqualToString:@"ClearWidgetNative"]) return CWAppearanceClear;
-    return [value isEqualToString:CWKind] ? requested : CWAppearanceSystem;
+    if ([value isEqualToString:@"GrimoireWidgetSmallInfoGlass"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumGlass"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumGlassOval"] ||
+        [value isEqualToString:@"GrimoireWidgetMedium04Glass"] ||
+        [value isEqualToString:@"GrimoireWidgetMedium04Blur"] ||
+        [value isEqualToString:@"GrimoireWidgetBlurSmall"] ||
+        [value isEqualToString:@"GrimoireWidgetBlurMedium"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumBlur"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumBlurOval"]) return GWAppearanceBlur;
+    if ([value isEqualToString:@"GrimoireWidgetSmallInfoUnified"] ||
+        [value isEqualToString:@"GrimoireWidgetSmallInfoCrystal"] ||
+        [value isEqualToString:@"GrimoireWidgetMedium04Clear"] ||
+        [value isEqualToString:@"GrimoireWidgetCrystalMedium"] ||
+        [value isEqualToString:@"GrimoireWidgetCrystalSmall"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumCrystal"] ||
+        [value isEqualToString:@"GrimoireWidgetAlbumCrystalOval"] ||
+        [value isEqualToString:@"GrimoireWidgetMedium04Crystal"]) return GWAppearanceClear;
+    if ([value isEqualToString:GWAlbumKind] || [value isEqualToString:@"GrimoireWidgetNative"]) return GWAppearanceClear;
+    return [value isEqualToString:GWKind] ? requested : GWAppearanceSystem;
 }
 
 // Always style an independent copy. Never leave a partially modified original on error.
-static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
-    if (!CWActiveMode(mode) || ![descriptor respondsToSelector:@selector(mutableCopyWithZone:)]) return nil;
+static id GWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
+    if (!GWActiveMode(mode) || ![descriptor respondsToSelector:@selector(mutableCopyWithZone:)]) return nil;
     id copy = [descriptor mutableCopy];
     if (!copy || copy == descriptor || ![copy isKindOfClass:descriptorClass]) return nil;
     SEL setters[] = {NSSelectorFromString(@"setBackgroundRemovable:"),
@@ -101,16 +101,16 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
                      NSSelectorFromString(@"setPreferredBackgroundStyle:")};
     char encodings[4];
     for (NSUInteger i=0;i<4;i++) {
-        encodings[i]=CWScalarArg(copy,setters[i],i<3);
-        if (!encodings[i] && (i!=2 || mode==CWAppearanceBlur)) return nil;
+        encodings[i]=GWScalarArg(copy,setters[i],i<3);
+        if (!encodings[i] && (i!=2 || mode==GWAppearanceBlur)) return nil;
     }
     // setTransparent: can reset style/vibrancy. Match the observed Clear path:
     // leave vibrancy untouched for Clear and the independent SwiftUI glass probe.
-    NSInteger style = mode==CWAppearanceBlur ? 2 : 1;
-    CWSetScalar(copy,setters[0],encodings[0],1);
-    CWSetScalar(copy,setters[1],encodings[1],1);
-    if (mode==CWAppearanceBlur) CWSetScalar(copy,setters[2],encodings[2],1);
-    CWSetScalar(copy,setters[3],encodings[3],style);
+    NSInteger style = mode==GWAppearanceBlur ? 2 : 1;
+    GWSetScalar(copy,setters[0],encodings[0],1);
+    GWSetScalar(copy,setters[1],encodings[1],1);
+    if (mode==GWAppearanceBlur) GWSetScalar(copy,setters[2],encodings[2],1);
+    GWSetScalar(copy,setters[3],encodings[3],style);
     NSNumber *readback=[copy valueForKey:@"preferredBackgroundStyle"];
     if (![readback isKindOfClass:NSNumber.class] || readback.integerValue!=style) return nil;
     // ChronoServices mutable descriptors copy back to their immutable class.
@@ -122,7 +122,7 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
     return frozen;
 }
 
-@interface CWGlassArchiveDelegate : NSObject <NSKeyedArchiverDelegate>
+@interface GWGlassArchiveDelegate : NSObject <NSKeyedArchiverDelegate>
 @property(nonatomic,assign) Class descriptorClass;
 @property(nonatomic,assign) Class controlClass;
 @property(nonatomic) BOOL failed;
@@ -131,17 +131,17 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
 @property(nonatomic,strong) NSMapTable *copies;
 @property(nonatomic,strong) NSHashTable *replacementObjects;
 @end
-@implementation CWGlassArchiveDelegate
+@implementation GWGlassArchiveDelegate
 - (id)archiver:(NSKeyedArchiver *)archiver willEncodeObject:(id)object {
     (void)archiver;
     if (!object || self.failed) return object;
     @try {
         if ([self.replacementObjects containsObject:object]) return object;
-        NSInteger mode=CWDescriptorMode(object,self.descriptorClass,self.controlClass,self.mode);
-        if (!CWActiveMode(mode)) return object;
+        NSInteger mode=GWDescriptorMode(object,self.descriptorClass,self.controlClass,self.mode);
+        if (!GWActiveMode(mode)) return object;
         id existing=[self.copies objectForKey:object];
         if (existing) return existing;
-        id copy=CWStyledCopy(object,self.descriptorClass,mode);
+        id copy=GWStyledCopy(object,self.descriptorClass,mode);
         if (!copy) {self.failed=YES;return object;}
         [self.copies setObject:copy forKey:object];
         [self.replacementObjects addObject:copy];
@@ -159,7 +159,7 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
  // Reconstruct the widget descriptor collection explicitly using the original result
  // coder. Preserve other keys (including controls, activities and future fields).
  // Keep the previous object-substitution path only for unrecognized schemas.
-@interface CWGlassResultArchiver : NSKeyedArchiver
+@interface GWGlassResultArchiver : NSKeyedArchiver
 @property(nonatomic,assign) Class descriptorClass;
 @property(nonatomic,assign) Class controlClass;
 @property(nonatomic) NSInteger mode;
@@ -167,7 +167,7 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
 @property(nonatomic) BOOL failed;
 @property(nonatomic) NSUInteger replacements;
 @end
-@implementation CWGlassResultArchiver
+@implementation GWGlassResultArchiver
 - (void)encodeObject:(id)object forKey:(NSString *)key {
     if (!self.foundCollection && [key isEqualToString:@"widgetDescriptors"] &&
         [object isKindOfClass:NSArray.class]) {
@@ -175,9 +175,9 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
         NSMutableArray *widgets=[NSMutableArray arrayWithCapacity:[object count]];
         for (id descriptor in (NSArray *)object) {
             id next=descriptor;
-            NSInteger mode=CWDescriptorMode(descriptor,self.descriptorClass,self.controlClass,self.mode);
-            if (CWActiveMode(mode)) {
-                next=CWStyledCopy(descriptor,self.descriptorClass,mode);
+            NSInteger mode=GWDescriptorMode(descriptor,self.descriptorClass,self.controlClass,self.mode);
+            if (GWActiveMode(mode)) {
+                next=GWStyledCopy(descriptor,self.descriptorClass,mode);
                 if (!next) { self.failed=YES; break; }
                 self.replacements++;
             }
@@ -190,7 +190,7 @@ static id CWStyledCopy(id descriptor, Class descriptorClass, NSInteger mode) {
 }
 @end
 
-static id CWDecodeResult(NSData *bytes, Class resultClass) {
+static id GWDecodeResult(NSData *bytes, Class resultClass) {
     NSError *error=nil;
     NSKeyedUnarchiver *reader=[[NSKeyedUnarchiver alloc] initForReadingFromData:bytes error:&error];
     if (!reader || error) return nil;
@@ -203,15 +203,15 @@ static id CWDecodeResult(NSData *bytes, Class resultClass) {
 // Preserve the complete original result schema by letting its own coder serialize
 // all fields; replace only matching widget descriptors with independent copies.
 // No file, wallpaper image, network request, entitlement, or background timer.
-static id CWPatchResult(id original, Class resultClass, Class descriptorClass, Class controlClass, NSInteger mode) {
+static id GWPatchResult(id original, Class resultClass, Class descriptorClass, Class controlClass, NSInteger mode) {
     if (!original || !resultClass || !descriptorClass ||
         object_getClass(original) != resultClass) return original;
     @try {
         Method encoder=class_getInstanceMethod(resultClass,@selector(encodeWithCoder:));
         Method decoder=class_getInstanceMethod(resultClass,@selector(initWithCoder:));
-        if (!CWMethodMatches(encoder,'v',3) || !CWObjectArg(encoder,2,NO) ||
-            !CWMethodMatches(decoder,'@',3) || !CWObjectArg(decoder,2,NO)) return original;
-        CWGlassResultArchiver *direct=[[CWGlassResultArchiver alloc] initRequiringSecureCoding:YES];
+        if (!GWMethodMatches(encoder,'v',3) || !GWObjectArg(encoder,2,NO) ||
+            !GWMethodMatches(decoder,'@',3) || !GWObjectArg(decoder,2,NO)) return original;
+        GWGlassResultArchiver *direct=[[GWGlassResultArchiver alloc] initRequiringSecureCoding:YES];
         direct.descriptorClass=descriptorClass;
         direct.controlClass=controlClass;
         direct.mode=mode;
@@ -219,9 +219,9 @@ static id CWPatchResult(id original, Class resultClass, Class descriptorClass, C
         [direct finishEncoding];
         if (direct.foundCollection) {
             if (direct.failed || !direct.replacements) return original;
-            return CWDecodeResult(direct.encodedData,resultClass) ?: original;
+            return GWDecodeResult(direct.encodedData,resultClass) ?: original;
         }
-        CWGlassArchiveDelegate *delegate=[CWGlassArchiveDelegate new];
+        GWGlassArchiveDelegate *delegate=[GWGlassArchiveDelegate new];
         delegate.descriptorClass=descriptorClass;
         delegate.controlClass=controlClass;
         delegate.mode=mode;
@@ -233,24 +233,24 @@ static id CWPatchResult(id original, Class resultClass, Class descriptorClass, C
         [(id<NSCoding>)original encodeWithCoder:archive];
         [archive finishEncoding];
         if (delegate.failed || delegate.replacements==0) return original;
-        return CWDecodeResult(archive.encodedData,resultClass) ?: original;
+        return GWDecodeResult(archive.encodedData,resultClass) ?: original;
     } @catch (NSException *exception) {
         (void)exception;
         return original;
     }
 }
 
-typedef void (^CWCompletion)(id);
-typedef void (*CWFetchIMP)(id,SEL,CWCompletion);
-static CWFetchIMP CWOriginalAll=NULL;
-static CWFetchIMP CWOriginalCurrent=NULL;
+typedef void (^GWCompletion)(id);
+typedef void (*GWFetchIMP)(id,SEL,GWCompletion);
+static GWFetchIMP GWOriginalAll=NULL;
+static GWFetchIMP GWOriginalCurrent=NULL;
 
 // Each private method is v@:@? and the observed completion takes one object.
 // Do not install if WidgetKit changes the method's visible runtime signature.
-static BOOL CWFetchSignature(Method method) {
-    return CWMethodMatches(method,'v',3) && CWObjectArg(method,2,YES);
+static BOOL GWFetchSignature(Method method) {
+    return GWMethodMatches(method,'v',3) && GWObjectArg(method,2,YES);
 }
-static void CWForward(CWFetchIMP original,id self,SEL command,CWCompletion completion) {
+static void GWForward(GWFetchIMP original,id self,SEL command,GWCompletion completion) {
     if (!original) return; // impossible after successful installation
     if (!completion) {original(self,command,completion);return;}
     NSObject *gate=[NSObject new];
@@ -262,21 +262,21 @@ static void CWForward(CWFetchIMP original,id self,SEL command,CWCompletion compl
         }
         id patched=result;
         uint64_t revision=0;
-        int32_t mode=CWReadAppearance(&revision);
+        int32_t mode=GWReadAppearance(&revision);
         @try {
-            patched=CWPatchResult(result,
+            patched=GWPatchResult(result,
                 NSClassFromString(@"_TtC9WidgetKit21DescriptorFetchResult"),
                 NSClassFromString(@"CHSWidgetDescriptor"),
                 NSClassFromString(@"CHSControlDescriptor"),mode);
         } @catch (NSException *exception) { (void)exception; patched=result; }
-        CWReportAppearance(mode,revision,mode==CWAppearanceSystem ? 0 : (patched!=result ? 1 : 2));
+        GWReportAppearance(mode,revision,mode==GWAppearanceSystem ? 0 : (patched!=result ? 1 : 2));
         completion(patched);
     });
 }
-static void CWAll(id self,SEL cmd,CWCompletion completion) {CWForward(CWOriginalAll,self,cmd,completion);}
-static void CWCurrent(id self,SEL cmd,CWCompletion completion) {CWForward(CWOriginalCurrent,self,cmd,completion);}
+static void GWAll(id self,SEL cmd,GWCompletion completion) {GWForward(GWOriginalAll,self,cmd,completion);}
+static void GWCurrent(id self,SEL cmd,GWCompletion completion) {GWForward(GWOriginalCurrent,self,cmd,completion);}
 
-static BOOL CWInstall(Class cls,SEL selector,IMP replacement,CWFetchIMP *saved) {
+static BOOL GWInstall(Class cls,SEL selector,IMP replacement,GWFetchIMP *saved) {
     if (!cls) return NO;
     if (*saved) return YES;
     // Do not modify an inherited implementation or any other class.
@@ -284,45 +284,45 @@ static BOOL CWInstall(Class cls,SEL selector,IMP replacement,CWFetchIMP *saved) 
     Method found=NULL;
     for (unsigned int i=0;i<count;i++) if (method_getName(methods[i])==selector) {found=methods[i];break;}
     free(methods);
-    if (!CWFetchSignature(found)) return NO;
+    if (!GWFetchSignature(found)) return NO;
     IMP previous=method_getImplementation(found);
     if (!previous || previous==replacement) return NO;
-    *saved=(CWFetchIMP)previous;
+    *saved=(GWFetchIMP)previous;
     method_setImplementation(found,replacement);
     return YES;
 }
 
-int CWGlassDescriptorHookAvailable(void) {
-    @synchronized(CWGlassArchiveDelegate.class) { return CWOriginalAll != NULL || CWOriginalCurrent != NULL; }
+int GWGlassDescriptorHookAvailable(void) {
+    @synchronized(GWGlassArchiveDelegate.class) { return GWOriginalAll != NULL || GWOriginalCurrent != NULL; }
 }
-static void CWAttemptInstall(void) {
+static void GWAttemptInstall(void) {
     if (@available(iOS 27.0,*)) {
-        @synchronized(CWGlassArchiveDelegate.class) {
+        @synchronized(GWGlassArchiveDelegate.class) {
             Class server=NSClassFromString(@"_TtCC9WidgetKit24WidgetExtensionXPCServer14ExportedObject");
-            CWInstall(server,NSSelectorFromString(@"getAllCurrentDescriptorsWithCompletion:"),(IMP)CWAll,&CWOriginalAll);
-            CWInstall(server,NSSelectorFromString(@"getCurrentDescriptorsWithCompletion:"),(IMP)CWCurrent,&CWOriginalCurrent);
+            GWInstall(server,NSSelectorFromString(@"getAllCurrentDescriptorsWithCompletion:"),(IMP)GWAll,&GWOriginalAll);
+            GWInstall(server,NSSelectorFromString(@"getCurrentDescriptorsWithCompletion:"),(IMP)GWCurrent,&GWOriginalCurrent);
         }
     }
 }
-#if !defined(CW_GLASS_TESTING)
-__attribute__((constructor)) static void CWEarlyInstall(void) {
+#if !defined(GW_GLASS_TESTING)
+__attribute__((constructor)) static void GWEarlyInstall(void) {
     // No Swift preference access or IPC before the extension initializes.
-    @autoreleasepool { CWAttemptInstall(); }
+    @autoreleasepool { GWAttemptInstall(); }
 }
 #endif
-void CWInstallGlassDescriptorHook(void) {
-    CWAttemptInstall();
+void GWInstallGlassDescriptorHook(void) {
+    GWAttemptInstall();
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ dispatch_async(dispatch_get_main_queue(), ^{ CWAttemptInstall(); }); });
+    dispatch_once(&once, ^{ dispatch_async(dispatch_get_main_queue(), ^{ GWAttemptInstall(); }); });
 }
 
-#if defined(CW_GLASS_TESTING)
-id CWTestPatch(id original,Class result,Class desc,Class control) {return CWPatchResult(original,result,desc,control,CWAppearanceBlur);}
-id CWTestPatchMode(id original,Class result,Class desc,Class control,NSInteger mode) {return CWPatchResult(original,result,desc,control,mode);}
-BOOL CWTestFetchSignature(Method method) {return CWFetchSignature(method);}
-BOOL CWTestInstall(Class cls,SEL sel,IMP replacement,IMP *saved) {
-    CWFetchIMP previous=(CWFetchIMP)*saved;
-    BOOL installed=CWInstall(cls,sel,replacement,&previous);
+#if defined(GW_GLASS_TESTING)
+id GWTestPatch(id original,Class result,Class desc,Class control) {return GWPatchResult(original,result,desc,control,GWAppearanceBlur);}
+id GWTestPatchMode(id original,Class result,Class desc,Class control,NSInteger mode) {return GWPatchResult(original,result,desc,control,mode);}
+BOOL GWTestFetchSignature(Method method) {return GWFetchSignature(method);}
+BOOL GWTestInstall(Class cls,SEL sel,IMP replacement,IMP *saved) {
+    GWFetchIMP previous=(GWFetchIMP)*saved;
+    BOOL installed=GWInstall(cls,sel,replacement,&previous);
     *saved=(IMP)previous;
     return installed;
 }

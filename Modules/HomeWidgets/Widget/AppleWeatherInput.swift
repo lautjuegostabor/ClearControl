@@ -38,7 +38,7 @@ struct AppleWeatherInput: Decodable {
     }
     static func parse(_ json: String, at now: Date) throws -> ForecastCache {
         guard let data = json.data(using: .utf8), data.count <= 64_000 else { throw AppleWeatherError.invalid }
-        if json.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("CWAPPLE1") {
+        if json.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("GWAPPLE1") {
             return try AppleWeatherTextInput.parse(json, at: now)
         }
         let x = try JSONDecoder().decode(Self.self, from: data)
@@ -145,7 +145,7 @@ enum NativeAppleWeatherInput {
 }
 
 
-// CWAPPLE1: plain-text transport from native Apple Weather Shortcuts.
+// GWAPPLE1: plain-text transport from native Apple Weather Shortcuts.
 // No JSON numbers, boolean coercions, parallel lists or localized date parsing
 // in Shortcuts. Explicit Celsius conversion happens in the native action;
 // the receiver still recognizes Fahrenheit if a unit is supplied.
@@ -193,7 +193,7 @@ enum AppleWeatherTextInput {
             return d
         }
         let lines = text.components(separatedBy: .newlines).map(clean).filter { !$0.isEmpty }
-        guard lines.first == "CWAPPLE1" else { throw Failure(detail: "cabecera incorrecta.") }
+        guard lines.first == "GWAPPLE1" else { throw Failure(detail: "cabecera incorrecta.") }
         var location: (Double, Double)?
         var current: (Date, Measurement<UnitTemperature>, String)?
         var hours: [(Date, Measurement<UnitTemperature>, String)] = []

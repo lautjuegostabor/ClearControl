@@ -47,7 +47,7 @@ private actor ShortcutWriter {
 }
 struct AppleWeatherUpdateIntent: AppIntent {
     static var title: LocalizedStringResource = "Guardar clima de Apple"
-    static var description = IntentDescription("Guarda un pronóstico de Apple para ClearWidget.")
+    static var description = IntentDescription("Guarda un pronóstico de Apple para Grimoire.")
     static var isDiscoverable = true
     static var openAppWhenRun = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
@@ -56,7 +56,7 @@ struct AppleWeatherUpdateIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         try await ShortcutWriter.shared.weather(forecastJSON)
         WidgetCenter.shared.reloadAllTimelines()
-        return .result(value: "Pronóstico guardado y releído dentro de WidgetKit. Recarga solicitada; Diagnóstico ClearWidget permite comprobar el timeline.")
+        return .result(value: "Pronóstico guardado y releído dentro de WidgetKit. Recarga solicitada; Diagnóstico Grimoire permite comprobar el timeline.")
     }
 }
 // Native measurements retain their units; dates stay as dates. No JSON or
@@ -101,7 +101,7 @@ struct NativeAppleWeatherIntent: AppIntent {
 }
 
 struct ActivityUpdateIntent: AppIntent {
-    static var title: LocalizedStringResource = "Guardar actividad ClearWidget"
+    static var title: LocalizedStringResource = "Guardar actividad Grimoire"
     static var description = IntentDescription("Guarda totales de una sola fuente sin enviar datos fuera del dispositivo.")
     static var isDiscoverable = true
     static var openAppWhenRun = false
@@ -113,11 +113,11 @@ struct ActivityUpdateIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         try await ShortcutWriter.shared.activity(source, steps, kcal)
         WidgetCenter.shared.reloadAllTimelines()
-        return .result(value: "Actividad guardada y releída dentro de WidgetKit. Recarga solicitada; Diagnóstico ClearWidget permite comprobar el timeline.")
+        return .result(value: "Actividad guardada y releída dentro de WidgetKit. Recarga solicitada; Diagnóstico Grimoire permite comprobar el timeline.")
     }
 }
-struct ClearWidgetStatusIntent: AppIntent {
-    static var title: LocalizedStringResource = "Diagnóstico ClearWidget"
+struct GrimoireWidgetStatusIntent: AppIntent {
+    static var title: LocalizedStringResource = "Diagnóstico Grimoire"
     static var isDiscoverable = true
     static var openAppWhenRun = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
@@ -128,7 +128,7 @@ struct ClearWidgetStatusIntent: AppIntent {
     }
 }
 struct HelloBatteryEventIntent: AppIntent {
-    static var title: LocalizedStringResource = "Actualizar batería ClearWidget"
+    static var title: LocalizedStringResource = "Actualizar batería Grimoire"
     static var description = IntentDescription("Acción heredada para conservar tus automatizaciones. Hello ahora muestra el próximo evento.")
     static var isDiscoverable = true
     static var openAppWhenRun = false
@@ -143,14 +143,14 @@ struct HelloBatteryEventIntent: AppIntent {
         return .result()
     }
 }
-#if CLEARWIDGET_HOST
-struct ClearWidgetShortcuts: AppShortcutsProvider {
+#if GRIMOIRE_HOST
+struct GrimoireWidgetShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AppleWeatherUpdateIntent(), phrases: ["Guardar clima en \(.applicationName)"], shortTitle: "Guardar clima de Apple", systemImageName: "cloud.sun")
         AppShortcut(intent: ActivityUpdateIntent(), phrases: ["Guardar actividad en \(.applicationName)"], shortTitle: "Guardar actividad", systemImageName: "figure.walk")
-        AppShortcut(intent: ClearWidgetStatusIntent(), phrases: ["Diagnóstico de \(.applicationName)"], shortTitle: "Diagnóstico ClearWidget", systemImageName: "info.circle")
+        AppShortcut(intent: GrimoireWidgetStatusIntent(), phrases: ["Diagnóstico de \(.applicationName)"], shortTitle: "Diagnóstico Grimoire", systemImageName: "info.circle")
         AppShortcut(intent: HelloBatteryEventIntent(), phrases: ["Actualizar batería en \(.applicationName)"], shortTitle: "Actualizar batería", systemImageName: "battery.100percent")
-        AppShortcut(intent: ClearSignPreventiveIntent(), phrases: ["Comprobar firma de \(.applicationName)"], shortTitle: "Comprobar renovación ClearSign", systemImageName: "checkmark.shield")
+
     }
 }
 #endif

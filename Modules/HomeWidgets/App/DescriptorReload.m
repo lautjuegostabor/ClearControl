@@ -8,7 +8,7 @@
 
 // Private API limited to querying/reloading this application's own descriptors.
 // Never alter system-host settings, entitlements, other apps or account state.
-static BOOL CWCheckMethod(Method m, unsigned count, BOOL objectReturn) {
+static BOOL GWCheckMethod(Method m, unsigned count, BOOL objectReturn) {
     if (!m || method_getNumberOfArguments(m)!=count) return NO;
     char *r=method_copyReturnType(m);
     const char *p=r;
@@ -21,7 +21,7 @@ static BOOL CWCheckMethod(Method m, unsigned count, BOOL objectReturn) {
     free(a);free(b);
     return ok;
 }
-void CWReloadOwnDescriptors(NSInteger expectedStyle, void (^completion)(NSString *)) {
+void GWReloadOwnDescriptors(NSInteger expectedStyle, void (^completion)(NSString *)) {
     (void)expectedStyle; // Only a correlated extension receipt can establish style.
     NSObject *gate=[NSObject new];
     __block BOOL finished=NO;
@@ -45,11 +45,11 @@ void CWReloadOwnDescriptors(NSInteger expectedStyle, void (^completion)(NSString
             cls=NSClassFromString(@"CHSChronoServicesConnection");
         }
         SEL shared=NSSelectorFromString(@"sharedInstance");
-        if (!cls || !CWCheckMethod(class_getClassMethod(cls,shared),2,YES)) { finish(@"ChronoServices no disponible."); return; }
+        if (!cls || !GWCheckMethod(class_getClassMethod(cls,shared),2,YES)) { finish(@"ChronoServices no disponible."); return; }
         id connection=((id(*)(id,SEL))objc_msgSend)(cls,shared);
         SEL reload=NSSelectorFromString(@"reloadDescriptorsForContainerBundleIdentifier:completion:");
         Class connectionClass=object_getClass(connection);
-        if (!connection || !CWCheckMethod(class_getInstanceMethod(connectionClass,reload),4,NO)) {
+        if (!connection || !GWCheckMethod(class_getInstanceMethod(connectionClass,reload),4,NO)) {
             finish(@"Firma de API privada no reconocida; no se invocó."); return;
         }
         // Independently traced ARM64 caller declares v8@?0 (void (^)(void)).

@@ -10,7 +10,7 @@ enum ActivityError: LocalizedError {
     var errorDescription: String? { "Datos de actividad inválidos." }
 }
 enum ActivityDisk {
-    private static let key = "clearwidget.activity.bySource.v1"
+    private static let key = "grimoire.widgets.activity.bySource.v1"
     private static let lock = NSLock()
     static func normalize(_ source: String) -> String {
         source.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive,.diacriticInsensitive],locale: Locale(identifier: "es_AR"))

@@ -1,8 +1,8 @@
 import Foundation
 
 enum WidgetInteraction {
-    private static let key = "clearwidget.interaction.timestamp.v2"
-    private static let metricsKey = "clearwidget.interaction.metrics.v1"
+    private static let key = "grimoire.widgets.interaction.timestamp.v2"
+    private static let metricsKey = "grimoire.widgets.interaction.metrics.v1"
     struct Mark: Equatable { let date: Double; let uptime: Double }
     static func mark(at now: Date = Date(), defaults: UserDefaults = .standard,
                      uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {

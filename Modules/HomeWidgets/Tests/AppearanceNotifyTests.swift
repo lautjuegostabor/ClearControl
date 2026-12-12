@@ -3,11 +3,11 @@ import Foundation
 @main struct AppearanceNotifyTests {
     static func main() throws {
         let args = CommandLine.arguments
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("ClearWidget.app")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("GrimoireWidget.app")
         defer { try? FileManager.default.removeItem(at:folder.deletingLastPathComponent()) }
-        let appex = folder.appendingPathComponent("PlugIns/ClearWidgetExtension.appex")
+        let appex = folder.appendingPathComponent("PlugIns/GrimoireWidgetsExtension.appex")
         try FileManager.default.createDirectory(at:appex,withIntermediateDirectories:true)
-        for host in ["com.clearwidget.app", "com.clearwidget.app.ABC", "com.reused.identifier.ABC"] {
+        for host in ["com.grimoire.app", "com.grimoire.app.ABC", "com.reused.identifier.ABC"] {
             let info = try PropertyListSerialization.data(fromPropertyList:["CFBundleIdentifier":host],format:.xml,options:0)
             try info.write(to:folder.appendingPathComponent("Info.plist"))
             let appID = AppearanceWire.hostBundleID(bundleURL:folder,bundleID:host)

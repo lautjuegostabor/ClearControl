@@ -1,7 +1,7 @@
 import Foundation
 @main struct InteractionTests {
     static func main() {
-        let name = "clearwidget.tests.interaction." + UUID().uuidString
+        let name = "grimoire.widgets.tests.interaction." + UUID().uuidString
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
         let t = Date(timeIntervalSince1970: 1000)

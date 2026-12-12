@@ -133,10 +133,10 @@ struct WeatherLocation: Codable, Sendable {
 }
 
 enum ForecastDisk {
-    static let cacheKey = "clearwidget.openmeteo.cache.v2"
-    static let appleKey = "clearwidget.apple.cache.v1"
-    static let locationKey = "clearwidget.forecast.location.v1"
-    static let attemptKey = "clearwidget.openmeteo.attempt.v2"
+    static let cacheKey = "grimoire.widgets.openmeteo.cache.v2"
+    static let appleKey = "grimoire.widgets.apple.cache.v1"
+    static let locationKey = "grimoire.widgets.forecast.location.v1"
+    static let attemptKey = "grimoire.widgets.openmeteo.attempt.v2"
     static let ttl: TimeInterval = 60 * 60
     static let appleFreshness: TimeInterval = 75 * 60
     static let retry: TimeInterval = 5 * 60
