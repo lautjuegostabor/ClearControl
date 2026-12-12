@@ -9,6 +9,9 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     static let shared = AppearanceNotificationDelegate()
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let request = notification.request
+        if request.identifier.hasPrefix("grimoire.signing.result.") && request.content.title == "Grimoire · Firma" {
+            return [.list, .banner]
+        }
         if request.identifier == "grimoire.signing.warning48" || request.identifier == "grimoire.signing.warning24" {
             return [.list, .banner, .sound]
         }
@@ -398,11 +401,11 @@ struct SetupView: View {
                     NavigationLink {
                         GrimoireManualView()
                     } label: {
-                        PlumpyLabel("Abrir manual (PDF)", icon: "doc.text")
+                        PlumpyLabel("Abrir manual", icon: "doc.text")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.buttonStyle(.plain)
-                    if let url = Bundle.main.url(forResource: "Grimoire_Manual_de_configuracion", withExtension: "pdf") {
-                        ShareLink(item: url) {
+                    Group {
+                        ShareLink(item: GrimoireManualView.guide) {
                             Label("Compartir manual", systemImage: "square.and.arrow.up")
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }.buttonStyle(.plain)

@@ -1,37 +1,27 @@
 import SwiftUI
-import PDFKit
-import UIKit
 
 struct GrimoireManualView: View {
+    static let sections: [(String,String)] = [
+        ("1. Instalación", "Firmá el IPA para tu dispositivo y comprobá que estén presentes las dos extensiones. Esta instalación tiene nuevos identificadores: no reemplaza las anteriores. Conservá las versiones previas hasta verificar Grimoire."),
+        ("2. Permisos", "En Ayuda autorizá las notificaciones. Activá Centro de notificaciones y concedé los permisos de ubicación, calendario y fotos desde Widgets según los diseños que uses."),
+        ("3. Controles y Atajos", "Volvé a seleccionar las acciones de Grimoire en tus automatizaciones personales. En Controles y atajos encontrarás los códigos de cada acción. Conservá la lógica existente; los sufijos _on y _off son explícitos. Finalizá cada solicitud usando su identificador. No uses los filtros de las apps anteriores."),
+        ("4. Firma", "Configurá tu sesión y emparejamiento en Firma con la VPN de desarrollo conectada. Verificá la renovación de los tres perfiles. Para renovar desde el Centro de control, añadí el control Renovar firma; en la rama renovar_firma de tu automatización, conectá LocalDevVPN por nombre, ejecutá Renovar perfiles de Grimoire y finalizá la solicitud. No desconectes una VPN cuyo estado anterior no puedas comprobar."),
+        ("5. Widgets", "Añadí los widgets de Grimoire y seleccioná su apariencia y configuración. Volvé a elegir las acciones de calendario, clima, actividad y otras interacciones de la nueva instalación. No borres los widgets anteriores antes de comparar ambos."),
+        ("6. Verificación", "En Ayuda, ejecutá Diagnóstico integral para consultar permisos, configuración, perfiles y evidencia de estados. Las observaciones desconocidas no se presentan como estados confirmados. Para actualizar controles utilizá la acción específica de Controles y atajos.")
+    ]
+    static var guide: String { sections.map { $0.0 + "\n" + $0.1 }.joined(separator: "\n\n") }
     var body: some View {
-        Group {
-            if let url = Bundle.main.url(forResource: "Grimoire_Manual_de_configuracion", withExtension: "pdf"),
-               let document = PDFDocument(url: url) {
-                ManualPDFView(document: document)
-            } else {
-                ContentUnavailableView("Manual no disponible", systemImage: "doc.text",
-                    description: Text("Falta el archivo PDF de esta instalación."))
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                ForEach(Self.sections, id: \.0) { section in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(section.0).font(.headline)
+                        Text(section.1).font(.body).textSelection(.enabled)
+                    }
+                }
+                Link("Abrir Atajos", destination: URL(string: "shortcuts://")!)
+                ShareLink(item: Self.guide) { Label("Compartir manual", systemImage: "square.and.arrow.up") }
+            }.padding(20)
         }.navigationTitle("Manual de configuración").navigationBarTitleDisplayMode(.inline)
-    }
-}
-private struct ManualPDFView: UIViewRepresentable {
-    let document: PDFDocument
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.document = document
-        view.displayMode = .singlePageContinuous
-        view.displayDirection = .vertical
-        view.autoScales = true
-        view.delegate = context.coordinator
-        return view
-    }
-    func updateUIView(_ view: PDFView, context: Context) {}
-    final class Coordinator: NSObject, PDFViewDelegate {
-        func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
-            guard let scheme = url.scheme?.lowercased(), ["https", "shortcuts"].contains(scheme) else { return }
-            UIApplication.shared.open(url)
-        }
     }
 }
