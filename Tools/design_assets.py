@@ -17,6 +17,13 @@ else:
 # approved launcher icon, with explicit bundle metadata in project.yml.
 for size, suffix in [(60,''),(120,'@2x'),(180,'@3x')]:
     subprocess.run(['sips','-z',str(size),str(size),str(icon/'icon.png'),'--out',str(root/'Widget'/('GrimoireNotificationIcon'+suffix+'.png'))],check=True)
+# Use the exact same approved extension artwork in the home widget extension.
+widget_dir=root/'Modules/HomeWidgets/Widget'
+if widget_dir.is_dir():
+    import shutil
+    for suffix in ('','@2x','@3x'):
+        name='GrimoireNotificationIcon'+suffix+'.png'
+        shutil.copyfile(root/'Widget'/name,widget_dir/name)
 brand=assets/'BrandMark.imageset'
 brand.mkdir(exist_ok=True)
 subprocess.run(['swiftdraw',str(root/'Artwork/app-icon.svg'),'--format','png','--size','144x144','--output',str(brand/'mark.png')],check=True)

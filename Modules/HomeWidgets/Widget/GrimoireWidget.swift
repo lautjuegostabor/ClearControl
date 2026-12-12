@@ -64,7 +64,7 @@ struct SelectPage: AppIntent {
 
 // Consume taps on the informational home panel without launching the host.
 struct StayOnWidget: AppIntent {
-    static var title: LocalizedStringResource = "Permanecer en GrimoireWidget"
+    static var title: LocalizedStringResource = "Permanecer en Grimoire"
     static var openAppWhenRun = false
     static var allowedExecutionTargets: IntentExecutionTargets { .widgetKitExtension }
     func perform() async throws -> some IntentResult {
@@ -82,7 +82,7 @@ enum SmallDesign: String, AppEnum {
 }
 
 struct ClearConfiguration: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Acciones de GrimoireWidget"
+    static var title: LocalizedStringResource = "Acciones de Grimoire"
     static var description: IntentDescription = "Elegí las aplicaciones que abrirá cada pantalla."
     @Parameter(title: "Acción principal") var home: SystemShortcut?
     @Parameter(title: "Opacidad del fondo", default: .full) var mediumBackgroundOpacity: AlbumOpacity
@@ -624,7 +624,7 @@ struct GrimoireWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidget", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: entry)
         }
-        .configurationDisplayName("GrimoireWidget")
+        .configurationDisplayName("Grimoire")
         .description("Cuatro diseños pequeños configurables, incluido Álbum, y Clear Medium.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
@@ -808,7 +808,7 @@ private struct NativeGrimoireWidget: Widget {
         AppIntentConfiguration(kind: "GrimoireWidgetNative", intent: ClearConfiguration.self, provider: Provider()) { entry in
             FamilyRoot(entry: nativeEntry(entry))
         }
-        .configurationDisplayName("GrimoireWidget transparente")
+        .configurationDisplayName("Grimoire transparente")
         .description("Los mismos diseños Small y Medium con la transparencia nativa de Álbum.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()

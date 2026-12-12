@@ -1,22 +1,42 @@
-name: ClearControl
+name: Grimoire
 options:
   deploymentTarget:
-    iOS: '26.0'
+    iOS: '27.0'
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.6.13'
-    CURRENT_PROJECT_VERSION: '41'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '50'
     CODE_SIGNING_ALLOWED: 'NO'
 targets:
-  ClearControl:
+  Grimoire:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources:
+      - path: App
+      - path: Shared
+      - path: Modules/HomeWidgets/App
+      - path: Modules/HomeWidgets/Widget/WeatherService.swift
+      - path: Modules/HomeWidgets/Widget/WidgetLocation.swift
+      - path: Modules/HomeWidgets/Widget/AppleWeatherInput.swift
+      - path: Modules/HomeWidgets/Widget/ShortcutBridge.swift
+      - path: Modules/HomeWidgets/Widget/ActivityData.swift
+      - path: Modules/HomeWidgets/Widget/WidgetInteraction.swift
+      - path: Modules/HomeWidgets/Widget/ShortcutReceipt.swift
+      - path: Modules/HomeWidgets/Widget/WidgetAppearancePreference.swift
+      - path: Modules/HomeWidgets/Widget/AppearanceState.swift
+      - path: Modules/HomeWidgets/Widget/AppearanceNotify.swift
+      - path: Modules/HomeWidgets/Widget/AlbumConfiguration.swift
+      - path: Modules/HomeWidgets/Widget/SmallInfoBatteryPolicy.swift
+      - path: Modules/HomeWidgets/Widget/HelloEventPolicy.swift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.grimoire.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) GRIMOIRE_HOST"
+        SWIFT_INCLUDE_PATHS: '$(inherited) $(PROJECT_DIR)/Modules/HomeWidgets/Native/AppearanceNotify/include'
+        SWIFT_OBJC_BRIDGING_HEADER: Modules/HomeWidgets/App/DescriptorReload.h
+        CLANG_ENABLE_OBJC_ARC: 'YES'
         TARGETED_DEVICE_FAMILY: '1'
         COMPRESS_PNG_FILES: 'NO'
         STRIP_PNG_TEXT: 'NO'
@@ -24,27 +44,37 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Grimoire
+        CFBundleDisplayName: "\u2800"
         CFBundleName: Grimoire
-        CFBundleShortVersionString: '0.6.13'
-        CFBundleVersion: '41'
+        CFBundleShortVersionString: '1.0.0'
+        CFBundleVersion: '50'
+        CFBundleSpokenName: Grimoire
+        INAlternativeAppNames:
+          - INAlternativeAppName: Grimoire
+        NSLocationWhenInUseUsageDescription: "Grimoire consulta el clima del lugar donde estés."
+        NSCalendarsFullAccessUsageDescription: "Grimoire lee el próximo evento para mostrarlo en Hello. Los datos permanecen en tu dispositivo."
+        NSCalendarsUsageDescription: "Grimoire lee el próximo evento para mostrarlo en Hello."
+        NSPhotoLibraryUsageDescription: "Elegí un álbum de Fotos para mostrarlo localmente en tu widget."
         UILaunchScreen: {}
         NSBluetoothAlwaysUsageDescription: "Grimoire consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
-        BGTaskSchedulerPermittedIdentifiers: [com.clearcontrol.app.clearsign]
+        BGTaskSchedulerPermittedIdentifiers: [com.grimoire.app.clearsign]
         UIBackgroundModes: [processing]
         NSBonjourServices: ['_remotepairing-pairable-host._tcp']
         NSLocalNetworkUsageDescription: "Grimoire usa el emparejamiento local autorizado para renovar los perfiles de esta instalación."
     dependencies:
-      - target: ClearControlExtension
+      - target: GrimoireControlsExtension
         embed: true
         codeSign: false
-  ClearControlExtension:
+      - target: GrimoireWidgetsExtension
+        embed: true
+        codeSign: false
+  GrimoireControlsExtension:
     type: app-extension
     platform: iOS
     sources: [Widget, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.clearcontrol.app.controls
+        PRODUCT_BUNDLE_IDENTIFIER: com.grimoire.app.controls
         APPLICATION_EXTENSION_API_ONLY: 'YES'
         SKIP_INSTALL: 'YES'
         TARGETED_DEVICE_FAMILY: '1'
@@ -58,13 +88,48 @@ targets:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [GrimoireNotificationIcon]
             UIPrerenderedIcon: true
-        CFBundleShortVersionString: '0.6.13'
-        CFBundleVersion: '41'
+        CFBundleShortVersionString: '1.0.0'
+        CFBundleVersion: '50'
         NSBluetoothAlwaysUsageDescription: "Grimoire consulta el estado del adaptador Bluetooth sin buscar ni conectar dispositivos."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  GrimoireWidgetsExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Modules/HomeWidgets/Widget
+      - path: Modules/HomeWidgets/App/AppleWeatherIntent.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.grimoire.app.widgets
+        APPLICATION_EXTENSION_API_ONLY: 'YES'
+        SKIP_INSTALL: 'YES'
+        TARGETED_DEVICE_FAMILY: '1'
+        CLANG_ENABLE_OBJC_ARC: 'YES'
+        SWIFT_INCLUDE_PATHS: '$(inherited) $(PROJECT_DIR)/Modules/HomeWidgets/Native/AppearanceNotify/include'
+        SWIFT_OBJC_BRIDGING_HEADER: Modules/HomeWidgets/Widget/GlassDescriptorHook.h
+    info:
+      path: Modules/HomeWidgets/Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Grimoire
+        CFBundleName: Grimoire
+        CFBundleIconFiles: [GrimoireNotificationIcon]
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [GrimoireNotificationIcon]
+            UIPrerenderedIcon: true
+        CFBundleShortVersionString: '1.0.0'
+        CFBundleVersion: '50'
+        NSCalendarsFullAccessUsageDescription: "Grimoire lee el próximo evento para Hello. Los datos permanecen en tu dispositivo."
+        NSCalendarsUsageDescription: "Grimoire lee el próximo evento para Hello."
+        NSPhotoLibraryUsageDescription: "El widget muestra las fotos del álbum que elegiste."
+        UIAppFonts: [Dosis-Bold.ttf]
+        NSWidgetWantsLocation: true
+        NSLocationWhenInUseUsageDescription: "Ubicación aproximada para consultar el clima local."
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 schemes:
-  ClearControl:
+  Grimoire:
     build:
       targets:
-        ClearControl: all
+        Grimoire: all

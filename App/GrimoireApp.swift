@@ -24,12 +24,13 @@ private final class AppearanceNotificationDelegate: NSObject, UNUserNotification
     }
 }
 
-@main @MainActor struct ClearControlApp: App {
+@main @MainActor struct GrimoireApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = AppearanceNotificationDelegate.shared
         ClearSignSetup.purgeAbandonedSetup()
         PairingStateDiagnostic.purgeAbandoned()
         ClearSign.shared.register()
+        GrimoireWidgetShortcuts.updateAppShortcutParameters()
     }
     var body: some Scene { WindowGroup { SetupView() } }
 }
@@ -49,7 +50,7 @@ struct SetupView: View {
     @State private var copied: String?
     @State private var cleaning = false
 
-    private enum Page: String, Hashable { case design, controls, signature, help }
+    private enum Page: String, Hashable { case design, controls, widgets, signature, help }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     private var background: Color { colorScheme == .dark ? Color(white: 0.07) : Color(white: 0.96) }
@@ -75,6 +76,7 @@ struct SetupView: View {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         link(.design, "Diseño", "paintpalette", false, "Packs y estilos")
                         link(.controls, "Controles y atajos", "slider.horizontal.3", true, "Tus acciones")
+                        link(.widgets, "Widgets", "square.grid.2x2", false, "Apariencia y permisos")
                         link(.signature, "Firma", "signature", true, "Renovación de perfiles")
                         link(.help, "Ayuda", "questionmark.circle", false, "Configuración")
                     }
@@ -88,6 +90,7 @@ struct SetupView: View {
                 switch page {
                 case .design: designPage
                 case .controls: controlsPage
+                case .widgets: GrimoireWidgetsPage()
                 case .signature: signaturePage
                 case .help: helpPage
                 }

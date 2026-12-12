@@ -17,7 +17,7 @@ private enum ShortcutTargetError: LocalizedError {
 private actor ShortcutWriter {
     static let shared = ShortcutWriter()
     private func checkTarget() throws {
-        guard Bundle.main.bundleURL.pathExtension == "appex" else { throw ShortcutTargetError.wrongTarget }
+        guard Bundle.main.bundleURL.lastPathComponent == "GrimoireWidgetsExtension.appex" else { throw ShortcutTargetError.wrongTarget }
     }
     func weather(_ json: String) async throws {
         try checkTarget()
@@ -136,7 +136,7 @@ struct HelloBatteryEventIntent: AppIntent {
     @Parameter(title: "Conectado") var connected: Bool
     static var parameterSummary: some ParameterSummary { Summary("Cargador conectado: \(\.$connected)") }
     @MainActor func perform() async throws -> some IntentResult {
-        guard Bundle.main.bundleURL.pathExtension == "appex" else { throw ShortcutTargetError.wrongTarget }
+        guard Bundle.main.bundleURL.lastPathComponent == "GrimoireWidgetsExtension.appex" else { throw ShortcutTargetError.wrongTarget }
         try SmallInfoBatteryEventStore.save(SmallInfoBatteryEvent(connected: connected, at: Date()))
         WidgetInteraction.mark()
         for kind in SmallInfoBatteryEventStore.kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }

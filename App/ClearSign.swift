@@ -44,7 +44,7 @@ private struct EmbeddedProfile {
     }
     // Inventory is explicit: never silently renew a subset of the installed app.
     // Read effective bundle identifiers from the signed bundles (sideload may rewrite them).
-    static let requiredExtensions = ["ClearControlExtension.appex", "GrimoireWidgetsExtension.appex"]
+    static let requiredExtensions = ["GrimoireControlsExtension.appex", "GrimoireWidgetsExtension.appex"]
     static let requiredCount = 1 + requiredExtensions.count
     static func installed() -> [EmbeddedProfile] {
         guard let main=EmbeddedProfile(.main),let dir=Bundle.main.builtInPlugInsURL,

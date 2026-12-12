@@ -1,7 +1,7 @@
-# HomeWidgets — staged source import
+# Widgets de Grimoire
 
-Source: Clearwidget b707f173b3712c555eb197941951ef438eb9933a (0.5.43 build 49). Host baseline: ClearControl c754dd312934b17cb54869d0dc6f2a9d911e5dab (0.6.13 build 41).
+Módulo de pantalla de inicio. Los proveedores, configuraciones y vistas se ejecutan en GrimoireWidgetsExtension; la app incorpora únicamente sus paneles de configuración y servicios necesarios. Las acciones de clima y actividad verifican que se ejecuten en esa extensión antes de escribir datos.
 
-This is a staged, non-buildable integration module. Existing Grimoire targets are unchanged. The widget sources, appearance bridge, host panels, resource generation scripts and relevant regression tests are preserved. The second signing engine, standalone app entry point and recovery tooling are intentionally not imported.
+Para añadir un widget: crear su vista y proveedor en Widget, reutilizar los servicios existentes, registrar el nuevo tipo en GrimoireWidgetsBundle y ampliar la prueba del catálogo. No crear otra extensión por variante. Mantener la apariencia y los recursos originales, y las pruebas que verifican sus contratos.
 
-Before enabling the module: namespace widget appearance preference; adapt AppIntents and their execution targets; connect the widget page and permissions; embed the dedicated WidgetKit extension; adapt signing to the exact three-bundle inventory and all-profile readback; preserve build-49 private artwork and font manifest; validate the SDK and resource packaging; add the VPN/renewal control with confirmed outcomes. Source import alone does not imply runtime equivalence.
+Estado: integración de código sin compilar. Falta consolidar los recursos gráficos y adaptar la canalización de compilación, comprobar los atajos en el dispositivo, terminar la identidad de los controles y de la firma, y añadir el control de renovación.

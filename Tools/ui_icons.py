@@ -2,7 +2,7 @@ import concurrent.futures, json, pathlib, subprocess, tempfile, urllib.request, 
 root=pathlib.Path(__file__).resolve().parents[1]
 app=root/'App'
 mapping={
-'paintpalette':['paint-palette'], 'slider_horizontal_3':['settings','adjust'],
+'square_grid_2x2':['grid','dashboard-layout'], 'paintpalette':['paint-palette'], 'slider_horizontal_3':['settings','adjust'],
 'shield_checkered':['shield','lock'], 'signature':['sign-document','signature','document'], 'doc_text':['document','file'], 'questionmark_circle':['help','question-mark','info'],
 'arrow_up_right':['external-link','up-right'], 'arrow_clockwise_circle':['refresh'],
 'arrow_clockwise':['refresh'], 'stethoscope':['stethoscope','medical-doctor'],
