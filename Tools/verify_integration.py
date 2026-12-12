@@ -36,6 +36,8 @@ def check_source():
     assert "requestAuthorization" not in read("Modules/HomeWidgets/App/GrimoireWidgetsPage.swift")
     assert "ShortcutBridge.receiptReport()" in read("App/GrimoireDiagnosticView.swift")
     assert "response.result.profilesVerified == true" in read("App/GrimoireSigning.swift")
+    assert '"profilesVerified":true' in read("Signing/lib.rs")
+    assert '"profilesVerified":false' in read("Signing/lib.rs")
     assert 'if setting == "renovar_firma"' in read("Shared/ConnectivityIntent.swift")
     subprocess.run(["python3",str(ROOT/"Modules/HomeWidgets/Tools/audit_widget_catalog.py")],check=True)
     print("Source catalogs and integration contracts verified.")

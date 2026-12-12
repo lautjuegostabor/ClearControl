@@ -9,6 +9,7 @@ struct RenewGrimoireSigningIntent: AppIntent {
     static var title: LocalizedStringResource = "Renovar perfiles de Grimoire"
     static var description = IntentDescription("Renueva y verifica los tres perfiles. Deja el resultado en el Centro de notificaciones.")
     static var openAppWhenRun = false
+    @MainActor private static var actionInProgress = false
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
@@ -17,9 +18,11 @@ struct RenewGrimoireSigningIntent: AppIntent {
         }
         let signing = GrimoireSigning.shared
         // A duplicate tap must not overwrite the result of the ongoing run.
-        guard !signing.running, !signing.setupActive else {
+        guard !Self.actionInProgress, !signing.running, !signing.setupActive else {
             throw RenewalIntentError("Ya hay una operación de firma en curso.")
         }
+        Self.actionInProgress = true
+        defer { Self.actionInProgress = false }
         signing.update()
         guard signing.configured else {
             let message = "Configurá primero la firma de Grimoire."

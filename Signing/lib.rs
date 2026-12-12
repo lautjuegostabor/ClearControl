@@ -255,7 +255,8 @@ pub unsafe extern "C" fn grimoire_signing_refresh(dir:*const c_char,data:*const 
         let path=CStr::from_ptr(dir).to_str().map_err(|_|"input_invalid")?;
         execute(path,std::slice::from_raw_parts(data,len))
     }).unwrap_or(Err("engine_unavailable".into()));
-    let response=match result{Ok(e)=>json!({"ok":true,"expiry":e}),Err(code)=>json!({"ok":false,"code":code})};
+    // execute() succeeds only after all three profiles were read back exactly.
+    let response=match result{Ok(e)=>json!({"ok":true,"expiry":e,"profilesVerified":true}),Err(code)=>json!({"ok":false,"code":code,"profilesVerified":false})};
     CString::new(response.to_string()).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
 }
 #[no_mangle]
