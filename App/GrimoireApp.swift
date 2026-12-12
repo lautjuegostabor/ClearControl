@@ -100,6 +100,7 @@ struct SetupView: View {
         .font(.system(.body, design: .default))
         .tint(ink)
         .toggleStyle(GrimoireToggleStyle())
+        .task { WidgetMaterialRecovery.requestAfterUpdate() }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
             guard scenePhase == .active, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
             for kind in HelloEventPolicy.kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }

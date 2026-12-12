@@ -17,3 +17,7 @@ The catalog ordering experiment was withdrawn: no evidence establishes that orde
 ## Fixed material observation
 
 Added a read-only per-kind probe of original and outgoing result for the four native Glass variants. It uses the existing effective-host Darwin Notify namespace (optional, cosmetic only), with separate timestamped receipt per kind. It never reorders the catalog, refreshes descriptors, changes materials, or claims SpringBoard acceptance. Existing global selection is not needed. Receipts may be absent if no fetch or cross-process transport is available. Tests exercise original and decoded style readback. Device behavior remains unverified.
+
+## Restore descriptor refresh on installation/update
+
+Standalone ClearWidget invoked its own descriptor reload from the appearance panel. The Objective-C bridge is still present in Grimoire but the removed panel left it unused. Restore a bounded one-time request on the first foreground launch per version/build, independent of the global selector. Use the existing checked ABI and effective container identifier, then request timelines for only the three reported affected variants. Preserve the catalog, configurations, visuals and control/signing paths. Callback/timeout is not proof of acceptance. This is a concrete recovery path for stale descriptors, not evidence that staleness is the actual cause.
