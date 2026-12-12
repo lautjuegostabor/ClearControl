@@ -249,10 +249,18 @@ struct SetupView: View {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     }
                     if !controlStatus.isEmpty { Text(controlStatus).font(.caption).foregroundStyle(.secondary) }
+                    action("Consultar y actualizar estados", symbol: "arrow.clockwise") {
+                        Task { @MainActor in
+                            do {
+                                let result = try await GlobalStateStore.run(style: colorScheme == .dark ? .dark : .light, diagnostic: true)
+                                controlStatus = result.text + "\nRecarga solicitada; estados desconocidos conservados."
+                            } catch { controlStatus = error.localizedDescription }
+                        }
+                    }
                     NavigationLink {
-                        GlobalDiagnosticView()
+                        ControlSyncSettingsView()
                     } label: {
-                        PlumpyLabel("Actualizar estados y diagnóstico", icon: "stethoscope")
+                        PlumpyLabel("Configurar sincronización", icon: "gear")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                 }
@@ -402,6 +410,12 @@ struct SetupView: View {
                 }
                 panel {
                     Text("Solución de problemas").font(.headline)
+                    NavigationLink {
+                        GrimoireDiagnosticView()
+                    } label: {
+                        PlumpyLabel("Diagnóstico integral", icon: "stethoscope")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
                     action("Reaplicar apariencia", symbol: "paintpalette", busy: appearanceBusy) { applyAppearance(appearance) }
                     if !appearanceStatus.isEmpty { Text(appearanceStatus).font(.caption).foregroundStyle(.secondary) }
                     action("Limpiar avisos de Grimoire", symbol: "bell.slash", busy: cleaning) {
