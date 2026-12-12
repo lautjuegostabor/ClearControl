@@ -6,15 +6,15 @@ enum AppearanceMode: String, CaseIterable {
     case pastel
     case black
     case coloridoSmall
+    case coloridoSmallGreen
     case favoritesGreen
-    case favoritesBlue
     var title: String {
         switch self {
         case .pastel: return "Pastel"
         case .black: return "Negro"
         case .coloridoSmall: return "Colorido Small"
+        case .coloridoSmallGreen: return "Colorido Small · Verde"
         case .favoritesGreen: return "Favorites · Verde"
-        case .favoritesBlue: return "Favorites · Celeste"
         }
     }
     var previewResource: String {
@@ -22,23 +22,29 @@ enum AppearanceMode: String, CaseIterable {
         case .pastel: return "preview-pastel"
         case .black: return "preview-negro"
         case .coloridoSmall: return "preview-colorido-small"
+        case .coloridoSmallGreen: return "preview-colorido-small-green"
         case .favoritesGreen: return "preview-favorites-green"
-        case .favoritesBlue: return "preview-favorites-blue"
         }
     }
     var subtitle: String {
         switch self {
         case .pastel: return "Colores suaves"
         case .black: return "Monocromático"
-        case .coloridoSmall: return "Colores suaves · Wi-Fi celeste alternativo"
+        case .coloridoSmall: return "Colores suaves · Wi-Fi celeste"
+        case .coloridoSmallGreen: return "Colores suaves · Wi-Fi verde"
         case .favoritesGreen: return "Plumpy alternativo · Wi-Fi verde"
-        case .favoritesBlue: return "Plumpy alternativo · Wi-Fi celeste"
         }
     }
-    var isFavorites: Bool { self == .favoritesGreen || self == .favoritesBlue }
+    var isFavorites: Bool { self == .favoritesGreen }
+    var isColorido: Bool { self == .coloridoSmall || self == .coloridoSmallGreen }
+    var usesGreenWiFi: Bool { self == .favoritesGreen || self == .coloridoSmallGreen }
+    // Preserve the nearest remaining theme for installations that had the deleted mode selected.
+    static func restored(_ raw: String) -> AppearanceMode? {
+        raw == "favoritesBlue" ? .favoritesGreen : AppearanceMode(rawValue: raw)
+    }
     func symbol(_ original: String) -> String {
-        if self == .coloridoSmall { return original + "_small" }
-        if self == .favoritesGreen && original == "cc_wifi_alt_on" { return "cc_wifi_alt_on_green" }
+        if usesGreenWiFi && original == "cc_wifi_alt_on" { return "cc_wifi_alt_on_green" }
+        if isColorido { return original + "_small" }
         if isFavorites {
             switch original {
             case "cc_rotacion_on", "cc_rotacion_off", "cc_vpn_off", "cc_lector_qr_button", "cc_punto_blanco_on", "cc_punto_blanco_off", "cc_chatgpt_button", "cc_avion_on", "cc_avion_off", "cc_ahorro_charging", "cc_ahorro_off", "cc_ahorro_on", "cc_hotspot_on", "cc_hotspot_off", "cc_datos_on", "cc_datos_off", "cc_airdrop_off", "cc_airdrop_on": return original + "_favorites"
@@ -59,14 +65,14 @@ enum AppearancePreference {
     private static let title = "ClearControl apariencia"
 
     static var saved: AppearanceMode {
-        AppearanceMode(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .pastel
+        AppearanceMode.restored(UserDefaults.standard.string(forKey: key) ?? "") ?? .pastel
     }
 
     private static func events(_ delivered: [UNNotification]) -> [UNNotification] {
         delivered.filter {
             $0.request.identifier.hasPrefix(markerPrefix) &&
             $0.request.content.title == title &&
-            AppearanceMode(rawValue: $0.request.content.body) != nil
+            AppearanceMode.restored($0.request.content.body) != nil
         }
     }
 
@@ -104,7 +110,7 @@ enum AppearancePreference {
         let center = UNUserNotificationCenter.current()
         let delivered = events(list)
         if let event = delivered.max(by: { $0.date < $1.date }),
-           let mode = AppearanceMode(rawValue: event.request.content.body) {
+           let mode = AppearanceMode.restored(event.request.content.body) {
             let stamp = event.date.timeIntervalSince1970
             if stamp >= UserDefaults.standard.double(forKey: timestampKey) {
                 UserDefaults.standard.set(mode.rawValue, forKey: key)

@@ -152,7 +152,7 @@ for name,spec in expected.items():
     make_anchored(name,spec,SCALE)
     small = dict(spec)
     if name == 'cc_wifi_on':
-        small.update(file='Artwork/cc_wifi_on_small.svg', colors=['#72A9D6','#A9CBE5','#72A9D6'])
+        small.update(file='Artwork/cc_wifi_on_small.svg', colors=['#72A9D6','#A9CBE5','#A9CBE5'])
     make_anchored(name+'_small',small,SCALE)
 for spec in list(theme['overrides'].values()) + theme['additional']:
     make_anchored(spec['asset'],spec,SCALE)

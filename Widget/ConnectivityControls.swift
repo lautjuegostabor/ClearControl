@@ -106,8 +106,8 @@ private enum ControlPalette {
         if id == "ahorro" && charging { return green }
         switch id {
         case "wifi", "wifi_alt":
-            if appearance == .favoritesGreen { return green }
-            if appearance == .favoritesBlue || appearance == .coloridoSmall || id == "wifi_alt" { return blue }
+            if appearance.usesGreenWiFi { return green }
+            if appearance.isColorido || id == "wifi_alt" { return blue }
             return .black
         case "airdrop", "bluetooth", "vpn", "linterna": return blue
         case "datos", "datos_alt", "datos_router", "hotspot": return green
@@ -128,12 +128,12 @@ private struct NativeToggle {
                 Label {
                     Text(snapshot.charging && id == "ahorro" ? "Cargando" : (enabled ? "Activado" : "Desactivado"))
                 } icon: {
-                    if id == "wifi" && enabled && snapshot.appearance == .coloridoSmall {
-                        Image("cc_wifi_on_small")
+                    if id == "wifi" && enabled && snapshot.appearance.usesGreenWiFi {
+                        Image("cc_wifi_on_favorites_green")
                             .renderingMode(.original)
                             .symbolRenderingMode(.multicolor)
-                    } else if id == "wifi" && enabled && snapshot.appearance.isFavorites {
-                        Image(snapshot.appearance == .favoritesGreen ? "cc_wifi_on_favorites_green" : "cc_wifi_on_favorites_blue")
+                    } else if id == "wifi" && enabled && snapshot.appearance == .coloridoSmall {
+                        Image("cc_wifi_on_small")
                             .renderingMode(.original)
                             .symbolRenderingMode(.multicolor)
                     } else if id == "wifi" && enabled {

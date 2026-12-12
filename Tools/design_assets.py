@@ -25,7 +25,7 @@ controls=json.loads((root/'controls.json').read_text())
 ids=['avion','airdrop','wifi','datos','bluetooth','hotspot','vpn','linterna','rotacion','ahorro','nocturna','punto_blanco','oscuro','silencio','no_molestar','lector_qr','qr','chatgpt','brillo_min','charging','chatgpt_r2','refresh_stark','refresh_fantasy','datos_alt','wifi_alt','chatgpt_taco','reloj','datos_router']
 by_id={c['id']:c for c in controls}
 theme=json.loads((root/'theme-assets.json').read_text())
-for mode in ['pastel','negro','colorido-small','favorites-green','favorites-blue']:
+for mode in ['pastel','negro','colorido-small','colorido-small-green','favorites-green']:
     width=1200;height=1440
     chunks=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">']
     for i,id in enumerate(ids):
@@ -39,12 +39,12 @@ for mode in ['pastel','negro','colorido-small','favorites-green','favorites-blue
         source='Artwork/cc_wifi_on_small.svg' if mode=='colorido-small' and id=='wifi' else spec['file']
         if mode.startswith('favorites') and spec['asset'] in theme['overrides']:
             source=theme['overrides'][spec['asset']]['file']
-        if mode=='favorites-green' and id=='wifi_alt':
-            source=theme['additional'][0]['file']
+        if mode in ('favorites-green','colorido-small-green') and id=='wifi_alt':
+            source='Artwork/cc_wifi_alt_on_green.svg'
+        if mode in ('favorites-green','colorido-small-green') and id=='wifi':
+            source='Artwork/cc_wifi_on_favorites_green.svg'
         for p in ET.parse(root/source).getroot().findall('{*}path'):
             fill=p.attrib['fill'].upper()
-            if mode.startswith('favorites') and id=='wifi':
-                fill=({'#202020':'#6CAF86','#A6A6A6':'#A7CCB5'} if mode=='favorites-green' else {'#202020':'#72A9D6','#A6A6A6':'#A9CBE5'}).get(fill,fill)
             if mode=='negro' and not dark and id not in ('wifi','avion','oscuro','qr'):
                 fill={'#E4CD92':'#A6A6A6','#A9CBE5':'#A6A6A6','#A7CCB5':'#A6A6A6','#E3B0B4':'#A6A6A6','#72A9D6':'#202020','#6CAF86':'#202020','#CBA14D':'#202020','#D58188':'#202020'}.get(fill,fill)
             chunks.append(f'<path d="{p.attrib["d"]}" fill="{fill}" fill-rule="nonzero"/>')

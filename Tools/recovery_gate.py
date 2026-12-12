@@ -21,7 +21,7 @@ assert b.index('ActionCompletionSignal.register(token)') < b.index('identifier =
 # New theme must not replace or mutate the previous two modes.
 a=pathlib.Path('Shared/AppearancePreference.swift').read_text()
 s=pathlib.Path('Tools/symbols.py').read_text()
-assert all('case '+mode in a for mode in ('pastel','black','coloridoSmall','favoritesGreen','favoritesBlue'))
+assert all('case '+mode in a for mode in ('pastel','black','coloridoSmall','coloridoSmallGreen','favoritesGreen'))
 assert 'SCALE = 88 * 0.85 * 1.03 * 0.98' in s and 'make_anchored(name,spec,SCALE)' in s and "make_anchored(name+'_small',small,SCALE)" in s
 assert 'ControlState.write(spec.stateID, requested)' in w
 assert 'ControlSpec.kinds(for: spec.request(requested))' in w
@@ -42,3 +42,18 @@ assert 'icons8-cloud-business-96.png' in t['cc_airdrop_off']['source']
 for state in ('on','off'):
     assert pathlib.Path(c['datos_router'][state]['file']).read_bytes()==pathlib.Path(c['datos'][state]['file']).read_bytes()
 assert 'case "datos_alt", "datos_router": return "datos"' in pathlib.Path('Shared/ControlCatalog.swift').read_text()
+
+# Exact original Pastel paths; colors are the only difference.
+import xml.etree.ElementTree as ET
+def paths(name):
+    return ET.parse(pathlib.Path('Artwork')/(name+'.svg')).getroot().findall('{*}path')
+base=paths('cc_wifi_on')
+for name,colors in [('cc_wifi_on_small',['#72A9D6','#A9CBE5','#A9CBE5']),('cc_wifi_on_favorites_green',['#6CAF86','#A7CCB5','#A7CCB5'])]:
+    current=paths(name)
+    assert [x.attrib['d'] for x in current]==[x.attrib['d'] for x in base]
+    assert [x.attrib['fill'] for x in current]==colors
+assert 'case favoritesBlue' not in a
+assert 'case coloridoSmallGreen' in a
+assert 'raw == "favoritesBlue" ? .favoritesGreen' in a
+assert 'Image("cc_wifi_on_favorites_green")' in w
+assert 'preview-colorido-small-green' in a and 'preview-favorites-blue' not in a
